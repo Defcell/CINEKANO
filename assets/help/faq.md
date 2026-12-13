@@ -14,7 +14,11 @@ Ja. Alle fünf App-Ausgaben sind kostenlos. Den eigenen App-Code kannst du auf [
 
 ### Welche Geräte werden unterstützt?
 
-Die Firefox-TV-Ausgaben benötigen Fire OS 7+ oder Android TV 8+. Die WebView-TV-Ausgabe unterstützt Android 6+ oder entsprechendes Fire OS mit funktionierender System-WebView. Die Smartphone-Ausgaben benötigen Android 15 oder neuer. Fire-TV-Geräte mit Vega OS können diese Android-APKs nicht installieren.
+Die Firefox-TV-Ausgaben benötigen Fire OS 7+ oder Android TV 8+. Die WebView-TV-Ausgabe unterstützt Fire OS 6+ oder Android TV 6+ mit funktionierender System-WebView. Die Smartphone-Ausgaben benötigen Android 15 oder neuer. Fire-TV-Geräte mit Vega OS können diese Android-APKs nicht installieren.
+
+### Warum lässt sich die Firefox-Ausgabe auf meinem Fire TV nicht installieren?
+
+Prüfe deine Fire-OS-Version unter **Einstellungen → Mein Fire TV → Info**. Fire OS 6 basiert auf Android 7.1 und erfüllt die Mindestanforderung der Firefox-TV-Ausgaben (Android 8) nicht. Verwende unter Fire OS 6 die WebView-Ausgabe. Beide Firefox-TV-Ausgaben benötigen Fire OS 7 oder neuer; der Wechsel zwischen `armeabi-v7a` und `arm64-v8a` umgeht diese Anforderung nicht. Auch die passende Architektur und ausreichend freier interner Speicher sind für die Installation erforderlich.
 
 ### Welche APK brauche ich?
 

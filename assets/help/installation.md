@@ -3,6 +3,18 @@
 
 Lade die passende APK aus den GitHub Releases oder dem bereitgestellten Downloadordner herunter.
 
+## Mindestversionen
+
+| Ausgabe | Voraussetzung |
+| --- | --- |
+| TV · Firefox, beide ARM-Ausgaben | Fire OS 7+ oder Android TV 8+ |
+| TV · WebView | Fire OS 6+ oder Android TV 6+ mit funktionierender System-WebView |
+| Android-Smartphone | Android 15+ und passende ARM-Architektur |
+
+Deine Fire-OS-Version findest du unter **Einstellungen → Mein Fire TV → Info**. Unter Fire OS 6 ist nur die WebView-Ausgabe unterstützt. Eine andere ARM-Ausgabe der Firefox-Version senkt die Mindestanforderung nicht.
+
+## APK installieren
+
 - Auf dem Smartphone öffnest du die APK und erlaubst dem verwendeten Browser oder Dateimanager bei Bedarf **Unbekannte Apps installieren**.
 - Auf Fire TV und Android TV kannst du über ADB installieren. Verbinde Computer und Fernseher mit demselben Netzwerk, aktiviere auf dem Fernseher ADB-Debugging und bestätige die Verbindungsanfrage.
 

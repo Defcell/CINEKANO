@@ -55,7 +55,7 @@ Die tatsächliche Leistung hängt vom Gerät, dem Videoanbieter und der Verbindu
 
 | APK herunterladen | Für welches Gerät? |
 | --- | --- |
-| [AniWorld-WebView.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-WebView.apk) | Eine APK für unterstützte Fire-TV- und Android-TV-Geräte mit beiden ARM-Architekturen. Besonders kleiner Download. Android 6+ oder entsprechendes Fire OS. |
+| [AniWorld-WebView.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-WebView.apk) | Eine APK für unterstützte Fire-TV- und Android-TV-Geräte mit beiden ARM-Architekturen. Besonders kleiner Download. Fire OS 6+ oder Android TV 6+. |
 | [AniWorld-FireTV-armeabi-v7a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-armeabi-v7a.apk) | Für Fire-TV-Sticks und TV-Boxen mit armeabi-v7a. Kleinerer Firefox-Download. Fire OS 7+ oder Android TV 8+. |
 | [AniWorld-FireTV-arm64-v8a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-arm64-v8a.apk) | Für TV-Geräte mit arm64-v8a-Betriebssystem. Fire OS 7+ oder Android TV 8+. |
 | [AniWorld-Android-armeabi-v7a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-armeabi-v7a.apk) | Für Android-Smartphones mit armeabi-v7a-Unterstützung. Kleinerer Download. Android 15 und neuer. |
@@ -63,7 +63,9 @@ Die tatsächliche Leistung hängt vom Gerät, dem Videoanbieter und der Verbindu
 
 **Fire TV mit Downloader:** Verwende den direkten Downloadlink der gewünschten TV-APK in der Downloader-App.
 
-Entscheidend ist die vom Betriebssystem unterstützte ABI. Fire-TV-Geräte mit Vega OS unterstützen diese Android-APKs nicht.
+**Fire OS 6:** Verwende die WebView-Ausgabe. Beide Firefox-TV-Ausgaben benötigen Fire OS 7 oder neuer; eine andere ARM-Architektur ändert diese Mindestanforderung nicht. Deine Fire-OS-Version findest du unter **Einstellungen → Mein Fire TV → Info**.
+
+Entscheidend ist außerdem die vom Betriebssystem unterstützte ABI. Fire-TV-Geräte mit Vega OS unterstützen diese Android-APKs nicht.
 
 ### TV-Ausgaben
 

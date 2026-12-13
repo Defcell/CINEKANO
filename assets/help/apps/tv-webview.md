@@ -6,7 +6,7 @@ Die besonders kleine TV-Ausgabe verwendet den bereits vorhandenen Browser des Sy
 
 Die WebView-Ausgabe ist die kompaktere, einfachere Variante. Ihr eingebauter EasyList-Filter hat einen geringeren Funktionsumfang als der Werbefilter in den Firefox-/GeckoView-Ausgaben. Wie flüssig sie läuft, hängt auch von der System-WebView des Geräts ab.
 
-- **Benötigt:** Android 6+ oder entsprechendes Fire OS mit funktionierender System-WebView.
+- **Benötigt:** Fire OS 6+ oder Android TV 6+ mit funktionierender System-WebView.
 - **Grundlage:** System-WebView und eingebauter EasyList-Werbefilter.
 - **Datei:** `AniWorld-WebView.apk`
 
