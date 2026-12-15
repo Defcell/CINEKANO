@@ -1,6 +1,5 @@
 <img width="1920" height="1037" alt="blue(1)" src="https://github.com/user-attachments/assets/571d48a2-d108-40b8-8171-9ea2f9e751b2" />
 
-<p align="center"><a href="website/CINEKANO/assets/intro.html"><img src="website/CINEKANO/assets/wordmark.svg" width="760" alt="CINEKANO-Logo und Intro"></a></p>
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
 Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
