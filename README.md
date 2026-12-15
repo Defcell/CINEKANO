@@ -1,5 +1,4 @@
-<img width="1920" height="1080" alt="blue_ce8a32eb" src="https://github.com/user-attachments/assets/06a6a527-2737-41f6-8224-8047d5776c29" />
-
+<img width="1920" height="1037" alt="blue(1)" src="https://github.com/user-attachments/assets/571d48a2-d108-40b8-8171-9ea2f9e751b2" />
 
 <p align="center"><a href="website/CINEKANO/assets/intro.html"><img src="website/CINEKANO/assets/wordmark.svg" width="760" alt="CINEKANO-Logo und Intro"></a></p>
 <h1 align="center">CINEKANO</h1>
