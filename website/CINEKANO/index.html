@@ -3,107 +3,317 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#080608">
-  <meta name="description" content="CINEKANO für Android-Smartphones, Android TV und Fire TV. Downloads, Funktionen und das Archiv der früheren AniWorld-App.">
+  <meta name="theme-color" content="#0c1218">
+  <meta name="description" content="CINEKANO für Android-Smartphones, Android TV und Fire TV. Informationen zur App für Animes, Filme und Serien, geplante Downloads und das Archiv der Vorgänger-App.">
   <title>CINEKANO · Android &amp; TV</title>
   <link rel="canonical" href="https://defcell.github.io/CINEKANO/">
   <link rel="alternate" hreflang="de" href="https://defcell.github.io/CINEKANO/">
   <link rel="alternate" hreflang="en" href="https://defcell.github.io/CINEKANO/en/">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="site.css">
+  <script src="site.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Zum Inhalt</a>
-  <header>
-    <nav class="wrap" aria-label="Hauptnavigation">
-      <a class="brand" href="./"><img src="assets/emblem.svg" width="32" height="32" alt=""> CINEKANO</a>
-      <div class="links"><a lang="en" href="en/">English</a><a href="#downloads">Downloads</a><a href="#funktionen">Funktionen</a><a href="https://github.com/Defcell/AniWorld-app">GitHub</a></div>
-    </nav>
-  </header>
-  <main id="main">
-    <div class="hero">
-      <div class="wrap hero-grid">
-        <div class="hero-copy">
-          <p class="kicker"><span class="status-dot"></span> CINEKANO 2.0.0 · In Vorbereitung</p>
-          <h1>Dein nächster<br>Lieblingstitel.<br><span>Auf deinem Screen.</span></h1>
-          <p class="lead">Anime, Filme und Serien. Entdecke neue Titel, sammle deine Favoriten und schau dort weiter, wo du aufgehört hast.</p>
-          <div class="actions"><a class="button" href="#downloads">App entdecken <span aria-hidden="true">→</span></a><a class="text-link" href="assets/intro.html">Intro ansehen <span aria-hidden="true">▷</span></a></div>
-          <div class="platforms"><span>Android</span><span>Android TV</span><span>Fire TV</span></div>
+
+  <div class="stage-shell">
+    <div class="stage-backdrop" aria-hidden="true">
+      <div class="blob blob-top-left"></div>
+      <div class="blob blob-top-right"></div>
+      <div class="blob blob-bottom"></div>
+      <span class="accent-dot dot-1"></span>
+      <span class="accent-dot dot-2"></span>
+      <span class="accent-dot dot-3"></span>
+      <span class="accent-dot dot-4"></span>
+      <span class="accent-dot dot-5"></span>
+      <span class="accent-dot dot-6"></span>
+      <span class="accent-dot dot-7"></span>
+      <span class="accent-dot dot-8"></span>
+      <span class="accent-dot dot-9"></span>
+    </div>
+
+    <div class="hero-frame">
+      <div class="dot-matrix matrix-left" aria-hidden="true"></div>
+      <div class="dot-matrix matrix-right" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <a class="brand" href="./">
+          <span class="brand-mark"><img src="assets/emblem.svg" width="24" height="24" alt=""></span>
+          <span>CINEKANO</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Hauptnavigation">
+          <a href="#main">Start</a>
+          <a href="#downloads">Downloads</a>
+          <a href="#funktionen">Funktionen</a>
+          <a href="#installation">Installation</a>
+          <a href="#archiv">Archiv</a>
+        </nav>
+
+        <div class="topbar-actions">
+          <a class="lang-link" lang="en" href="en/">English</a>
+          <button type="button" class="icon-btn" id="open-search" aria-label="Inhalte durchsuchen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+          </button>
         </div>
-        <div class="hero-art">
-          <div class="screen-orbit"></div>
-          <div class="screen-caption"><span class="status-dot"></span> Für große und kleine Screens</div>
-          <div class="tv-preview">
-            <img class="tv-wordmark" src="assets/wordmark.svg" width="560" height="120" alt="CINEKANO">
-            <div class="tv-copy"><span>DEIN KATALOG. DEINE AUSWAHL.</span><strong>Was schaust du<br>als Nächstes?</strong><div class="preview-tabs"><span>Anime</span><span>Filme</span><span>Serien</span></div></div>
-            <img class="preview-emblem" src="assets/emblem.svg" width="240" height="240" alt="">
+      </header>
+
+      <div class="hero-main">
+        <div class="hero-copy">
+          <h1>Entdecken.</h1>
+          <p class="hero-subtitle">Deine Medienwelt mit <strong>CINEKANO</strong>. Animes, Filme und Serien auf Android, Android TV und Fire TV.</p>
+          <p class="hero-lead">Entdecke getrennte Kataloge für Animes und Serien, sammle Favoriten in lokalen Listen und schau mit Media3 genau dort weiter, wo du aufgehört hast.</p>
+          <div class="hero-actions">
+            <a class="btn btn-outline" href="#funktionen">Funktionen</a>
+            <a class="btn btn-accent" href="#downloads">Zu den Downloads</a>
           </div>
-          <p class="visual-note">TV-Illustration · Smartphone-Rendering mit Testdaten</p>
+        </div>
+
+        <aside class="hero-rail" aria-label="Projektlinks">
+          <a href="https://github.com/Defcell/AniWorld-app" aria-label="GitHub Repository">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/>
+            </svg>
+          </a>
+          <a href="#funktionen" aria-label="App-Funktionen">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <path d="M12 16v-4"></path>
+              <path d="M12 8h.01"></path>
+            </svg>
+          </a>
+          <a href="#downloads" aria-label="Zu den Downloads">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+          </a>
+        </aside>
+      </div>
+
+      <div class="showcase-strip">
+        <div class="showcase-row">
+          <article class="showcase-item">
+            <div class="showcase-head">
+              <span class="showcase-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span>Android-Smartphone</span>
+              </span>
+              <span class="showcase-tag">API 34+</span>
+            </div>
+            <p class="showcase-route"><span>Touch-Bedienung &amp; Bild-in-Bild</span></p>
+            <div class="showcase-track">
+              <span>ARM32 · ARM64</span>
+              <span class="track-dots" aria-hidden="true"></span>
+              <span>Version 2.0.0</span>
+            </div>
+            <div class="showcase-actions">
+              <a class="btn btn-outline btn-sm" href="#downloads">Infos</a>
+              <a class="btn btn-accent btn-sm" href="#downloads">Download</a>
+            </div>
+          </article>
+
+          <article class="showcase-item">
+            <div class="showcase-head">
+              <span class="showcase-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 21h8m-4-3v3"/></svg>
+                <span>Android TV &amp; Fire TV</span>
+              </span>
+              <span class="showcase-tag">API 25+</span>
+            </div>
+            <p class="showcase-route"><span>Fernbedienung &amp; Vollbildplayer</span></p>
+            <div class="showcase-track">
+              <span>ARM32 · ARM64</span>
+              <span class="track-dots" aria-hidden="true"></span>
+              <span>Version 2.0.0</span>
+            </div>
+            <div class="showcase-actions">
+              <a class="btn btn-outline btn-sm" href="#downloads">Infos</a>
+              <a class="btn btn-accent btn-sm" href="#downloads">Download</a>
+            </div>
+          </article>
         </div>
       </div>
     </div>
-    <div class="platform-band wrap"><p>Ein Zuhause für deine Watchlist.</p><span>Drei Kataloge</span><span>Lokale Sammlungen</span><span>Wiedergabe fortsetzen</span></div>
-    <section id="downloads">
+  </div>
+
+  <main id="main">
+    <section id="downloads" class="section">
       <div class="wrap">
-        <p class="kicker">Für deinen Bildschirm</p><h2>Smartphone oder Sofa?</h2>
-        <p class="section-intro">Version 2.0.0 ist in Vorbereitung. Die Downloads werden mit dem Release freigeschaltet. Beide Ausgaben unterstützen ARM32 und ARM64.</p>
-        <div class="cards">
-          <article class="card">
-            <p class="build">TOUCH · UNTERWEGS</p>
-            <h3>Android-Smartphone</h3>
-            <p>Ab Android 14. Mit Touch-Bedienung, Vollbild und Bild-in-Bild auf unterstützten Geräten.</p>
-            <span class="button unavailable" aria-disabled="true">Demnächst verfügbar</span>
+        <div class="section-header">
+          <p class="section-kicker">CINEKANO 2.0.0 · Zwei Ausgaben</p>
+          <h2>Smartphone oder Sofa?</h2>
+          <p>Hier findest du die beiden neuen CINEKANO-Ausgaben für Smartphone und TV. Sobald das Release 2.0.0 veröffentlicht wird, verlinken diese Buttons direkt auf die fertigen APK-Downloads (ARM32 und ARM64).</p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="card" data-search-title="CINEKANO Android-Smartphone APK (Version 2.0.0)" data-search-category="Downloads" data-search-href="#downloads">
+            <span class="card-meta">Touch · Unterwegs · Ab Android 14 (API 34)</span>
+            <h3>CINEKANO für Android-Smartphone</h3>
+            <p>Native Oberfläche mit Touch-Bedienung, Vollbildwiedergabe und Bild-in-Bild auf unterstützten Geräten.</p>
+            <div class="card-footer">
+              <a class="btn btn-download-soon" href="#downloads" data-release-button data-release-asset="CINEKANO-Android.apk" data-hint-target="hint-android">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                Android APK · Release folgt
+              </a>
+              <code>de.defcell.cinekano.smartphone</code>
+            </div>
+            <p class="release-hint" id="hint-android" aria-live="polite"></p>
           </article>
-          <article class="card">
-            <p class="build">FERNBEDIENUNG · ZU HAUSE</p>
-            <h3>Android TV und Fire TV</h3>
-            <p>Ab Android 7.1 beziehungsweise Fire OS 6 (API 25). Mit Fernbedienung und Vollbildplayer. Der Start ist unter simuliertem API 25 geprüft.</p>
-            <span class="button unavailable" aria-disabled="true">Demnächst verfügbar</span>
+
+          <article class="card" data-search-title="CINEKANO Android TV & Fire TV APK (Version 2.0.0)" data-search-category="Downloads" data-search-href="#downloads">
+            <span class="card-meta">Fernbedienung · Zu Hause · Ab Android 7.1 / Fire OS 6 (API 25)</span>
+            <h3>CINEKANO für Android TV &amp; Fire TV</h3>
+            <p>Optimiert für das TV-Wohnzimmer mit Fernbedienungs-Steuerung, Seitenleiste und Vollbildplayer (ARM32 &amp; ARM64).</p>
+            <div class="card-footer">
+              <a class="btn btn-download-soon" href="#downloads" data-release-button data-release-asset="CINEKANO-TV.apk" data-hint-target="hint-tv">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                TV APK · Release folgt
+              </a>
+              <code>de.defcell.cinekano.tv</code>
+            </div>
+            <p class="release-hint" id="hint-tv" aria-live="polite"></p>
           </article>
         </div>
-        <div class="files"><a href="https://github.com/Defcell/AniWorld-app/releases">Bisherige Releases ansehen →</a></div>
-      </div>
-    </section>
-    <section id="funktionen">
-      <div class="wrap">
-        <p class="kicker">Alles an seinem Platz</p><h2>Entdecken. Merken. Weiterschauen.</h2>
-        <p class="section-intro">Inhalte und Wiedergabe hängen von Anbieter, Gerät und Verbindung ab.</p>
-        <div class="cards">
-          <article class="card"><h3>Katalog und Suche</h3><p>Anime, Filme und Serien mit eigenen Such- und Genre-Filtern. Die Filmsuche nutzt einen lokal zwischengespeicherten Katalogindex.</p></article>
-          <article class="card"><h3>Listen und Sammlungen</h3><p>Lokale Watchlist und Wiedergabefortschritt. Öffentliche Sammlungen von AniWorld und SerienStream lassen sich als Favoriten speichern.</p></article>
-          <article class="card"><h3>Wiedergabe mit Media3</h3><p>Fortsetzen, Folgenwechsel und Auswahl der verfügbaren Sprach- und Qualitätsoptionen. Die UI basiert auf JellyCine.</p></article>
+
+        <div class="section-links">
+          <a class="text-link" href="https://github.com/Defcell/AniWorld-app/releases">Alle Releases auf GitHub ansehen →</a>
         </div>
       </div>
     </section>
-    <section id="installation">
+
+    <section id="funktionen" class="section section-dark">
       <div class="wrap">
-        <p class="kicker">Wenn es losgeht</p><h2>In wenigen Schritten startklar.</h2>
-        <ol>
-          <li>Lade die passende CINEKANO-APK herunter.</li>
-          <li>Öffne die Datei und erlaube bei Bedarf die Installation aus der verwendeten Quelle. Am TV kannst du die Datei auch mit <code>adb install -r</code> installieren.</li>
-          <li>Starte CINEKANO. CINEKANO und die frühere AniWorld-App verwenden getrennte App-Pakete und lokale Daten.</li>
+        <div class="section-header">
+          <p class="section-kicker">Alles an seinem Platz</p>
+          <h2>Entdecken. Merken. Weiterschauen.</h2>
+          <p>Inhalte, Streams und verfügbare Qualitäten hängen vom jeweiligen Anbieter, dem Gerät und der Internetverbindung ab.</p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="card bento-span-7" data-search-title="Kataloge und Suche (Animes, Filme, Serien)" data-search-category="Funktionen" data-search-href="#funktionen">
+            <span class="card-meta">01 · Getrennte Kataloge</span>
+            <h3>Katalog und Suche</h3>
+            <p>Animes, Filme und Serien mit eigenen Such- und Genre-Filtern. Die Filmsuche nutzt einen lokal zwischengespeicherten Katalogindex für direkte Treffer.</p>
+          </article>
+
+          <article class="card bento-span-5" data-search-title="Listen und öffentliche Sammlungen für Animes und Serien" data-search-category="Funktionen" data-search-href="#funktionen">
+            <span class="card-meta">02 · Lokal &amp; Konto</span>
+            <h3>Listen und Sammlungen</h3>
+            <p>Lokale Watchlist und Wiedergabefortschritt. Öffentliche Sammlungen für Animes und Serien lassen sich direkt als Favoriten sichern.</p>
+          </article>
+
+          <article class="card bento-span-12" data-search-title="Wiedergabe mit Media3 ExoPlayer & JellyCine UI" data-search-category="Funktionen" data-search-href="#funktionen">
+            <span class="card-meta">03 · Player &amp; Oberfläche</span>
+            <h3>Wiedergabe mit Media3</h3>
+            <p>Nahtloses Fortsetzen, Folgenwechsel über Staffelgrenzen hinweg und Auswahl verfügbarer Sprach- und Qualitätsoptionen. Die angepasste Oberfläche basiert auf JellyCine im dunklen OLED-Design.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="installation" class="section">
+      <div class="wrap">
+        <div class="section-header">
+          <p class="section-kicker">Wenn es losgeht</p>
+          <h2>In wenigen Schritten startklar.</h2>
+        </div>
+
+        <ol class="steps-list">
+          <li class="step-card" data-search-title="Schritt 1: Passende CINEKANO-APK laden" data-search-category="Installation" data-search-href="#installation">
+            <span class="step-num">01</span>
+            <h3>APK auswählen</h3>
+            <p>Lade die passende CINEKANO-APK für dein Smartphone oder dein TV-Gerät herunter.</p>
+          </li>
+          <li class="step-card" data-search-title="Schritt 2: APK installieren oder adb install -r nutzen" data-search-category="Installation" data-search-href="#installation">
+            <span class="step-num">02</span>
+            <h3>Installieren</h3>
+            <p>Öffne die Datei und erlaube bei Bedarf die Installation aus dieser Quelle. Am TV funktioniert auch <code>adb install -r</code>.</p>
+          </li>
+          <li class="step-card" data-search-title="Schritt 3: CINEKANO starten (getrennte Daten)" data-search-category="Installation" data-search-href="#installation">
+            <span class="step-num">03</span>
+            <h3>Loslegen</h3>
+            <p>Starte CINEKANO. CINEKANO und die alte App für Animes verwenden getrennte Paketkennungen und lokale Daten.</p>
+          </li>
         </ol>
-        <p>Bei Problemen helfen Gerätemodell, Betriebssystem und Buildnummer. <a href="https://github.com/Defcell/AniWorld-app/issues">Probleme auf GitHub melden</a>.</p>
+
+        <p class="section-note">
+          Bei Problemen helfen Gerätemodell, Betriebssystem und Buildnummer.
+          <a class="text-link" href="https://github.com/Defcell/AniWorld-app/issues">Probleme auf GitHub melden</a>
+        </p>
       </div>
     </section>
-    <section id="aniworld-archiv" class="legacy">
+
+    <section id="archiv" class="section section-dark">
       <div class="wrap">
-        <h2>Frühere AniWorld-App</h2>
-        <p class="section-intro">AniWorld war das Vorgängerprojekt. Wenn du weiterhin die reine AniWorld-App nutzt, findest du hier ihre bisherigen Versionen.</p>
-        <p><a href="../AniWorld-app/">Bisherige AniWorld-Website öffnen →</a></p><h3>AniWorld 1.0.4</h3>
-        <ul>
-          <li><a href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-WebView.apk">TV WebView · ARM32 und ARM64</a></li>
-          <li><a href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-armeabi-v7a.apk">Fire TV / Android TV · ARM32</a></li>
-          <li><a href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-arm64-v8a.apk">Fire TV / Android TV · ARM64</a></li>
-          <li><a href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-armeabi-v7a.apk">Android-Smartphone · ARM32</a></li>
-          <li><a href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-arm64-v8a.apk">Android-Smartphone · ARM64</a></li>
-        </ul>
-        <p><a href="https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.4">Alle Dateien zu 1.0.4</a> · <a href="https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.3">1.0.3</a> · <a href="https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.2">1.0.2</a></p>
+        <div class="section-header">
+          <p class="section-kicker">Vorgängerprojekt</p>
+          <h2>Alte Animes- &amp; Serien-App (Archiv)</h2>
+          <p>Wenn du weiterhin die frühere App für Animes nutzt, findest du hier die alte Website und alle bisherigen APKs der Version 1.0.4.</p>
+        </div>
+
+        <a class="btn btn-outline" href="/AniWorld-app/">Zur alten App-Website →</a>
+
+        <div class="archive-list">
+          <a class="archive-item" href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-WebView.apk" data-search-title="Alte App 1.0.4 TV WebView (ARM32/ARM64)" data-search-category="Archiv" data-search-href="#archiv">
+            <strong>TV WebView · Universal</strong>
+            <span>ARM32 &amp; ARM64 ↓</span>
+          </a>
+          <a class="archive-item" href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-armeabi-v7a.apk" data-search-title="Alte App 1.0.4 Fire TV / Android TV (ARM32)" data-search-category="Archiv" data-search-href="#archiv">
+            <strong>Fire TV / Android TV</strong>
+            <span>ARM32 ↓</span>
+          </a>
+          <a class="archive-item" href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-arm64-v8a.apk" data-search-title="Alte App 1.0.4 Fire TV / Android TV (ARM64)" data-search-category="Archiv" data-search-href="#archiv">
+            <strong>Fire TV / Android TV</strong>
+            <span>ARM64 ↓</span>
+          </a>
+          <a class="archive-item" href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-armeabi-v7a.apk" data-search-title="Alte App 1.0.4 Android-Smartphone (ARM32)" data-search-category="Archiv" data-search-href="#archiv">
+            <strong>Android-Smartphone</strong>
+            <span>ARM32 ↓</span>
+          </a>
+          <a class="archive-item" href="https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-arm64-v8a.apk" data-search-title="Alte App 1.0.4 Android-Smartphone (ARM64)" data-search-category="Archiv" data-search-href="#archiv">
+            <strong>Android-Smartphone</strong>
+            <span>ARM64 ↓</span>
+          </a>
+        </div>
+
+        <div class="section-links">
+          <a class="text-link" href="https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.4">Alle Dateien zu 1.0.4</a>
+          <a class="text-link" href="https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.3">1.0.3</a>
+          <a class="text-link" href="https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.2">1.0.2</a>
+        </div>
       </div>
     </section>
   </main>
-  <footer>
-    <div class="wrap footer-row"><p>CINEKANO · Inoffizielles Open-Source-Projekt</p><a href="https://github.com/Defcell/AniWorld-app/blob/main/LICENSE">GPLv3 und Lizenzhinweise</a></div>
+
+  <footer class="site-footer">
+    <div class="wrap footer-row">
+      <p>CINEKANO · Inoffizielles Open-Source-Projekt</p>
+      <div class="footer-links">
+        <a href="en/">English</a>
+        <a href="/AniWorld-app/">Alte App-Website</a>
+        <a href="https://github.com/Defcell/AniWorld-app/blob/main/LICENSE">GPLv3 und Lizenzhinweise</a>
+      </div>
+    </div>
   </footer>
+
+  <!-- Search Modal -->
+  <div class="modal-backdrop" id="search-modal" hidden role="dialog" aria-modal="true" aria-labelledby="search-modal-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="search-modal-title">Website durchsuchen</h3>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal>Schließen</button>
+      </div>
+      <input type="search" id="search-input" class="search-input" placeholder="Nach Ausgabe, Funktion oder APK suchen …" aria-label="Suchbegriff eingeben">
+      <div class="search-results" id="search-results"></div>
+    </div>
+  </div>
 </body>
 </html>
