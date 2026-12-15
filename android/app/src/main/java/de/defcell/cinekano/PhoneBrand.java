@@ -33,10 +33,6 @@ enum PhoneBrand {
         }
     }
 
-    String assetFolder() {
-        return "phone_brand/" + name().toLowerCase(java.util.Locale.ROOT);
-    }
-
     void save(Context context) {
         context.getSharedPreferences("preferences", Context.MODE_PRIVATE).edit()
             .putString("phone_brand", name()).apply();

@@ -54,7 +54,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                     color = Ocean,
                 )
                 Text(
-                    anime.title(),
+                    m.displayTitle(anime),
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 3,
@@ -99,7 +99,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                                 anime.url(),
                                 anime.poster(),
                                 last?.track() ?: m.preferredTrack,
-                                anime.title(),
+                                m.displayTitle(anime),
                             )
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
@@ -132,6 +132,9 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                         tint = if (m.watchlisted) Ocean else Color.White,
                     )
                 }
+            }
+            if (tvUi) Tile(m.tr("Eigener Titel", "Custom title"), m.displayTitle(anime)) {
+                m.dialog = PhoneDialog.EditTitle(anime.url(), anime.title())
             }
             if (anime.description().isNotBlank()) {
                 Text(

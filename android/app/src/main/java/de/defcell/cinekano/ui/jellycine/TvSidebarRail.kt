@@ -178,7 +178,7 @@ private fun TvSidebarItem(
                 }
                 .onFocusChanged { state -> isFocused = state.isFocused }
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (isFocused) Color.White.copy(alpha = .16f) else Color.Transparent)
+                .background(Color.Black)
                 .tvFocus().tvFocusAction(onClick)
                 .padding(horizontal = if (showLabel) 6.dp else 2.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

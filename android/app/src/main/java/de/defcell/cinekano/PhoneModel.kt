@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 internal sealed interface PhoneDialog {
+    data class EditTitle(val url: String, val original: String) : PhoneDialog
+
     data class Info(val title: String, val message: String) : PhoneDialog
 
     data class Confirm(val title: String, val message: String, val accept: () -> Unit) :
@@ -132,6 +134,24 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 else -> emptyList()
             }
         }
+
+    private var titlesRevision by mutableIntStateOf(0)
+
+    fun customTitle(url: String): String {
+        val revision = titlesRevision
+        return CustomTitles.get(app, url)
+    }
+
+    fun displayTitle(url: String, original: String): String =
+        if (tvUi) customTitle(url).ifBlank { original } else original
+
+    fun displayTitle(item: Anime): String = displayTitle(item.url(), item.title())
+
+    fun saveCustomTitle(url: String, name: String) {
+        CustomTitles.set(app, url, name)
+        titlesRevision++
+        dialog = null
+    }
 
     fun artworkSource() = source
 

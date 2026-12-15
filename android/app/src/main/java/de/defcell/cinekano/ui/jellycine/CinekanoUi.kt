@@ -25,7 +25,7 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                 val pageBackground =
                     if (tvUi)
                         Modifier.background(
-                            Brush.verticalGradient(listOf(Color(0xff202d38), TvBackground))
+                            Brush.verticalGradient(listOf(Color.Black, Color.Black))
                         )
                     else Modifier.background(
                         Brush.verticalGradient(listOf(Color(m.phoneBrand.top), Color(m.phoneBrand.background)))

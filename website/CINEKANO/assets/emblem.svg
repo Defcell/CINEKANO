@@ -1,1 +1,4 @@
-<svg width="240" height="240" viewBox="0 0 240 240" shape-rendering="geometricPrecision" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="36" y1="36" x2="204" y2="204" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#BDDDFC"/><stop offset="55%" stop-color="#88BDF2"/><stop offset="100%" stop-color="#6A89A7"/></linearGradient></defs><rect width="240" height="240" rx="56" fill="#202D38"/><path d="M172 68C158 54 140 46 120 46C79 46 46 79 46 120C46 161 79 194 120 194C140 194 158 186 172 172" stroke="url(#g)" stroke-width="28" stroke-linecap="round"/><path d="M106 86L166 120L106 154V86Z" fill="#BDDDFC"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="448" viewBox="-12 -112 200 224" role="img" aria-label="CINEKANO">
+  <title>CINEKANO</title>
+  <g transform="translate(100 0)"><path fill="#FEFEFE" d="M70.711 -70.711A100 100 0 1 0 -59.81 80.142L69.25 5.629Q79 0 69.25 -5.629L1.75 -44.6Q-8 -50.229 -8 -38.971V16.754Q-8 31.754 -20.99 39.254L-37.937 49.038A62 62 0 1 1 43.841 -43.841Z"/><path fill="#FEFEFE" d="M-48.485 87.46A100 100 0 0 0 70.711 70.711L43.841 43.841 A62 62 0 0 1 -4.147 61.861Z"/></g>
+</svg>

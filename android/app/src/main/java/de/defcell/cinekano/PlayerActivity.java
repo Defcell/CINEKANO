@@ -43,7 +43,8 @@ public final class PlayerActivity extends androidx.activity.ComponentActivity {
         root=new FrameLayout(this);root.setBackgroundColor(tv?Color.BLACK:PhoneBrand.read(this).background);setContentView(root);
         page=new ScrollView(this);page.setFillViewport(true);page.setVerticalScrollBarEnabled(false);compact=new LinearLayout(this);compact.setOrientation(LinearLayout.VERTICAL);compact.setPadding(0,0,0,dp(32));page.addView(compact);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         videoFrame=new FrameLayout(this);videoFrame.setBackgroundColor(Color.BLACK);compact.addView(videoFrame);
-        seriesHeading=text(seriesTitle.isBlank()?title:seriesTitle,25);seriesHeading.setTypeface(seriesHeading.getTypeface(),android.graphics.Typeface.BOLD);seriesHeading.setPadding(dp(16),dp(20),dp(16),0);seriesHeading.setContentDescription(tr("Zur Serienübersicht","Open title details"));seriesHeading.setFocusable(true);seriesHeading.setOnClickListener(v->openTitle());compact.addView(seriesHeading);
+        String customHeading=tv?CustomTitles.get(this,series.isBlank()?episodeUrl:series):"";
+        seriesHeading=text(customHeading.isBlank()?(seriesTitle.isBlank()?title:seriesTitle):customHeading,25);seriesHeading.setTypeface(seriesHeading.getTypeface(),android.graphics.Typeface.BOLD);seriesHeading.setPadding(dp(16),dp(20),dp(16),0);seriesHeading.setContentDescription(tr("Zur Serienübersicht","Open title details"));seriesHeading.setFocusable(true);seriesHeading.setOnClickListener(v->openTitle());compact.addView(seriesHeading);
         view=new PlayerView(this);view.setBackgroundColor(Color.BLACK);view.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);view.setKeepContentOnPlayerReset(true);View settings=view.findViewById(androidx.media3.ui.R.id.exo_settings);if(settings!=null)settings.setVisibility(View.GONE);View timeBar=view.findViewById(androidx.media3.ui.R.id.exo_progress);if(timeBar instanceof androidx.media3.ui.DefaultTimeBar){((androidx.media3.ui.DefaultTimeBar)timeBar).setPlayedColor(MainActivity.ACCENT);((androidx.media3.ui.DefaultTimeBar)timeBar).setScrubberColor(MainActivity.PURPLE);}view.setControllerShowTimeoutMs(3000);videoFrame.addView(view,new FrameLayout.LayoutParams(-1,-1));
         TextView caption=text(title,tv?27:23);episodeCaption=caption;caption.setVisibility(title.equals(seriesHeading.getText().toString())?View.GONE:View.VISIBLE);caption.setTypeface(caption.getTypeface(),android.graphics.Typeface.BOLD);caption.setPadding(dp(16),dp(8),dp(16),dp(10));compact.addView(caption);
         compactStatus=text(tr("Video wird vorbereitet …","Preparing video …"),13);compactStatus.setPadding(dp(16),dp(8),dp(16),0);compactStatus.setTextColor(MainActivity.MUTED);compact.addView(compactStatus);
@@ -78,7 +79,13 @@ public final class PlayerActivity extends androidx.activity.ComponentActivity {
     boolean retryNavigation(){return navigationFailed;}
     boolean expanded(){return fullscreen;}
     boolean cropped(){return zoomToFill;}
-    String currentTitle(){return title;}
+    String currentTitle(){
+        if (!tv) return title;
+        String custom = CustomTitles.get(this, series.isBlank() ? episodeUrl : series);
+        if (custom.isBlank()) return title;
+        return sourceId.equals("movies") || title.isBlank() || custom.equals(title)
+            ? custom : custom + " · " + title;
+    }
     void previous(){changeEpisode(previousEpisode);}
     void next(){if(navigationFailed)loadNavigation();else changeEpisode(nextEpisode);}
     void expand(){setFullscreen(!fullscreen);}

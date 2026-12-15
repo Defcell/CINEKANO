@@ -155,7 +155,7 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                     entry.seriesTitle(),
                 )
             }
-            val itemName = entry.seriesTitle().ifBlank { entry.title() }
+            val itemName = m.displayTitle(entry.series(), entry.seriesTitle().ifBlank { entry.title() })
             val numbers = Regex("/staffel-([0-9]+)/episode-([0-9]+)").find(entry.episode())
             val label =
                 if (numbers != null) "S${numbers.groupValues[1]} · E${numbers.groupValues[2]}"
@@ -271,7 +271,7 @@ internal fun FavoriteSection(
 private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = null) {
     val modifier = Modifier
     val landscapeLayout = category != null
-    val displayName = item?.title() ?: m.categoryTitle(category!!)
+    val displayName = item?.let(m::displayTitle) ?: m.categoryTitle(category!!)
     val onClick = { if (item != null) m.openDetail(item.url()) else m.navigate(category) }
     val cardWidth = if (landscapeLayout) 200.dp else 112.dp
     val cardHeight = if (landscapeLayout) 182.dp else 214.dp
@@ -306,7 +306,7 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
                     val cover = m.categoryArtwork[category]
                     if (cover != null) Artwork(cover, null, Modifier.fillMaxSize())
                     Box(
-                        Modifier.fillMaxSize().background(Color.White.copy(.08f)),
+                        Modifier.fillMaxSize().background(if (tvUi) Color.Black else Color.White.copy(.08f)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(displayName, fontSize = 20.sp, fontWeight = FontWeight.Bold)

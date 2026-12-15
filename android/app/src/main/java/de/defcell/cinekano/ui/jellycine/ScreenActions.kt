@@ -21,10 +21,10 @@ import androidx.compose.ui.unit.*
 import de.defcell.cinekano.core.Models.*
 
 internal val tvUi = BuildConfig.FLAVOR == "tv"
-internal val TvBackground = Color(0xff0c1218)
+internal val TvBackground = Color.Black
 internal val TvLight = Color(0xffbdddfc)
 private val TvAccent = Color(0xff88bdf2)
-private val TvSurface = Color(0xff384959)
+private val TvSurface = Color.Black
 private val TvSecondary = Color(0xff6a89a7)
 
 internal val Ocean: Color
@@ -92,10 +92,10 @@ internal val OceanScheme =
         surfaceDim = Color.Black,
         surfaceBright = TvSurface,
         surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color(0xff101010),
+        surfaceContainerLow = Color.Black,
         surfaceContainer = TvSurface,
-        surfaceContainerHigh = Color(0xff1c1c1c),
-        surfaceContainerHighest = Color(0xff242424),
+        surfaceContainerHigh = Color.Black,
+        surfaceContainerHighest = Color.Black,
     )
 
 @Composable
@@ -144,7 +144,7 @@ internal fun Action(
             .background(
                 if (primary) Brush.horizontalGradient(listOf(Ocean, Ocean))
                 else if (tvUi)
-                    Brush.horizontalGradient(listOf(Color(0xff202020), Color(0xff202020)))
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Black))
                 else Brush.horizontalGradient(listOf(Panel, Panel))
             )
             .alpha(if (enabled) 1f else .38f)
@@ -218,7 +218,7 @@ internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
             source = m.artworkSource(),
         )
         Text(
-            anime.title(),
+            m.displayTitle(anime),
             Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp, vertical = 8.dp),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
@@ -248,6 +248,31 @@ internal fun LazyListScope.grid(list: List<Anime>, m: PhoneModel) {
 internal fun PhoneDialogs(m: PhoneModel) {
     when (val dialog = m.dialog) {
         null -> Unit
+        is PhoneDialog.EditTitle -> {
+            var title by remember(dialog.url) { mutableStateOf(m.customTitle(dialog.url)) }
+            AlertDialog(
+                onDismissRequest = { m.dialog = null },
+                title = { Text(m.tr("Eigener Titel", "Custom title")) },
+                text = {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it.take(160) },
+                        singleLine = true,
+                        label = { Text(dialog.original) },
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = { m.saveCustomTitle(dialog.url, title) }, modifier = Modifier.tvFocus()) {
+                        Text(m.tr("Speichern", "Save"))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { m.saveCustomTitle(dialog.url, "") }, modifier = Modifier.tvFocus()) {
+                        Text(m.tr("Originaltitel verwenden", "Use original title"))
+                    }
+                },
+            )
+        }
         is PhoneDialog.Info ->
             AlertDialog(
                 onDismissRequest = { m.dialog = null },
@@ -407,17 +432,5 @@ internal fun PhoneDialogs(m: PhoneModel) {
                 },
             )
         }
-    }
-}
-
-@Composable
-internal fun tvBrandResource(name: String, fallback: Int): Int {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    return remember(context, name, fallback) {
-        if (tvUi)
-            context.resources.getIdentifier(name, "drawable", context.packageName).takeIf {
-                it != 0
-            } ?: fallback
-        else fallback
     }
 }

@@ -10,7 +10,28 @@ final class CatalogHttp {
     private volatile String origin;
     CatalogHttp(CatalogConfig config,HttpTransport transport){this.config=config;this.transport=transport;origin=config.origin();}
     String url(String candidate){String accepted=config.url(candidate);if(accepted.isBlank())return "";URI u=URI.create(accepted);return URI.create(origin).resolve(u.getRawPath()+(u.getRawQuery()==null?"":"?"+u.getRawQuery())).toString();}
-    synchronized HttpTransport.Response get(String candidate)throws IOException{return fetch(candidate,false);}
+    synchronized HttpTransport.Response get(String candidate) throws IOException {
+        String accepted = url(candidate);
+        if (accepted.isBlank()) throw new IOException("Ungültige Katalogadresse.");
+        String previousOrigin = origin;
+        try {
+            return fetch(accepted, false);
+        } catch (IOException first) {
+            if (Thread.currentThread().isInterrupted() || first.getClass() == InterruptedIOException.class
+                || !config.id().equals("series")) throw first;
+            String alternative = previousOrigin.equals(config.origin())
+                ? "https://serienstream.cx/" : config.origin();
+            if (!config.hosts().contains(URI.create(alternative).getHost())) throw first;
+            origin = alternative;
+            try {
+                return fetch(accepted, false);
+            } catch (IOException second) {
+                origin = previousOrigin;
+                second.addSuppressed(first);
+                throw second;
+            }
+        }
+    }
     void acceptBrowserSession(String from,String header){
         if(header==null||header.length()>16384||header.indexOf('\r')>=0||header.indexOf('\n')>=0)return;
         String accepted=config.url(from);if(accepted.isBlank())return;

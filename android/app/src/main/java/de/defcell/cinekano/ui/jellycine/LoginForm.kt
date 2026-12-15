@@ -46,7 +46,7 @@ internal fun LoginForm(m: PhoneModel) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        if (tvUi) Image(painterResource(R.drawable.ic_launcher), "CINEKANO", Modifier.size(132.dp))
+        if (tvUi) Image(painterResource(R.drawable.brand_emblem), "CINEKANO", Modifier.size(132.dp))
         else PhoneBrandLogo(wide = false, modifier = Modifier.size(132.dp))
         Text("AniWorld", style = MaterialTheme.typography.headlineSmall)
         val usernameBringIntoView = remember { BringIntoViewRequester() }

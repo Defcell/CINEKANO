@@ -55,15 +55,14 @@ android {
     }
     flavorDimensions += 'device'
     productFlavors {
-        smartphone { dimension 'device'; applicationIdSuffix '.smartphone'; minSdk 34; manifestPlaceholders.orientation = 'unspecified'; manifestPlaceholders.launcherIcon = '@mipmap/phone_launcher' }
+        smartphone { dimension 'device'; applicationIdSuffix '.smartphone'; minSdk 34; manifestPlaceholders.orientation = 'unspecified' }
         tv {
             dimension 'device'
             applicationIdSuffix '.tv'
-            versionCode 16
+            versionCode 17
             minSdk 25
             ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
             manifestPlaceholders.orientation = 'landscape'
-            manifestPlaceholders.launcherIcon = '@drawable/ic_launcher'
         }
     }
     compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

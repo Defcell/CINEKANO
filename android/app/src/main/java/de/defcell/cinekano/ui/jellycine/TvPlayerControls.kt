@@ -188,7 +188,7 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                             }
                             .focusable(),
                     color = Ocean,
-                    trackColor = Panel,
+                    trackColor = Muted,
                 )
                 Text("${tvTime(position)} / ${tvTime(duration)}", fontSize = 13.sp)
             }

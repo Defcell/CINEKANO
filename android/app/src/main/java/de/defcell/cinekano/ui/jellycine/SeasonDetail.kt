@@ -77,7 +77,7 @@ internal fun LazyListScope.seasonDetails(model: PhoneModel, season: Link, play: 
                 )
             },
             content = {
-                Text(anime.title(), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(model.displayTitle(anime), fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Text(model.seasonLabel(season), color = Muted)
             },
         )
@@ -112,7 +112,7 @@ internal fun LazyListScope.seasonEpisodes(
         PagePadding {
             Card(
                 onClick = {
-                    play(episode, anime.url(), anime.poster(), model.preferredTrack, anime.title())
+                    play(episode, anime.url(), anime.poster(), model.preferredTrack, model.displayTitle(anime))
                 },
                 enabled = episode.available(),
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),

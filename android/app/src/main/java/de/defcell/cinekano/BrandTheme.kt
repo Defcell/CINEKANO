@@ -1,14 +1,11 @@
 package de.defcell.cinekano
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.platform.LocalContext
 
 internal val LocalPhoneBrand = staticCompositionLocalOf { PhoneBrand.BLUE }
 
@@ -51,14 +48,9 @@ internal fun CinekanoTheme(brand: PhoneBrand, content: @Composable () -> Unit) {
 
 @Composable
 internal fun PhoneBrandLogo(wide: Boolean, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val brand = LocalPhoneBrand.current
-    val bitmap =
-        remember(context, brand, wide) {
-            val file = if (wide) "wordmark.png" else "emblem.png"
-            context.assets.open("${brand.assetFolder()}/$file").use {
-                BitmapFactory.decodeStream(it).asImageBitmap()
-            }
-        }
-    Image(bitmap, "CINEKANO", modifier)
+    Image(
+        androidx.compose.ui.res.painterResource(if (wide) R.drawable.brand_wordmark else R.drawable.brand_emblem),
+        "CINEKANO",
+        modifier,
+    )
 }

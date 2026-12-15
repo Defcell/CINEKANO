@@ -163,7 +163,7 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
         ) {
             if (tvUi)
                 Image(
-                    painterResource(tvBrandResource("tv_brand_emblem", R.drawable.ic_launcher)),
+                    painterResource(R.drawable.brand_emblem),
                     "CINEKANO",
                     Modifier.size(120.dp),
                 )

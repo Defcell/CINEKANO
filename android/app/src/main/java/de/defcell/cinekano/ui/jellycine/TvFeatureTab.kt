@@ -72,7 +72,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            item.title(),
+                            m.displayTitle(item),
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
@@ -147,7 +147,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 androidx.compose.foundation.Image(
                     painterResource(
-                        tvBrandResource("tv_brand_wordmark", R.drawable.brand_wordmark)
+                        R.drawable.brand_wordmark
                     ),
                     "CINEKANO",
                     Modifier.width(116.dp).height(28.dp),
