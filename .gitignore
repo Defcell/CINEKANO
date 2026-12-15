@@ -1,14 +1,25 @@
 .gradle/
 **/build/
 local.properties
-.idea/
-*.iml
 *.jks
 *.keystore
-*.apk
-*.aab
-*.zip
-.DS_Store
+.idea/
 
+artifacts/
 __pycache__/
 *.pyc
+
+.kotlin/
+*.apk
+*.zip
+*.p12
+*.pfx
+*.key
+
+# Private signing and metadata configuration
+signing.properties
+metadata.properties
+PRIVATE-CONFIG/
+.env
+.env.*
+!.env.example

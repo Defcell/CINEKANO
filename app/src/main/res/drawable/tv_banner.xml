@@ -1,0 +1,1 @@
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"><item><shape><solid android:color="#000000"/><size android:width="320dp" android:height="180dp"/></shape></item><item android:drawable="@drawable/brand_wordmark" android:width="288dp" android:height="74dp" android:gravity="center"/></layer-list>

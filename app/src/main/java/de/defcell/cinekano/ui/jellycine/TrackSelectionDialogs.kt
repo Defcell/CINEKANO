@@ -1,0 +1,400 @@
+// Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
+package de.defcell.cinekano
+
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.focus.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.*
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.*
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import de.defcell.cinekano.core.Models.*
+import java.util.function.IntConsumer
+import kotlin.math.*
+
+private data class TrackDisplayInfo(
+    val title: String,
+    val subtitle: String = "",
+    val description: String = "",
+)
+
+internal class TrackPicker {
+    private data class Options(
+        val audio: Boolean,
+        val labels: List<String>,
+        val selected: Int,
+        val select: IntConsumer,
+    )
+
+    private var options by mutableStateOf<Options?>(null)
+    val isOpen
+        get() = options != null
+
+    fun show(audio: Boolean, labels: List<String>, selected: Int, select: IntConsumer) {
+        if (labels.isNotEmpty()) options = Options(audio, labels, selected, select)
+    }
+
+    @Composable
+    fun Content(en: Boolean) {
+        val value = options ?: return
+        TrackSelectionDialog(
+            title =
+                if (value.audio) {
+                    if (en) "Language" else "Sprache"
+                } else if (en) "Video quality" else "Videoqualität",
+            helperText = "",
+            itemCountLabel = if (en) "options" else "Optionen",
+            icon = if (value.audio) Icons.Outlined.Audiotrack else Icons.Outlined.Settings,
+            accentColor = Ocean,
+            tracks = value.labels.indices.toList(),
+            currentTrack = value.selected,
+            onTrackSelected = { id ->
+                options = null
+                value.select.accept(id.toInt())
+            },
+            onDismiss = { options = null },
+            trackKey = { it.toString() },
+            isTrackSelected = { i, selected -> i == selected },
+            trackDisplayInfo = { TrackDisplayInfo(value.labels[it]) },
+        )
+    }
+}
+
+@Composable
+private fun <T> TrackSelectionDialog(
+    title: String,
+    helperText: String,
+    itemCountLabel: String,
+    icon: ImageVector,
+    accentColor: Color,
+    tracks: List<T>,
+    currentTrack: T?,
+    onTrackSelected: (String) -> Unit,
+    onDismiss: () -> Unit,
+    trackKey: (T) -> String,
+    isTrackSelected: (T, T?) -> Boolean,
+    trackDisplayInfo: (T) -> TrackDisplayInfo,
+) where T : Any {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties =
+            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        HideSystemBarsForDialogWindow()
+
+        Box(
+            modifier =
+                Modifier.fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.64f))
+                    .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            BoxWithConstraints {
+                val isLandscape = maxWidth > maxHeight
+                val dialogWidthFraction = if (isLandscape) 0.68f else 0.84f
+                val dialogMaxWidth: Dp = if (isLandscape) 380.dp else 460.dp
+                val listMaxHeight: Dp = if (isLandscape) 220.dp else 300.dp
+
+                Surface(
+                    modifier =
+                        Modifier.fillMaxWidth(dialogWidthFraction)
+                            .widthIn(max = dialogMaxWidth)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                    shape = RoundedCornerShape(24.dp),
+                    tonalElevation = 12.dp,
+                    shadowElevation = 22.dp,
+                    color = MaterialTheme.colorScheme.surface,
+                    border =
+                        androidx.compose.foundation.BorderStroke(
+                            width = 1.dp,
+                            color = accentColor.copy(alpha = 0.25f),
+                        ),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        DialogHeader(
+                            title = title,
+                            helperText = helperText,
+                            itemCountLabel = itemCountLabel,
+                            icon = icon,
+                            accentColor = accentColor,
+                            trackCount = tracks.size,
+                            onClose = onDismiss,
+                        )
+
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
+                        )
+
+                        if (tracks.isNotEmpty()) {
+                            LazyColumn(
+                                modifier = Modifier.heightIn(max = listMaxHeight),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                itemsIndexed(
+                                    items = tracks,
+                                    key = { _, track -> trackKey(track) },
+                                ) { index, track ->
+                                    val displayInfo = trackDisplayInfo(track)
+                                    val isSelected = isTrackSelected(track, currentTrack)
+                                    val trackId = trackKey(track)
+
+                                    TrackRow(
+                                        indexLabel = (index + 1).toString(),
+                                        title = displayInfo.title,
+                                        subtitle = displayInfo.subtitle,
+                                        description = displayInfo.description,
+                                        isSelected = isSelected,
+                                        accentColor = accentColor,
+                                        onSelected = { onTrackSelected(trackId) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HideSystemBarsForDialogWindow() {
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val window = (view.parent as? DialogWindowProvider)?.window
+        window?.let { dialogWindow ->
+            val controller = WindowCompat.getInsetsController(dialogWindow, dialogWindow.decorView)
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        }
+        onDispose {}
+    }
+}
+
+@Composable
+private fun DialogHeader(
+    title: String,
+    helperText: String,
+    itemCountLabel: String,
+    icon: ImageVector,
+    accentColor: Color,
+    trackCount: Int,
+    onClose: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Box(
+                modifier =
+                    Modifier.size(36.dp)
+                        .background(
+                            color = accentColor.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp),
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = accentColor.copy(alpha = 0.34f),
+                            shape = RoundedCornerShape(12.dp),
+                        ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                val helperLine =
+                    if (helperText.isBlank()) {
+                        "$trackCount $itemCountLabel"
+                    } else {
+                        "$trackCount $itemCountLabel - $helperText"
+                    }
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = helperLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+
+        IconButton(onClick = onClose) {
+            Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TrackRow(
+    indexLabel: String,
+    title: String,
+    subtitle: String,
+    description: String,
+    isSelected: Boolean,
+    accentColor: Color,
+    onSelected: () -> Unit,
+) {
+    val containerColor =
+        if (isSelected) {
+            accentColor.copy(alpha = 0.11f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.46f)
+        }
+
+    val borderColor =
+        if (isSelected) {
+            accentColor.copy(alpha = 0.72f)
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
+        }
+
+    Surface(
+        modifier =
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onSelected),
+        shape = RoundedCornerShape(14.dp),
+        color = containerColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, borderColor),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border =
+                    androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
+                    ),
+            ) {
+                Text(
+                    text = indexLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (title.isNotEmpty()) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (subtitle.isNotEmpty()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (description.isNotEmpty()) {
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            SelectionIndicator(isSelected = isSelected, accentColor = accentColor)
+        }
+    }
+}
+
+@Composable
+private fun SelectionIndicator(isSelected: Boolean, accentColor: Color) {
+    Box(
+        modifier =
+            Modifier.size(22.dp)
+                .background(
+                    color = if (isSelected) accentColor else Color.Transparent,
+                    shape = CircleShape,
+                )
+                .border(
+                    width = 1.5.dp,
+                    color = if (isSelected) accentColor else MaterialTheme.colorScheme.outline,
+                    shape = CircleShape,
+                ),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (isSelected) {
+            Icon(
+                imageVector = Icons.Default.Check,
+                contentDescription = "Selected",
+                tint = Color.White,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+    }
+}

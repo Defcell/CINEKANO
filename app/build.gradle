@@ -1,0 +1,107 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.plugin.compose' }
+def updateRepository = providers.gradleProperty('cinekanoUpdateRepository').orElse('').get()
+if (updateRepository && !(updateRepository ==~ /[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+/)) throw new GradleException('Invalid cinekanoUpdateRepository')
+def metadataEndpoint = providers.gradleProperty('cinekanoMetadataEndpoint').orElse('').get()
+if (metadataEndpoint) {
+    def endpoint = new URI(metadataEndpoint)
+    if (endpoint.scheme != 'https' || !endpoint.host || endpoint.userInfo || endpoint.query || endpoint.fragment || !(endpoint.port in [-1, 443])) throw new GradleException('Invalid metadata endpoint')
+}
+def privateSigning = new Properties()
+def signingFile = new File(System.getProperty('user.home'), '.config/cinekano/signing.properties')
+if (signingFile.exists()) signingFile.withInputStream { privateSigning.load(it) }
+def metadataKeys = new Properties()
+def metadataKeysFile = new File(System.getProperty('user.home'), '.config/cinekano/metadata.properties')
+def publicBuild = providers.gradleProperty('cinekanoPublicBuild').map { it.toBoolean() }.orElse(false).get()
+if (!publicBuild && metadataKeysFile.exists()) metadataKeysFile.withInputStream { metadataKeys.load(it) }
+def tmdbKey = metadataKeys.getProperty('tmdbKey', '')
+def watchmodeKey = metadataKeys.getProperty('watchmodeKey', '')
+android {
+    signingConfigs {
+        cinekano {
+            if (privateSigning.getProperty('storeFile')) {
+                storeFile file(privateSigning.getProperty('storeFile'))
+                storePassword privateSigning.getProperty('storePassword')
+                keyAlias privateSigning.getProperty('keyAlias')
+                keyPassword privateSigning.getProperty('keyPassword')
+            }
+        }
+    }
+
+    namespace 'de.defcell.cinekano'
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
+    buildToolsVersion '37.0.0'
+    defaultConfig {
+        applicationId 'de.defcell.cinekano'
+        minSdk 26
+        targetSdk 37
+        versionCode 15
+        versionName '2.0.0'
+        buildConfigField 'boolean', 'STUDIO', 'false'
+        buildConfigField 'String', 'TMDB_KEY', '"' + tmdbKey + '"'
+        buildConfigField 'String', 'WATCHMODE_KEY', '"' + watchmodeKey + '"'
+        buildConfigField 'boolean', 'METADATA_ENABLED', (!metadataEndpoint.isEmpty() || !tmdbKey.isEmpty()).toString()
+        manifestPlaceholders.appLabel = 'CINEKANO'
+        buildConfigField 'String', 'UPDATE_REPOSITORY', '"' + updateRepository + '"'
+        buildConfigField 'String', 'METADATA_ENDPOINT', '"' + metadataEndpoint + '"'
+    }
+    buildFeatures { buildConfig true; compose true }
+    buildTypes {
+        release {
+            signingConfig signingConfigs.cinekano
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    flavorDimensions += 'device'
+    productFlavors {
+        smartphone { dimension 'device'; applicationIdSuffix '.smartphone'; minSdk 34; manifestPlaceholders.orientation = 'unspecified'; manifestPlaceholders.launcherIcon = '@mipmap/ic_launcher' }
+        tv {
+            dimension 'device'
+            applicationIdSuffix '.tv'
+            versionCode 16
+            minSdk 25
+            ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
+            manifestPlaceholders.orientation = 'landscape'
+            manifestPlaceholders.launcherIcon = '@drawable/ic_launcher'
+        }
+    }
+    compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    lint { abortOnError true }
+    testOptions {
+        unitTests.includeAndroidResources = true
+        unitTests.all {
+            if (name == 'testTvDebugUnitTest') {
+                maxParallelForks = 1
+                forkEvery = 1
+            }
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            ['https.proxyHost','https.proxyPort','http.proxyHost','http.proxyPort','javax.net.ssl.trustStore'].each { key ->
+                if (System.getProperty(key) != null) systemProperty key, System.getProperty(key)
+            }
+        }
+    }
+}
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    implementation 'androidx.activity:activity-compose:1.10.1'
+    implementation platform('androidx.compose:compose-bom:2025.10.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended:1.7.8'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
+    testImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    implementation 'com.airbnb.android:lottie:6.7.1'
+    implementation project(':core')
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.11.1'
+    implementation 'androidx.media3:media3-exoplayer-dash:1.11.1'
+    implementation 'androidx.media3:media3-ui:1.11.1'
+}

@@ -1,5 +1,5 @@
 name: Fehler melden
-description: Ein Problem mit einer der fünf App-Ausgaben melden.
+description: Ein Problem mit CINEKANO oder einer früheren AniWorld-Ausgabe melden.
 title: "[Fehler] "
 body:
   - type: dropdown
@@ -7,28 +7,25 @@ body:
     attributes:
       label: Welche Ausgabe?
       options:
-        - TV · armeabi-v7a
-        - TV · arm64-v8a
-        - TV · WebView
-        - Android-Smartphone · armeabi-v7a
-        - Android-Smartphone · arm64-v8a
+        - CINEKANO für Android-Smartphones
+        - CINEKANO für Android TV oder Fire TV
+        - Frühere AniWorld-App
     validations:
       required: true
   - type: input
     id: geraet
     attributes:
       label: Gerät und Systemversion
-      placeholder: Zum Beispiel Gerätemodell und Android- oder Fire-OS-Version
     validations:
       required: true
   - type: input
-    id: appversion
+    id: version
     attributes:
-      label: App-Version
+      label: Version und Buildnummer
   - type: textarea
     id: problem
     attributes:
       label: Was passiert?
-      description: Beschreibe die Schritte und was stattdessen passieren sollte. Keine Zugangsdaten veröffentlichen.
+      description: Beschreibe die Schritte und das erwartete Ergebnis. Zugangsdaten bitte weglassen.
     validations:
       required: true

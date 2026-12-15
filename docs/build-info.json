@@ -1,0 +1,42 @@
+{
+  "app": "CINEKANO",
+  "versionName": "0.3.0",
+  "versionCode": 13,
+  "variant": "smartphone",
+  "minSdk": 34,
+  "published": false,
+  "tvPaused": true,
+  "colors": [
+    "#FB7185",
+    "#831843"
+  ],
+  "builtAt": "2026-12-15T07:59:40.681096+00:00",
+  "file": "CINEKANO-Android-0.3.0-r13.apk",
+  "size": 4933464,
+  "sha256": "407e329b7e116e19ebe6c151c68fd15d06de0175de746a0630214d86b29131db",
+  "signingCertificateSha256": "9c7d904531517cd1a966381e589e7b974b8ee0f147c431abcf33d5f1ec458f06",
+  "abis": [
+    "arm64-v8a",
+    "armeabi-v7a",
+    "x86",
+    "x86_64"
+  ],
+  "verification": {
+    "core": {
+      "tests": 52,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0
+    },
+    "smartphone": {
+      "tests": 37,
+      "failures": 0,
+      "skipped": 0,
+      "errors": 0
+    }
+  },
+  "realDevicePlaybackVerified": false,
+  "genreAndPaginationLiveChecked": false,
+  "uiBase": "JellyCine",
+  "license": "GPL-3.0"
+}
