@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/cca26dac-6b78-4f4f-8253-cbef996365c7
+
 <p align="center"><a href="website/CINEKANO/assets/intro.html"><img src="website/CINEKANO/assets/wordmark.svg" width="760" alt="CINEKANO-Logo und Intro"></a></p>
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
