@@ -36,11 +36,17 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
     item {
         de.defcell.cinekano.ui.jellycine.DetailHeader(
             image = {
+                val external = if (tvUi) heroMetadata(anime, m.media, m.en, m.customTitle(anime.url())) else null
+                val catalogImage = anime.backdrop().ifBlank { anime.poster() }
                 Artwork(
-                    anime.backdrop().ifBlank { anime.poster() },
+                    external?.backdrop().orEmpty().ifBlank { catalogImage },
                     null,
                     Modifier.fillMaxSize(),
                     1200,
+                    anime = anime,
+                    site = m.site,
+                    source = m.artworkSource(),
+                    fallbackUrl = catalogImage,
                 )
             },
             content = {
@@ -54,7 +60,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                     color = Ocean,
                 )
                 Text(
-                    m.displayTitle(anime),
+                    catalogueDisplayTitle(m, anime),
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 3,
@@ -71,6 +77,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
     }
     item {
         PagePadding {
+            val title = catalogueDisplayTitle(m, anime)
             val revision = m.revision
             val last = m.lastEpisode()
             val first = data.episodes().firstOrNull { it.available() }
@@ -99,7 +106,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                                 anime.url(),
                                 anime.poster(),
                                 last?.track() ?: m.preferredTrack,
-                                m.displayTitle(anime),
+                                title,
                             )
                         },
                         modifier = Modifier.weight(1f).height(48.dp),
@@ -111,7 +118,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                     }
                 IconButton(
                     { m.toggle(true) },
-                    Modifier.tvFocus().background(Panel, CircleShape),
+                    Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
                     enabled = !m.actionBusy,
                 ) {
                     Icon(
@@ -123,7 +130,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                 }
                 IconButton(
                     { m.toggle(false) },
-                    Modifier.tvFocus().background(Panel, CircleShape),
+                    Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
                     enabled = !m.actionBusy,
                 ) {
                     Icon(
@@ -185,9 +192,33 @@ private fun DetailPlayActionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (tvUi) {
+        val shape = RoundedCornerShape(24.dp)
+        Box(
+            modifier.tvFocus(shape)
+                .background(if (isPartiallyWatched) Panel else TvLight, shape)
+                .tvFocusAction(onClick),
+        ) {
+            DetailPlayActionButtonContent(
+                text = text,
+                isPartiallyWatched = isPartiallyWatched,
+                iconTint = if (isPartiallyWatched) TvLight else Color.Black,
+                textColor = if (isPartiallyWatched) TvLight else Color.Black,
+                modifier = Modifier.fillMaxSize(),
+            )
+            if (isPartiallyWatched) {
+                LinearProgressIndicator(
+                    progress = { resumeProgress.coerceIn(0f, 1f) },
+                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(.8f).height(2.dp),
+                    color = Ocean,
+                )
+            }
+        }
+        return
+    }
     Button(
         onClick = onClick,
-        modifier = modifier.tvFocus(),
+        modifier = modifier.tvFocus(RoundedCornerShape(24.dp)),
         shape = RoundedCornerShape(24.dp),
         colors =
             ButtonDefaults.buttonColors(

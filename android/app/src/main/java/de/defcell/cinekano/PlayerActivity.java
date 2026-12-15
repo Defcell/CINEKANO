@@ -82,6 +82,7 @@ public final class PlayerActivity extends androidx.activity.ComponentActivity {
     String currentTitle(){
         if (!tv) return title;
         String custom = CustomTitles.get(this, series.isBlank() ? episodeUrl : series);
+        if (custom.isBlank()) custom = seriesTitle;
         if (custom.isBlank()) return title;
         return sourceId.equals("movies") || title.isBlank() || custom.equals(title)
             ? custom : custom + " · " + title;

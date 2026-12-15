@@ -210,8 +210,8 @@ private fun TvPlaybackButton(
             .size(if (large) 64.dp else 48.dp)
             .onFocusChanged { focused = it.isFocused }
             .background(Color.White.copy(alpha = if (focused) .25f else .10f), CircleShape)
-            .tvFocus()
-            .clickable(onClick = action),
+            .tvFocus(CircleShape)
+            .tvFocusAction(action),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, label, tint = TvLight, modifier = Modifier.size(if (large) 42.dp else 26.dp))

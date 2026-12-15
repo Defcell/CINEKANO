@@ -177,9 +177,9 @@ private fun TvSidebarItem(
                     }
                 }
                 .onFocusChanged { state -> isFocused = state.isFocused }
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black)
-                .tvFocus().tvFocusAction(onClick)
+                .tvFocus(RoundedCornerShape(8.dp))
+                .background(Color.Black, RoundedCornerShape(8.dp))
+                .tvFocusAction(onClick)
                 .padding(horizontal = if (showLabel) 6.dp else 2.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (showLabel) Arrangement.Start else Arrangement.Center,
@@ -187,7 +187,7 @@ private fun TvSidebarItem(
         if (showLabel) {
             Box(
                 modifier =
-                    Modifier.width(if (isSelected || isFocused) 2.dp else 0.dp)
+                    Modifier.width(if (isSelected && !isFocused) 2.dp else 0.dp)
                         .height(20.dp)
                         .clip(RoundedCornerShape(999.dp))
                         .background(

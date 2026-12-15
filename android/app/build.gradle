@@ -39,7 +39,7 @@ android {
         buildConfigField 'boolean', 'STUDIO', 'false'
         buildConfigField 'String', 'TMDB_KEY', '"' + tmdbKey + '"'
         buildConfigField 'String', 'WATCHMODE_KEY', '"' + watchmodeKey + '"'
-        buildConfigField 'boolean', 'METADATA_ENABLED', (!metadataEndpoint.isEmpty() || !tmdbKey.isEmpty()).toString()
+        buildConfigField 'boolean', 'METADATA_ENABLED', (!metadataEndpoint.isEmpty() || !tmdbKey.isEmpty() || !watchmodeKey.isEmpty()).toString()
         manifestPlaceholders.appLabel = 'CINEKANO'
         buildConfigField 'String', 'UPDATE_REPOSITORY', '"' + updateRepository + '"'
         buildConfigField 'String', 'METADATA_ENDPOINT', '"' + metadataEndpoint + '"'
@@ -59,7 +59,7 @@ android {
         tv {
             dimension 'device'
             applicationIdSuffix '.tv'
-            versionCode 17
+            versionCode 18
             minSdk 25
             ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
             manifestPlaceholders.orientation = 'landscape'

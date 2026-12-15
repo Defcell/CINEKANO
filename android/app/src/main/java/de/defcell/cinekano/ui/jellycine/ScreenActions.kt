@@ -38,34 +38,13 @@ internal val Muted: Color
 
 internal typealias PlayEpisode = (Episode, String, String, String, String) -> Unit
 
-internal fun Modifier.tvFocus(): Modifier =
-    if (BuildConfig.FLAVOR != "tv") this
-    else
-        composed {
-            var focused by remember { mutableStateOf(false) }
-            val scale by
-                androidx.compose.animation.core.animateFloatAsState(if (focused) 1.035f else 1f)
-            this.onFocusChanged { focused = it.isFocused }
-                .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
-                }
-                .drawWithContent {
-                    drawContent()
-                    if (focused) {
-                        drawRoundRect(
-                            TvLight.copy(alpha = .30f),
-                            cornerRadius = CornerRadius(15.dp.toPx()),
-                            style = Stroke(6.dp.toPx()),
-                        )
-                        drawRoundRect(
-                            color = TvAccent,
-                            cornerRadius = CornerRadius(15.dp.toPx()),
-                            style = Stroke(3.dp.toPx()),
-                        )
-                    }
-                }
-        }
+internal fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(12.dp)): Modifier =
+    if (!tvUi) this
+    else composed {
+        var focused by remember { mutableStateOf(false) }
+        onFocusChanged { focused = it.isFocused }
+            .then(if (focused) Modifier.border(2.dp, TvAccent, shape) else Modifier)
+    }
 
 internal val OceanScheme =
     darkColorScheme(
@@ -87,8 +66,8 @@ internal val OceanScheme =
         onSurface = if (tvUi) TvLight else Color(0xfff5f5f7),
         surfaceVariant = TvSurface,
         onSurfaceVariant = TvSecondary,
-        outline = Color(0xff57434c),
-        outlineVariant = Color(0xff302026),
+        outline = TvSecondary,
+        outlineVariant = TvSecondary.copy(alpha = .4f),
         surfaceDim = Color.Black,
         surfaceBright = TvSurface,
         surfaceContainerLowest = Color.Black,
@@ -99,10 +78,20 @@ internal val OceanScheme =
     )
 
 @Composable
-internal fun RoundIcon(icon: String, label: String, onClick: () -> Unit) {
+internal fun RoundIcon(icon: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    if (tvUi) {
+        Box(
+            modifier.size(44.dp)
+                .tvFocus(androidx.compose.foundation.shape.CircleShape)
+                .background(Color.Black, androidx.compose.foundation.shape.CircleShape)
+                .tvFocusAction(onClick),
+            contentAlignment = Alignment.Center,
+        ) { Glyph(icon, TvLight, label, Modifier.size(24.dp)) }
+        return
+    }
     IconButton(
         onClick,
-        Modifier.size(44.dp)
+        modifier.size(44.dp)
             .tvFocus()
             .background(
                 Color.Black.copy(alpha = .35f),
@@ -139,7 +128,7 @@ internal fun Action(
     Box(
         Modifier.fillMaxWidth()
             .padding(vertical = 5.dp)
-            .tvFocus()
+            .tvFocus(shape)
             .clip(shape)
             .background(
                 if (primary) Brush.horizontalGradient(listOf(Ocean, Ocean))
@@ -218,7 +207,7 @@ internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
             source = m.artworkSource(),
         )
         Text(
-            m.displayTitle(anime),
+            catalogueDisplayTitle(m, anime),
             Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp, vertical = 8.dp),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,

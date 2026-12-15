@@ -255,7 +255,7 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            m.displayTitle(item),
+                            catalogueDisplayTitle(m, item),
                             color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,

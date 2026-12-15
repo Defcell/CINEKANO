@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         return super.onKeyDown(keyCode,event)
     }
     override fun onSaveInstanceState(outState:Bundle){if(::model.isInitialized)model.save(outState);super.onSaveInstanceState(outState)}
-    override fun onResume(){super.onResume();startup?.resume();updates?.resumeInstall();if(::model.isInitialized)model.resume()}
+    override fun onResume(){super.onResume();startup?.resume();updates?.resumeInstall();if(BuildConfig.FLAVOR=="tv")updates?.check(false);if(::model.isInitialized)model.resume()}
     override fun onPause(){startup?.pause();super.onPause()}
     override fun onDestroy(){startup?.close();updates?.close();super.onDestroy()}
 }

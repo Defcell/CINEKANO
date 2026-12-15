@@ -63,4 +63,22 @@ class TvRemoteFocusTest {
             .performKeyInput { pressKey(Key.DirectionLeft) }
         compose.onNodeWithTag("card-4").assertIsFocused()
     }
+
+    @Test
+    fun detailBackButtonCanMoveDownIntoContent() {
+        val app = RuntimeEnvironment.getApplication()
+        PhoneFixture().install(app)
+        val model = PhoneModel(app)
+        model.navigate("home")
+        awaitPhone { !model.busy }
+        model.openDetail(model.home!!.featured().first().url())
+        awaitPhone { !model.busy && model.detail != null }
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.setContent { CinekanoPhone(model, { _, _, _, _, _ -> }, {}) }
+        val back = compose.onNodeWithTag("tv-detail-back")
+        back.performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        back.assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
+        back.assertIsNotFocused()
+        compose.onAllNodes(isFocused()).assertCountEquals(1)
+    }
 }

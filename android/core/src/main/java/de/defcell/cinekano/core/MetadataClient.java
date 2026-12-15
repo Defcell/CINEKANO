@@ -8,7 +8,9 @@ import java.util.*;
 
 /** Optional public artwork service. No account data, provider URLs or API keys. */
 public final class MetadataClient {
-    public record Artwork(String backdrop,String logo){}
+    public record Artwork(String backdrop, String logo, String title) {
+        public Artwork(String backdrop, String logo) { this(backdrop, logo, ""); }
+    }
     private final String endpoint;private final HttpTransport transport;
     public MetadataClient(String endpoint,HttpTransport transport){this.endpoint=endpoint;this.transport=transport;}
     public Artwork lookup(List<String> names,String type,int year,boolean english)throws IOException{

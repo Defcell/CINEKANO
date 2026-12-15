@@ -28,14 +28,22 @@ public final class SiteParser {
         return d;
     }
     private static String text(Element e, String selector) { Element n=e.selectFirst(selector);return n==null?"":n.text().trim(); }
+    /** AniWorld publishes the same media in WebP for older Android decoders. */
+    public static String compatibleArtworkUrl(String value) {
+        String url = siteUrl(value);
+        if (!url.startsWith(BASE + "/media/")) return url;
+        return url.replaceAll("([?&]format=)avif(?=&|$)", "$1webp");
+    }
+
     private static String largestImage(Element element, String selector) {
         String best = "";
         double bestSize = 0;
         for (Element source : element.select(selector)) {
+            if (source.attr("type").equalsIgnoreCase("image/avif")) continue;
             for (String attr : List.of("srcset", "data-srcset")) {
                 for (String candidate : source.attr(attr).split(",")) {
                     String[] parts = candidate.trim().split("\\s+");
-                    String url = siteUrl(parts[0]);
+                    String url = compatibleArtworkUrl(parts[0]);
                     if (url.isBlank()) continue;
                     double size = 1;
                     if (parts.length > 1) {
@@ -63,7 +71,7 @@ public final class SiteParser {
         Element image = element.selectFirst("img");
         if (image == null) return "";
         for (String attr : List.of("data-src", "src")) {
-            String url = siteUrl(image.attr(attr));
+            String url = compatibleArtworkUrl(image.attr(attr));
             if (!url.isEmpty()) return url;
         }
         return "";

@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,8 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                             "search" -> SearchContainer(m)
                             else -> {
                                 val nested = m.route !in listOf("account", "library")
+                                val backFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                                if (tvUi && nested) LaunchedEffect(Unit) { backFocus.requestFocus() }
                                 val inset =
                                     WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
                                 LazyColumn(
@@ -38,7 +41,8 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                                     contentPadding =
                                         PaddingValues(
                                             top =
-                                                if (
+                                                if (tvUi) 8.dp
+                                                else if (
                                                     m.route == "detail" &&
                                                         !m.busy &&
                                                         m.failure == null
@@ -49,6 +53,12 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                                                 if (BuildConfig.FLAVOR == "tv") 24.dp else 124.dp,
                                         ),
                                 ) {
+                                    if (tvUi && nested) item(key = "tv-back") {
+                                        Box(Modifier.padding(start = 16.dp, bottom = 6.dp)) {
+                                            RoundIcon("back", m.tr("Zurück", "Back"),
+                                                Modifier.focusRequester(backFocus).testTag("tv-detail-back")) { m.back() }
+                                        }
+                                    }
                                     when {
                                         m.failure != null ->
                                             item {
@@ -94,7 +104,7 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                                             }
                                     }
                                 }
-                                if (nested)
+                                if (nested && !tvUi)
                                     Box(Modifier.statusBarsPadding().padding(12.dp)) {
                                         RoundIcon("back", m.tr("Zurück", "Back")) { m.back() }
                                     }

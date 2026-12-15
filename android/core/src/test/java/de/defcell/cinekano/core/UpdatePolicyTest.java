@@ -27,4 +27,9 @@ public class UpdatePolicyTest {
         Candidate mobile=new Candidate("smartphone","de.defcell.cinekano.smartphone",2,"0.2.0",35,url,sha,5000000,"");
         assertFalse(UpdatePolicy.valid("Example/cinekano",mobile,"smartphone",mobile.packageName(),1,34));
     }
+
+    @Test public void acceptsApi25TvUpdatesOnFireOs6() {
+        Candidate tv = new Candidate("tv", "de.defcell.cinekano.tv", 19, "2.0.0", 25, url, sha, 5_000_000, "");
+        assertTrue(UpdatePolicy.valid("Example/cinekano", tv, "tv", tv.packageName(), 18, 25));
+    }
 }

@@ -144,7 +144,7 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
         m.tr("Einstellungen", "Settings"),
         Modifier.fillMaxWidth(),
         textAlign = TextAlign.Center,
-        fontSize = 24.sp,
+        fontSize = if (tvUi) 20.sp else 24.sp,
     )
     Card(
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -158,23 +158,23 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(if (tvUi) 8.dp else 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (tvUi)
                 Image(
                     painterResource(R.drawable.brand_emblem),
                     "CINEKANO",
-                    Modifier.size(120.dp),
+                    Modifier.size(54.dp),
                 )
             else PhoneBrandLogo(wide = false, modifier = Modifier.size(112.dp))
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (tvUi) 6.dp else 16.dp))
             Text(
                 if (m.accountAnime) "AniWorld" else m.tr("Lokal", "Local"),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
             )
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(if (tvUi) 6.dp else 16.dp))
             if (m.media == "anime") {
                 if (m.signedIn) {
                     Tile(
@@ -204,7 +204,7 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
     }
     Text(
         m.tr("Für dich eingestellt", "Make it yours"),
-        Modifier.padding(top = 30.dp, bottom = 14.dp),
+        Modifier.padding(top = if (tvUi) 12.dp else 30.dp, bottom = if (tvUi) 6.dp else 14.dp),
         fontSize = 20.sp,
         fontWeight = FontWeight.SemiBold,
     )
@@ -237,7 +237,7 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
                 m::changeLanguage,
             )
     }
-    Row(
+    if (!tvUi) Row(
         Modifier.fillMaxWidth().padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -250,7 +250,8 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
     }
     Tile(
         m.tr("Nach Updates suchen", "Check for updates"),
-        "cinekano ${BuildConfig.VERSION_NAME}",
+        if (tvUi) m.tr("Automatische Prüfung · ${BuildConfig.VERSION_NAME}", "Automatic checks · ${BuildConfig.VERSION_NAME}")
+        else "cinekano ${BuildConfig.VERSION_NAME}",
         "refresh",
         onClick = updates,
     )

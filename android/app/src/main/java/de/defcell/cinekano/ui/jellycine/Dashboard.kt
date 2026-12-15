@@ -271,7 +271,7 @@ internal fun FavoriteSection(
 private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = null) {
     val modifier = Modifier
     val landscapeLayout = category != null
-    val displayName = item?.let(m::displayTitle) ?: m.categoryTitle(category!!)
+    val displayName = item?.let { catalogueDisplayTitle(m, it) } ?: m.categoryTitle(category!!)
     val onClick = { if (item != null) m.openDetail(item.url()) else m.navigate(category) }
     val cardWidth = if (landscapeLayout) 200.dp else 112.dp
     val cardHeight = if (landscapeLayout) 182.dp else 214.dp
@@ -367,7 +367,7 @@ private fun ShelfImageCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (tvUi)
-        Card(modifier.tvFocus().tvFocusAction(onClick), shape, colors, elevation, content = content)
+        Card(modifier.tvFocus(shape).tvFocusAction(onClick), shape, colors, elevation, content = content)
     else
         Card(
             onClick,

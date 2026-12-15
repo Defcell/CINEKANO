@@ -22,6 +22,7 @@ import de.defcell.cinekano.core.ContentIds
 import de.defcell.cinekano.core.HttpTransport
 import de.defcell.cinekano.core.Models.Anime
 import de.defcell.cinekano.core.SiteClient
+import de.defcell.cinekano.core.SiteParser
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.ConcurrentHashMap
@@ -44,9 +45,11 @@ internal object PhoneArtwork {
     suspend fun load(raw: String, size: Int): Bitmap? =
         transfers.withPermit {
             withContext(Dispatchers.IO) {
-                val preferred = if (raw.startsWith("https://image.tmdb.org/t/p/"))
-                    raw.replace(Regex("/t/p/(?:w[0-9]+|original)/"), if (size >= 1000) "/t/p/original/" else "/t/p/w780/")
-                else raw
+                val compatible = if (raw.startsWith(SiteParser.BASE + "/media/"))
+                    SiteParser.compatibleArtworkUrl(raw) else raw
+                val preferred = if (compatible.startsWith("https://image.tmdb.org/t/p/"))
+                    compatible.replace(Regex("/t/p/(?:w[0-9]+|original)/"), if (size >= 1000) "/t/p/original/" else "/t/p/w780/")
+                else compatible
                 val uri =
                     try {
                         HttpTransport.https(preferred)
@@ -159,8 +162,14 @@ internal fun Artwork(
     val bitmap by
         produceState<Bitmap?>(null, url, fallbackUrl, anime?.url(), size, source?.id()) {
             val actual = resolveCover(context, url, anime, source, site)
-            value = PhoneArtwork.load(actual, size)
-                ?: fallbackUrl.takeIf { it.isNotBlank() && it != actual }?.let { PhoneArtwork.load(it, size) }
+            value = sequenceOf(actual, fallbackUrl, anime?.poster().orEmpty(), anime?.backdrop().orEmpty())
+                .filter { it.isNotBlank() }.distinct()
+                .firstNotNullOfOrNull { PhoneArtwork.load(it, size) }
+            if (value == null && actual.isNotBlank() && anime != null && site != null && source?.id() == "anime") {
+                val detailCover = runCatching { withContext(Dispatchers.IO) { site.detail(anime.url()).anime().poster() } }
+                    .getOrElse { if (it is CancellationException) throw it else "" }
+                if (detailCover.isNotBlank() && detailCover != actual) value = PhoneArtwork.load(detailCover, size)
+            }
         }
     val image = bitmap
     if (image != null)

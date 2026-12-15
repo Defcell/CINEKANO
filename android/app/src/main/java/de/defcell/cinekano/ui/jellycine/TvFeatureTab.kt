@@ -35,7 +35,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
             val scope = rememberCoroutineScope()
             HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
                 val item = featured[page]
-                val artwork = heroMetadata(item, m.media, m.en)
+                val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url()))
                 Box(Modifier.fillMaxSize()) {
                     Artwork(
                         artwork?.backdrop().orEmpty().ifBlank {
@@ -44,6 +44,10 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         null,
                         Modifier.fillMaxSize(),
                         1920,
+                        anime = item,
+                        site = m.site,
+                        source = m.artworkSource(),
+                        fallbackUrl = item.backdrop().ifBlank { item.poster() },
                     )
                     Box(
                         Modifier.fillMaxSize()
@@ -72,7 +76,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(
-                            m.displayTitle(item),
+                            m.displayTitle(item.url(), artwork?.title().orEmpty().ifBlank { item.title() }),
                             fontSize = 34.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
@@ -82,18 +86,19 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = { m.openDetail(item.url()) },
-                                modifier = Modifier.tvFocus(),
+                                modifier = Modifier.tvFocus(RoundedCornerShape(50)),
                             ) {
                                 Text(m.tr("Details", "Details"))
                             }
                             if (featured.size > 1) {
-                                OutlinedButton(
+                                Button(
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = TvLight),
                                     onClick = {
                                         scope.launch {
                                             pager.animateScrollToPage((page + 1) % featured.size)
                                         }
                                     },
-                                    modifier = Modifier.tvFocus(),
+                                    modifier = Modifier.tvFocus(RoundedCornerShape(50)),
                                 ) {
                                     Text(m.tr("Nächster Titel", "Next title"))
                                 }
@@ -114,8 +119,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                 listOf("anime", "movies", "series").forEach { category ->
                     val selected = category == m.media
                     Column(
-                        Modifier.clip(RoundedCornerShape(999.dp))
-                            .tvFocus()
+                        Modifier.tvFocus(RoundedCornerShape(50))
                             .testTag("tv-category-" + category)
                             .onPreviewKeyEvent { event ->
                                 if (
@@ -152,7 +156,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                     "CINEKANO",
                     Modifier.width(116.dp).height(28.dp),
                 )
-                IconButton(onClick = { profile = true }, modifier = Modifier.tvFocus()) {
+                IconButton(onClick = { profile = true }, modifier = Modifier.tvFocus(androidx.compose.foundation.shape.CircleShape)) {
                     Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"))
                 }
             }

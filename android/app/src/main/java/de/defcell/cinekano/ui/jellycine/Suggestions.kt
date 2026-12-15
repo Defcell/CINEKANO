@@ -125,7 +125,7 @@ internal fun SuggestionsStoriesView(m: PhoneModel, suggestions: List<Anime>) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                m.displayTitle(current),
+                catalogueDisplayTitle(m, current),
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

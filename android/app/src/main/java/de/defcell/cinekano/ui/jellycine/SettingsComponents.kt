@@ -2,6 +2,8 @@
 package de.defcell.cinekano.ui.jellycine
 import androidx.compose.foundation.*
 import de.defcell.cinekano.tvFocus
+import de.defcell.cinekano.tvFocusAction
+import de.defcell.cinekano.tvUi
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -18,7 +20,7 @@ internal fun SettingsSection(
         colors = CardDefaults.cardColors(
             containerColor = Color.Transparent
         ),
-        border = BorderStroke(
+        border = if (tvUi) null else BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         ),
@@ -43,21 +45,21 @@ internal fun SettingsItem(
     onClick: (() -> Unit)? = null
 ) {
     val clickableModifier = if (onClick != null) {
-        Modifier.tvFocus().clickable {
+        if (tvUi) Modifier.tvFocus(RoundedCornerShape(12.dp)).tvFocusAction {
             if (!isLoading) onClick()
-        }
+        } else Modifier.clickable { if (!isLoading) onClick() }
     } else Modifier
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(clickableModifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = if (tvUi) 10.dp else 16.dp, vertical = if (tvUi) 6.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(42.dp)
+                .size(if (tvUi) 32.dp else 42.dp)
                 .background(
                     color = if (isDestructive)
                         MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
@@ -70,7 +72,7 @@ internal fun SettingsItem(
             icon()
         }
 
-        Spacer(modifier = Modifier.width(14.dp))
+        Spacer(modifier = Modifier.width(if (tvUi) 10.dp else 14.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -81,7 +83,7 @@ internal fun SettingsItem(
                 else
                     MaterialTheme.colorScheme.onSurface
             )
-            Text(
+            if (subtitle.isNotBlank()) Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)

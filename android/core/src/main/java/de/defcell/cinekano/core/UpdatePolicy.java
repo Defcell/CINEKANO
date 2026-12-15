@@ -9,7 +9,7 @@ public final class UpdatePolicy {
     public record Candidate(String variant,String packageName,long versionCode,String versionName,int minSdk,String url,String sha256,long size,String notes) {}
     private UpdatePolicy(){}
     public static boolean valid(String repository,Candidate c,String variant,String packageName,long installed,int sdk) {
-        return c!=null&&variant.equals(c.variant())&&packageName.equals(c.packageName())&&c.versionCode()>installed&&c.minSdk()<=sdk&&c.minSdk()>=26&&c.versionName()!=null&&!c.versionName().isBlank()&&c.size()>0&&c.size()<350_000_000L&&c.sha256()!=null&&SHA.matcher(c.sha256()).matches()&&assetUrl(repository,c.url());
+        return c!=null&&variant.equals(c.variant())&&packageName.equals(c.packageName())&&c.versionCode()>installed&&c.minSdk()<=sdk&&c.minSdk()>=("tv".equals(variant)?25:26)&&c.versionName()!=null&&!c.versionName().isBlank()&&c.size()>0&&c.size()<350_000_000L&&c.sha256()!=null&&SHA.matcher(c.sha256()).matches()&&assetUrl(repository,c.url());
     }
     public static boolean assetUrl(String repository,String value){
         try{if(repository==null||!repository.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+"))return false;URI u=URI.create(value);return "https".equals(u.getScheme())&&"github.com".equals(u.getHost())&&u.getPort()==-1&&u.getUserInfo()==null&&u.getQuery()==null&&u.getFragment()==null&&u.getPath().startsWith("/"+repository+"/releases/download/")&&u.getPath().endsWith(".apk")&&!u.getPath().contains("/../");}catch(Exception e){return false;}

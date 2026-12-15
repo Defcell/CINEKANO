@@ -82,7 +82,7 @@ fun AnimatedCard(
 ) {
     if (tvUi) {
         Card(
-            modifier = if (enabled) modifier.tvFocus().tvFocusAction(onClick) else modifier,
+            modifier = if (enabled) modifier.tvFocus(shape).tvFocusAction(onClick) else modifier,
             colors = colors,
             shape = shape,
             elevation = elevation,
