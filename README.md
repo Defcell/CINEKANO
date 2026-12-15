@@ -5,7 +5,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 <p align="center">
   <a href="https://github.com/Defcell/AniWorld-app/releases"><img alt="Downloads insgesamt" src="https://img.shields.io/github/downloads/Defcell/AniWorld-app/total?style=flat-square&label=Downloads&color=2673B8"></a>
   <a href="https://github.com/Defcell/AniWorld-app/releases"><img alt="Letzter veröffentlichter Release" src="https://img.shields.io/github/v/release/Defcell/AniWorld-app?style=flat-square&label=Release"></a>
-  <img alt="CINEKANO 2.0.0 in Entwicklung" src="https://img.shields.io/badge/CINEKANO-2.0.0%20in%20Entwicklung-384959?style=flat-square">
+  <img alt="CINEKANO-Quellstand 2.0.0" src="https://img.shields.io/badge/Quellstand-2.0.0-384959?style=flat-square">
   <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-2673B8?style=flat-square"></a>
   <a href="https://github.com/Defcell/AniWorld-app/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/AniWorld-app?style=flat-square"></a>
   <a href="https://github.com/Defcell/AniWorld-app/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/AniWorld-app?style=flat-square"></a>
@@ -19,9 +19,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
   <a href="https://github.com/Defcell/AniWorld-app/issues">Probleme melden</a>
 </p>
 
-## Entwicklung von Version 2.0.0
-
-Der aktuelle CINEKANO-Quellcode liegt hier öffentlich vor. Version 2.0.0 ist in Entwicklung. Die Änderungen an Farben, Icons, Player und Startseite sind in der [Aufgabenliste für das App-Update](docs/NAECHSTES-APP-UPDATE.md) erfasst.
+## Downloads
 
 | Ausgabe | Voraussetzung | Paketkennung |
 | --- | --- | --- |
@@ -30,7 +28,7 @@ Der aktuelle CINEKANO-Quellcode liegt hier öffentlich vor. Version 2.0.0 ist in
 
 Die TV-Ausgabe enthält ARM32 und ARM64. Start und Fernbedienungsnavigation wurden automatisiert geprüft. Ein Test auf einem echten Fire TV mit Fire OS 6 steht noch aus.
 
-Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/Defcell/AniWorld-app/releases). Neue CINEKANO-Downloads werden mit dem Release bereitgestellt.
+Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/Defcell/AniWorld-app/releases). CINEKANO 2.0.0 ist als Quellstand verfügbar.
 
 ## Funktionen
 
@@ -41,14 +39,6 @@ Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/De
 - **Oberfläche:** JellyCine-basierte Ansichten auf Smartphone und TV, OLED-Schwarz, Fernbedienungssteuerung auf TV sowie Deutsch und Englisch.
 
 Die App benötigt Internetzugang. Welche Titel, Streams und Qualitäten verfügbar sind, hängt von den Anbietern und vom Gerät ab.
-
-## Einblicke
-
-| Startseite | Staffelansicht | Sammlungen |
-| --- | --- | --- |
-| <img src="docs/images/smartphone.png" width="205" alt="CINEKANO-Startseite"> | <img src="docs/images/season.png" width="205" alt="CINEKANO-Staffelansicht"> | <img src="docs/images/collections.png" width="205" alt="CINEKANO-Sammlungen"> |
-
-Die Bilder sind Renderings aus automatisierten Tests mit Beispieldaten.
 
 ## Installation und Updates
 
@@ -68,7 +58,7 @@ CINEKANO verwendet die Paketkennungen `de.defcell.cinekano.smartphone` und `de.d
 | [services/metadata/](services/metadata/) | Optionaler HTTPS-Dienst für Metadaten |
 | [scripts/](scripts/) | Lokale Erstellung der Release-Metadaten |
 | [website/CINEKANO/](website/CINEKANO/) | Neue CINEKANO-Seite mit Branding und Intro |
-| [legacy/aniworld/](legacy/aniworld/) | AniWorld-Vorgänger mit eigenem Quellcode, Bildern, Hilfe und MIT-Lizenz |
+| [archive/aniworld/](archive/aniworld/) | AniWorld-Quellcode, Ressourcen, Dokumentation und MIT-Lizenz |
 | [docs/](docs/) | Architekturhinweise, Build-Informationen und Lizenzen |
 
 ### Lokal bauen
@@ -90,7 +80,7 @@ Bitte gib bei Fehlermeldungen Gerät, Betriebssystem, App-Ausgabe und Buildnumme
 
 ## Frühere AniWorld-App
 
-Der [AniWorld-Quellcode](legacy/aniworld/sources/), die [Bilder und Hilfeseiten](legacy/aniworld/assets/) sowie die [ursprüngliche Projekt-README](legacy/aniworld/README.md) bleiben in diesem Repository erhalten.
+Der [AniWorld-Quellcode](archive/aniworld/src/), die [Bilder und Hilfeseiten](archive/aniworld/) sowie die [Archivübersicht](archive/aniworld/README.md) bleiben in diesem Repository erhalten.
 
 AniWorld war das Vorgängerprojekt. Wenn du weiterhin die reine AniWorld-App nutzen möchtest, findest du hier ihre bisherigen Versionen.
 

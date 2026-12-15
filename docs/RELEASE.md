@@ -1,10 +1,10 @@
 # CINEKANO 2.0.0 veröffentlichen
 
-## App und Website übernehmen
+## Repository und Website
 
-`Defcell/AniWorld-app` bleibt die Adresse des App-Repositories. Der CINEKANO-Quellstand verwendet die Gradle-Struktur an der Wurzel. Übertrage ihn als neuen Commit in diesem Repository, damit die Historie der AniWorld-App erhalten bleibt. Die früheren Releases `v1.0.2`, `v1.0.3` und `v1.0.4` bleiben im Archiv verfügbar. Der CINEKANO-Build liegt an der Wurzel. Der bisherige AniWorld-Code bleibt unter `legacy/aniworld/sources/` mit seinen Bildern und Hilfeseiten unter `legacy/aniworld/assets/` erhalten.
+Der CINEKANO-Quellcode liegt an der Repository-Wurzel. Das AniWorld-Vorgängerprojekt ist unter [archive/aniworld](../archive/aniworld/) dokumentiert. Vollständige historische Builds sind über die bestehenden Release-Tags zugänglich.
 
-Die Website läuft im GitHub-Pages-Repository `Defcell/defcell.github.io`. Das Website-Paket liegt relativ zur Wurzel dieses Repositories vor. Es ersetzt die Hauptseite und führt die bestehenden Pfade `/AniWorld-app/` und `/AniWorld-app/en/` weiter. Die Downloadlinks zu CINEKANO verwenden den festen Release-Tag `v2.0.0`.
+Die neue Website liegt unter [website/CINEKANO](../website/CINEKANO/) und wird im Pages-Repository unter `/CINEKANO/` veröffentlicht. Die bisherige AniWorld-Seite bleibt unter `/AniWorld-app/` verfügbar.
 
 ## Signierte Pakete erstellen
 
