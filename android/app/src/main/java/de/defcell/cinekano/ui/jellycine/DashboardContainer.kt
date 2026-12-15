@@ -76,7 +76,7 @@ internal fun DashboardContainer(m: PhoneModel, content: @Composable BoxScope.() 
     fun navigateToDestination(destination: DashboardDestination) = m.navigate(destination.route)
     val density = LocalDensity.current
     val navigationAccent = Ocean
-    val navigationSurface = Panel
+    val navigationSurface = Color.Black
     val configuration = LocalConfiguration.current
     val bottomBarHeight = 68.dp
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE

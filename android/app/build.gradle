@@ -34,7 +34,7 @@ android {
         applicationId 'de.defcell.cinekano'
         minSdk 26
         targetSdk 37
-        versionCode 15
+        versionCode 16
         versionName '2.0.0'
         buildConfigField 'boolean', 'STUDIO', 'false'
         buildConfigField 'String', 'TMDB_KEY', '"' + tmdbKey + '"'

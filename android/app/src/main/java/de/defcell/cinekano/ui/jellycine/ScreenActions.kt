@@ -32,7 +32,7 @@ internal val Ocean: Color
 internal val Turquoise: Color
     @Composable get() = if (tvUi) TvLight else Color(LocalPhoneBrand.current.text)
 internal val Panel: Color
-    @Composable get() = if (tvUi) TvSurface else Color(LocalPhoneBrand.current.surface)
+    @Composable get() = Color.Black
 internal val Muted: Color
     @Composable get() = if (tvUi) TvSecondary else Color(LocalPhoneBrand.current.secondary)
 

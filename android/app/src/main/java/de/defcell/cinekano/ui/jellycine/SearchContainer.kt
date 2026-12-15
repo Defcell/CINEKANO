@@ -92,7 +92,7 @@ internal fun SearchBar(
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Card(
             modifier = Modifier.weight(1f),
-            colors = CardDefaults.cardColors(containerColor = Color.White.copy(alpha = 0.1f)),
+            colors = CardDefaults.cardColors(containerColor = if (tvUi) Color.White.copy(alpha = 0.1f) else Color.Black),
             shape = RoundedCornerShape(25.dp),
         ) {
             Row(

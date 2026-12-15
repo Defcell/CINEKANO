@@ -40,7 +40,7 @@ public final class PlayerActivity extends androidx.activity.ComponentActivity {
         if(saved!=null){position=saved.getLong("position");playing=saved.getBoolean("playing",true);watched=saved.getLong("watched");preferredProvider=saved.getString("provider",preferredProvider);preferredTrack=saved.getString("track",preferredTrack);seenAttempted=saved.getBoolean("seen");}
         else{PlaybackStore.Entry old=store.get(episodeUrl,preferredTrack);if(old!=null&&(old.duration()<=0||old.position()<old.duration()-20000))position=old.position();}
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        root=new FrameLayout(this);root.setBackgroundColor(tv?Color.BLACK:PhoneBrand.read(this).background);setContentView(root);
+        root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
         page=new ScrollView(this);page.setFillViewport(true);page.setVerticalScrollBarEnabled(false);compact=new LinearLayout(this);compact.setOrientation(LinearLayout.VERTICAL);compact.setPadding(0,0,0,dp(32));page.addView(compact);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         videoFrame=new FrameLayout(this);videoFrame.setBackgroundColor(Color.BLACK);compact.addView(videoFrame);
         String customHeading=tv?CustomTitles.get(this,series.isBlank()?episodeUrl:series):"";

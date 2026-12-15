@@ -7,7 +7,6 @@ import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -22,15 +21,7 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
             modifier = Modifier.fillMaxSize().imePadding(),
         ) {
             CinekanoDashboardShell(m) {
-                val pageBackground =
-                    if (tvUi)
-                        Modifier.background(
-                            Brush.verticalGradient(listOf(Color.Black, Color.Black))
-                        )
-                    else Modifier.background(
-                        Brush.verticalGradient(listOf(Color(m.phoneBrand.top), Color(m.phoneBrand.background)))
-                    )
-                Box(Modifier.fillMaxSize().then(pageBackground)) {
+                Box(Modifier.fillMaxSize().background(Color.Black)) {
                     key(m.route, m.media, m.seasonScreen?.url()) {
                         when (m.route) {
                             "home",
