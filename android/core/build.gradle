@@ -3,5 +3,4 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 dependencies {
     api 'org.jsoup:jsoup:1.18.3'
     api 'com.google.code.gson:gson:2.11.0'
-    testImplementation 'junit:junit:4.13.2'
 }

@@ -10,6 +10,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.lifecycle.ViewModelProvider
 import androidx.compose.runtime.LaunchedEffect
 import de.defcell.cinekano.core.Models.Episode
@@ -38,9 +40,18 @@ class MainActivity : ComponentActivity() {
     private var updates: UpdateManager? = null
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.FLAVOR == "tv") {
+            enableEdgeToEdge(
+                statusBarStyle = SystemBarStyle.dark(Color.BLACK),
+                navigationBarStyle = SystemBarStyle.dark(Color.BLACK),
+            )
+        }
         Appearance.apply(this); UiDesign.palette(this)
-        if(Build.VERSION.SDK_INT>=30)window.setDecorFitsSystemWindows(false)
-        window.statusBarColor=Color.BLACK; window.navigationBarColor=Color.BLACK
+        if (BuildConfig.FLAVOR != "tv") {
+            if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+            window.statusBarColor = Color.BLACK
+            window.navigationBarColor = Color.BLACK
+        }
         if(Build.VERSION.SDK_INT>=30)window.decorView.windowInsetsController?.setSystemBarsAppearance(0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         model=ViewModelProvider(this)[PhoneModel::class.java]
         if(!model.started){model.started=true;model.restore(savedInstanceState)}

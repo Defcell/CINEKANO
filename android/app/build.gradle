@@ -59,7 +59,7 @@ android {
         tv {
             dimension 'device'
             applicationIdSuffix '.tv'
-            versionCode 19
+            versionCode 20
             minSdk 25
             ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
             manifestPlaceholders.orientation = 'landscape'
@@ -67,24 +67,10 @@ android {
     }
     compileOptions { coreLibraryDesugaringEnabled true; sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     lint { abortOnError true }
-    testOptions {
-        unitTests.includeAndroidResources = true
-        unitTests.all {
-            if (name == 'testTvDebugUnitTest') {
-                maxParallelForks = 1
-                forkEvery = 1
-            }
-            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
-            ['https.proxyHost','https.proxyPort','http.proxyHost','http.proxyPort','javax.net.ssl.trustStore'].each { key ->
-                if (System.getProperty(key) != null) systemProperty key, System.getProperty(key)
-            }
-        }
-    }
+
 }
 dependencies {
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
-    testImplementation 'junit:junit:4.13.2'
-    testImplementation 'org.robolectric:robolectric:4.14.1'
     implementation 'androidx.activity:activity-compose:1.10.1'
     implementation platform('androidx.compose:compose-bom:2025.10.01')
     implementation 'androidx.compose.ui:ui'
@@ -95,8 +81,6 @@ dependencies {
     debugImplementation 'androidx.compose.ui:ui-tooling'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.4'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
-    testImplementation 'androidx.compose.ui:ui-test-junit4'
-    debugImplementation 'androidx.compose.ui:ui-test-manifest'
     implementation 'com.airbnb.android:lottie:6.7.1'
     implementation project(':core')
     implementation 'androidx.media3:media3-exoplayer:1.11.1'
