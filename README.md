@@ -24,8 +24,8 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 
 | Ausgabe | Voraussetzung | Paketkennung |
 | --- | --- | --- |
-| Android-Smartphone | Android 14 oder neuer (API 34) | `de.defcell.cinekano.smartphone` |
-| Android TV und Fire TV | Android 7.1 bzw. Fire OS 6 (API 25) | `de.defcell.cinekano.tv` |
+| Android-Smartphone | Android 14 oder neuer (API 34) | `app.cinekano` |
+| Android TV und Fire TV | Android 7.1 bzw. Fire OS 6 (API 25) | `app.cinekano.tv` |
 
 Die TV-Ausgabe enthält ARM32 und ARM64. Start und Fernbedienungsnavigation wurden automatisiert geprüft. Ein Test auf einem echten Fire TV mit Fire OS 6 steht noch aus.
 
@@ -47,7 +47,7 @@ Die App benötigt Internetzugang. Welche Titel, Streams und Qualitäten verfügb
 2. Öffne sie auf dem Gerät. Android kann verlangen, dass du der verwendeten App die Installation erlaubst.
 3. Am TV kannst du die APK auch mit `adb install -r CINEKANO-TV.apk` installieren. Die CINEKANO-Ausgaben behalten lokale Daten beim Update über dieselbe Paketkennung und Signatur.
 
-CINEKANO verwendet die Paketkennungen `de.defcell.cinekano.smartphone` und `de.defcell.cinekano.tv`. Die frühere AniWorld-App bleibt eine separate App mit eigenen Daten.
+CINEKANO verwendet die Paketkennungen `app.cinekano` und `app.cinekano.tv`. Mit diesen Kennungen und dem neuen Signierschlüssel werden beide Ausgaben separat von den früheren Builds installiert. Android übernimmt vorhandene lokale Daten dabei nicht automatisch. Die frühere AniWorld-App bleibt eine separate Installation.
 
 ## Quellcode
 

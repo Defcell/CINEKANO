@@ -10,7 +10,7 @@ The Android modules and Gradle wrapper live under android/. Shared scripts, serv
 
 ## Smartphone port in build 12
 
-The source revision above is the basis for the following adaptations under android/app/src/main/java/de/defcell/cinekano/ui/jellycine. Upstream phone paths are relative to ui/screens.
+The source revision above is the basis for the following adaptations under android/app/src/main/kotlin/app/cinekano/ui/jellycine. Upstream phone paths are relative to ui/screens.
 
 | Upstream source | CINEKANO adaptation |
 | --- | --- |
