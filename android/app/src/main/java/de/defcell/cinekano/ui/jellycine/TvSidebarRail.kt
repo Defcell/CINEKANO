@@ -228,5 +228,19 @@ private fun TvSidebarItem(
 
 
 internal fun Modifier.tvFocusAction(action: () -> Unit): Modifier = composed {
-    clickable(role = Role.Button, onClick = action)
+    val latestAction by rememberUpdatedState(action)
+    this.onPreviewKeyEvent { event ->
+        when (event.key) {
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) latestAction()
+                true
+            }
+            else -> false
+        }
+    }.focusable().semantics {
+        role = Role.Button
+        onClick { latestAction(); true }
+    }.pointerInput(Unit) {
+        detectTapGestures { latestAction() }
+    }
 }

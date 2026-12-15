@@ -3,6 +3,8 @@ package de.defcell.cinekano.ui.jellycine
 
 import androidx.compose.animation.core.*
 import de.defcell.cinekano.tvFocus
+import de.defcell.cinekano.tvUi
+import de.defcell.cinekano.tvFocusAction
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -78,6 +80,16 @@ fun AnimatedCard(
     shape: Shape = RoundedCornerShape(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
+    if (tvUi) {
+        Card(
+            modifier = if (enabled) modifier.tvFocus().tvFocusAction(onClick) else modifier,
+            colors = colors,
+            shape = shape,
+            elevation = elevation,
+            content = content,
+        )
+        return
+    }
     var isPressed by remember { mutableStateOf(false) }
     var isHovered by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
@@ -143,7 +155,6 @@ fun AnimatedCard(
             {}
         },
         modifier = modifier
-            .tvFocus()
             .graphicsLayer(
                 scaleX = scale,
                 scaleY = scale,

@@ -194,8 +194,8 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                 else if (m.media == "movies") m.tr("Film", "Movie") else entry.title()
             val metadataText = label + " · ${entry.position()/60000} min"
             Column(modifier = Modifier.width(200.dp).height(180.dp)) {
-                Card(
-                    modifier = Modifier.width(200.dp).height(120.dp).tvFocus(),
+                ShelfImageCard(
+                    modifier = Modifier.width(200.dp).height(120.dp),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -338,8 +338,8 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
     val metadataLineHeight = 13.sp
 
     Column(modifier = modifier.width(cardWidth).height(cardHeight)) {
-        Card(
-            modifier = Modifier.width(cardWidth).height(imageHeight).tvFocus(),
+        ShelfImageCard(
+            modifier = Modifier.width(cardWidth).height(imageHeight),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -408,4 +408,18 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
                 }
             }
     }
+}
+
+
+@Composable
+private fun ShelfImageCard(
+    modifier: Modifier,
+    shape: androidx.compose.ui.graphics.Shape,
+    colors: CardColors,
+    elevation: CardElevation,
+    onClick: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (tvUi) Card(modifier.tvFocus().tvFocusAction(onClick), shape, colors, elevation, content = content)
+    else Card(onClick, modifier, shape = shape, colors = colors, elevation = elevation, content = content)
 }
