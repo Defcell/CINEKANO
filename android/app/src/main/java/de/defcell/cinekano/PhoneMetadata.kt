@@ -15,7 +15,7 @@ internal object PhoneMetadata {
     private val cache=object:LinkedHashMap<String,MetadataClient.Artwork>(64,.75f,true){override fun removeEldestEntry(e:MutableMap.MutableEntry<String,MetadataClient.Artwork>?)=size>128}
     suspend fun load(anime:Anime,media:String,en:Boolean):MetadataClient.Artwork?{
         if(!enabled)return null
-        val key=anime.url()+"#"+en
+        val key=anime.url()+"#"+media+"#"+en
         synchronized(cache){cache[key]?.let{return it}}
         return slots.withPermit{withContext(Dispatchers.IO){
             try{

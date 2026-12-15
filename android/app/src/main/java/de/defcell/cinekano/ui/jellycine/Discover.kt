@@ -123,7 +123,7 @@ internal fun DiscoverFeedPills(m: PhoneModel, feed: String, onFeedChange: (Strin
                 Surface(
                     shape = RoundedCornerShape(999.dp),
                     color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
-                    modifier = Modifier.clickable { onFeedChange(tab) },
+                    modifier = Modifier.tvFocus().clickable { onFeedChange(tab) },
                 ) {
                     Text(
                         text = label,

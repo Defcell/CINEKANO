@@ -35,7 +35,7 @@ public final class DirectMetadataClient {
                 if(List.of("title","name","original_title","original_name").stream().anyMatch(k->wanted.contains(normalized(text(item,k)))))candidates.put(text(item,"id"),item);
             }if(!candidates.isEmpty())break;
         }
-        if(!watchmode.isBlank()&&!candidates.isEmpty()){
+        if(!watchmode.isBlank()&&!candidates.isEmpty()) try {
             Set<String> confirmed=new HashSet<>();var results=watch("/search/",Map.of("search_field","name","search_value",names.get(0)));
             int checked=0;for(JsonElement value:array(results,"title_results")){
                 JsonObject item=value.getAsJsonObject();if(!wanted.contains(normalized(text(item,"name"))))continue;
@@ -43,13 +43,15 @@ public final class DirectMetadataClient {
                 if(++checked>3)break;String id=text(item,"id");if(!id.matches("\\d+"))continue;
                 var detail=watch("/title/"+id+"/details/",Map.of());String shared=text(detail,"tmdb_id");if(!shared.isBlank())confirmed.add(shared);
             }
-            if(!confirmed.isEmpty())candidates.keySet().retainAll(confirmed);
+            if(confirmed.stream().anyMatch(candidates::containsKey))candidates.keySet().retainAll(confirmed);
+        } catch (IOException | RuntimeException ignored) {
+            // Optional cross-check must not discard TMDB results.
         }
         if(candidates.size()!=1)return new MetadataClient.Artwork("","");
         String id=candidates.keySet().iterator().next();if(!id.matches("\\d+"))return new MetadataClient.Artwork("","");
         var pictures=search("/"+type+"/"+id+"/images",Map.of("include_image_language",(english?"en":"de")+",en,null"));
-        String backdrop="",logo="";int rank=99;
-        for(JsonElement value:array(pictures,"backdrops")){JsonObject item=value.getAsJsonObject();if(text(item,"iso_639_1").isBlank()){backdrop=image(text(item,"file_path"),"w1280");break;}if(backdrop.isBlank())backdrop=image(text(item,"file_path"),"w1280");}
+        String backdrop=image(text(candidates.get(id),"backdrop_path"),"original"),logo="";int rank=99;
+        for(JsonElement value:array(pictures,"backdrops")){JsonObject item=value.getAsJsonObject();if(text(item,"iso_639_1").isBlank()){backdrop=image(text(item,"file_path"),"original");break;}if(backdrop.isBlank())backdrop=image(text(item,"file_path"),"original");}
         for(JsonElement value:array(pictures,"logos")){JsonObject item=value.getAsJsonObject();String lang=text(item,"iso_639_1"),path=text(item,"file_path");int score=lang.equals(english?"en":"de")?0:lang.equals("en")?1:2;if(score<rank&&path.endsWith(".png")){logo=image(path,"w500");rank=score;}}
         return new MetadataClient.Artwork(backdrop,logo);
     }

@@ -77,6 +77,62 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         navigate("community")
     }
 
+    internal data class HomeCollection(val key: String, val title: String, val ownId: Long? = null,
+        val publicEntry: de.defcell.cinekano.core.PublicCollections.Entry? = null)
+
+    private var homeCollectionRevision by mutableIntStateOf(0)
+    private fun collectionFlagKey(kind: String): String {
+        val scope = if (media == "anime" && accountAnime) accountSnapshot() else "local"
+        return "tv_collections_${media}_${scope}_$kind"
+    }
+
+    private fun collectionFlags(kind: String): Set<String> {
+        val revision = homeCollectionRevision
+        return prefs.getStringSet(collectionFlagKey(kind), emptySet()).orEmpty()
+    }
+
+    private fun toggleCollectionFlag(kind: String, key: String) {
+        val flags = collectionFlags(kind)
+        prefs.edit().putStringSet(collectionFlagKey(kind),
+            if (key in flags) flags - key else flags + key).apply()
+        homeCollectionRevision++
+    }
+
+    fun ownCollectionFavorite(id: Long) = "own:$id" in collectionFlags("favorites")
+    fun toggleOwnCollectionFavorite(id: Long) {
+        val key = "own:$id"
+        if (ownCollectionFavorite(id) && key in collectionFlags("home")) toggleCollectionFlag("home", key)
+        toggleCollectionFlag("favorites", key)
+    }
+
+    fun homeCollectionPinned(key: String) = key in collectionFlags("home")
+    fun toggleHomeCollection(key: String) = toggleCollectionFlag("home", key)
+
+    suspend fun favoriteHomeCollections(catalog: String, ownFavorites: Set<String>): List<HomeCollection> =
+        withContext(Dispatchers.IO) {
+            val own = when {
+                catalog == "series" -> localCollections.all()
+                catalog == "anime" && accountAnime && ownFavorites.isNotEmpty() -> site.collections()
+                else -> emptyList()
+            }
+            own.filter { "own:${it.id()}" in ownFavorites }
+                .map { HomeCollection("own:${it.id()}", it.title(), ownId = it.id()) } +
+                localCollections.saved(catalog).map { HomeCollection(it.url(), it.title(), publicEntry = it) }
+        }
+
+    fun ownHomeFavorites() = collectionFlags("favorites")
+
+    suspend fun homeCollectionTitles(catalog: String, entry: HomeCollection): List<Anime> =
+        withContext(Dispatchers.IO) {
+            when {
+                entry.publicEntry != null -> gateways.publicCollections(catalog).items(entry.publicEntry, "").items()
+                entry.ownId == null -> emptyList()
+                catalog == "series" -> localCollections.items(entry.ownId)
+                catalog == "anime" && accountAnime -> site.collectionItems(entry.ownId).items()
+                else -> emptyList()
+            }
+        }
+
     fun artworkSource() = source
 
     val preferredTrack

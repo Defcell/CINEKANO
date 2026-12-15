@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -34,20 +35,23 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
             val scope = rememberCoroutineScope()
             HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
                 val item = featured[page]
+                val artwork = heroMetadata(item, m.media, m.en)
                 Box(Modifier.fillMaxSize()) {
                     Artwork(
-                        item.backdrop().ifBlank { item.poster() },
+                        artwork?.backdrop().orEmpty().ifBlank {
+                            item.backdrop().ifBlank { item.poster() }
+                        },
                         null,
                         Modifier.fillMaxSize(),
-                        1200,
+                        1920,
                     )
                     Box(
                         Modifier.fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(
                                     listOf(
-                                        Color.Black,
-                                        Color.Black.copy(alpha = .2f),
+                                        TvBackground,
+                                        TvBackground.copy(alpha = .2f),
                                         Color.Transparent,
                                     )
                                 )
@@ -57,7 +61,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         Modifier.fillMaxSize()
                             .background(
                                 Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Transparent, Color.Black)
+                                    listOf(Color.Transparent, Color.Transparent, TvBackground)
                                 )
                             )
                     )
@@ -114,8 +118,11 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                             .tvFocus()
                             .testTag("tv-category-" + category)
                             .onPreviewKeyEvent { event ->
-                                if (event.type == KeyEventType.KeyDown &&
-                                    event.key in listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)) {
+                                if (
+                                    event.type == KeyEventType.KeyDown &&
+                                        event.key in
+                                            listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
+                                ) {
                                     if (event.nativeKeyEvent.repeatCount == 0) m.navigate(category)
                                     true
                                 } else false
@@ -132,13 +139,22 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         Box(
                             Modifier.width(if (selected) 18.dp else 0.dp)
                                 .height(2.dp)
-                                .background(Color.White)
+                                .background(TvLight)
                         )
                     }
                 }
             }
-            IconButton(onClick = { profile = true }, modifier = Modifier.tvFocus()) {
-                Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.Image(
+                    painterResource(
+                        tvBrandResource("tv_brand_wordmark", R.drawable.brand_wordmark)
+                    ),
+                    "CINEKANO",
+                    Modifier.width(116.dp).height(28.dp),
+                )
+                IconButton(onClick = { profile = true }, modifier = Modifier.tvFocus()) {
+                    Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"))
+                }
             }
         }
     }

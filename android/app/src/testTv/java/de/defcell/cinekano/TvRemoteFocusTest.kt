@@ -1,6 +1,13 @@
 package de.defcell.cinekano
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import de.defcell.cinekano.ui.jellycine.AnimatedCard
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,5 +40,27 @@ class TvRemoteFocusTest {
         movies.performKeyInput{pressKey(Key.DirectionCenter)}
         awaitPhone{model.media=="movies"&&!model.busy};compose.waitForIdle()
         assertEquals("Ocean Film",model.home!!.featured().first().title())
+    }
+
+    @Test
+    fun horizontalMediaCardsFollowRemoteFocus() {
+        androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        compose.setContent {
+            LazyRow(Modifier.width(250.dp)) {
+                items(8) { index ->
+                    AnimatedCard(modifier = Modifier.width(100.dp).testTag("card-$index")) {
+                        Text("Title $index")
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("card-0").performSemanticsAction(SemanticsActions.RequestFocus) { it() }
+        repeat(5) { index ->
+            compose.onNodeWithTag("card-$index").assertIsFocused()
+                .performKeyInput { pressKey(Key.DirectionRight) }
+        }
+        compose.onNodeWithTag("card-5").assertIsFocused().assertIsDisplayed()
+            .performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.onNodeWithTag("card-4").assertIsFocused()
     }
 }

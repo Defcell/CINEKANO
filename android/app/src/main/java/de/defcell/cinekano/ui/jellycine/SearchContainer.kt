@@ -134,7 +134,7 @@ internal fun SearchBar(
                 }
 
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(24.dp)) {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(24.dp).tvFocus()) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = m.tr("Löschen", "Clear"),
@@ -242,7 +242,7 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(matches.take(m.shown)) { item ->
-                    Column(Modifier.width(120.dp).clickable { m.openDetail(item.url()) }) {
+                    Column(Modifier.width(120.dp).tvFocus().clickable { m.openDetail(item.url()) }) {
                         Artwork(
                             item.poster(),
                             null,

@@ -28,22 +28,50 @@ public final class SiteParser {
         return d;
     }
     private static String text(Element e, String selector) { Element n=e.selectFirst(selector);return n==null?"":n.text().trim(); }
-    private static String image(Element e) {
-        Element img = e.selectFirst("img");
-        if (img == null) return "";
+    private static String largestImage(Element element, String selector) {
+        String best = "";
+        double bestSize = 0;
+        for (Element source : element.select(selector)) {
+            for (String attr : List.of("srcset", "data-srcset")) {
+                for (String candidate : source.attr(attr).split(",")) {
+                    String[] parts = candidate.trim().split("\\s+");
+                    String url = siteUrl(parts[0]);
+                    if (url.isBlank()) continue;
+                    double size = 1;
+                    if (parts.length > 1) {
+                        String descriptor = parts[1];
+                        try {
+                            if (descriptor.endsWith("w")) size = Double.parseDouble(descriptor.substring(0, descriptor.length() - 1));
+                            else if (descriptor.endsWith("x")) size = 1000 * Double.parseDouble(descriptor.substring(0, descriptor.length() - 1));
+                        } catch (NumberFormatException ignored) {
+                            continue;
+                        }
+                    }
+                    if (size > bestSize) {
+                        bestSize = size;
+                        best = url;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    private static String image(Element element) {
+        String largest = largestImage(element, "picture source, img");
+        if (!largest.isBlank()) return largest;
+        Element image = element.selectFirst("img");
+        if (image == null) return "";
         for (String attr : List.of("data-src", "src")) {
-            String url=siteUrl(img.attr(attr)); if (!url.isEmpty()) return url;
+            String url = siteUrl(image.attr(attr));
+            if (!url.isEmpty()) return url;
         }
         return "";
     }
-    private static String backdrop(Element e) {
-        Element wide=e.selectFirst("source[type='image/webp'][media*=min-width]");
-        if(wide!=null){String set=wide.attr("srcset").trim();if(!set.isBlank()){String u=siteUrl(set.split(",")[0].trim().split("\\s+")[0]);if(!u.isBlank())return u;}}
-        Element img=e.selectFirst(".series-backdrop img, .backdrop-picture img, .home-hero-bg img, .home-hero-media img, picture img");
-        if(img==null)return "";
-        for(String attr:List.of("data-src","src")){String u=siteUrl(img.attr(attr));if(!u.isEmpty())return u;}
-        String set=img.attr("data-srcset");
-        return set.isBlank()?"":siteUrl(set.split(",")[0].trim().split("\\s+")[0]);
+
+    private static String backdrop(Element element) {
+        String wide = largestImage(element, "source[media*=min-width]");
+        return wide.isBlank() ? image(element) : wide;
     }
     private static Anime card(Element a) {
         String title=text(a,".v2-poster__title,.home-hero-title,h3,h2");

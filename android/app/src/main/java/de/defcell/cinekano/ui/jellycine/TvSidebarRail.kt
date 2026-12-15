@@ -179,7 +179,7 @@ private fun TvSidebarItem(
                 .onFocusChanged { state -> isFocused = state.isFocused }
                 .clip(RoundedCornerShape(8.dp))
                 .background(if (isFocused) Color.White.copy(alpha = .16f) else Color.Transparent)
-                .tvFocusAction(onClick)
+                .tvFocus().tvFocusAction(onClick)
                 .padding(horizontal = if (showLabel) 6.dp else 2.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (showLabel) Arrangement.Start else Arrangement.Center,
@@ -228,11 +228,5 @@ private fun TvSidebarItem(
 
 
 internal fun Modifier.tvFocusAction(action: () -> Unit): Modifier = composed {
-    val latestAction by rememberUpdatedState(action)
-    this.focusable().semantics {
-        role = Role.Button
-        onClick { latestAction(); true }
-    }.pointerInput(Unit) {
-        detectTapGestures { latestAction() }
-    }
+    clickable(role = Role.Button, onClick = action)
 }

@@ -44,9 +44,12 @@ internal object PhoneArtwork {
     suspend fun load(raw: String, size: Int): Bitmap? =
         transfers.withPermit {
             withContext(Dispatchers.IO) {
+                val preferred = if (BuildConfig.FLAVOR == "tv" && raw.startsWith("https://image.tmdb.org/t/p/"))
+                    raw.replace(Regex("/t/p/(?:w[0-9]+|original)/"), if (size >= 1000) "/t/p/original/" else "/t/p/w780/")
+                else raw
                 val uri =
                     try {
-                        HttpTransport.https(raw)
+                        HttpTransport.https(preferred)
                     } catch (_: Exception) {
                         return@withContext null
                     }
@@ -80,7 +83,7 @@ internal object PhoneArtwork {
                     )
                     if (connection.responseCode != 200) return@withContext null
                     val bytes =
-                        connection.inputStream.use { SiteClient.readLimited(it, 6 * 1024 * 1024) }
+                        connection.inputStream.use { SiteClient.readLimited(it, if (size >= 1000) 16 * 1024 * 1024 else 6 * 1024 * 1024) }
                     val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
                     if (options.outWidth <= 0 || options.outHeight <= 0) return@withContext null

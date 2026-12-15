@@ -2,6 +2,7 @@
 package de.defcell.cinekano.ui.jellycine
 
 import androidx.compose.animation.core.*
+import de.defcell.cinekano.tvFocus
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -142,6 +143,7 @@ fun AnimatedCard(
             {}
         },
         modifier = modifier
+            .tvFocus()
             .graphicsLayer(
                 scaleX = scale,
                 scaleY = scale,
@@ -161,6 +163,7 @@ fun AnimatedCard(
                     )
                 }
             },
+        enabled = enabled,
         colors = colors,
         shape = shape,
         elevation = CardDefaults.cardElevation(defaultElevation = dynamicElevation),

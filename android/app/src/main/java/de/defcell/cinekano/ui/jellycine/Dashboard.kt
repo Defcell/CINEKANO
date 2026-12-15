@@ -93,9 +93,10 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                     }
 
                 if (!discover) {
-                    item { HomeMyMediaSection(m) }
+                    if (BuildConfig.FLAVOR != "tv") item { HomeMyMediaSection(m) }
                     item { PagePadding { ContinueCards(m, play) } }
-                    if (m.accountAnime) {
+                    if (tvUi) item { HomeCollectionShelves(m) }
+                    if (BuildConfig.FLAVOR != "tv" && m.accountAnime) {
                         heading(m.tr("Zuletzt gesehen", "Recently watched"))
                         when {
                             m.historyLoading ->
@@ -141,7 +142,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
 
                 data.shelves().forEachIndexed { index, shelf ->
                     if (
-                        !m.accountAnime ||
+                        (BuildConfig.FLAVOR != "tv" && !m.accountAnime) ||
                             !Regex("zuletzt gesehen|recently watched", RegexOption.IGNORE_CASE)
                                 .containsMatchIn(shelf.title())
                     ) {
@@ -154,7 +155,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                                 else -> shelf.title().replace("AniWorld", "CINEKANO")
                             }
                         item {
-                            FavoriteSection(m, name, shelf.items()) { m.showShelf(index, name) }
+                            FavoriteSection(m, name, shelf.items(), showArrow = !tvUi || !Regex("angesagt|trending|neu|new on|recently added", RegexOption.IGNORE_CASE).containsMatchIn(name)) { m.showShelf(index, name) }
                         }
                     }
                 }
@@ -194,7 +195,7 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
             val metadataText = label + " · ${entry.position()/60000} min"
             Column(modifier = Modifier.width(200.dp).height(180.dp)) {
                 Card(
-                    modifier = Modifier.width(200.dp).height(120.dp),
+                    modifier = Modifier.width(200.dp).height(120.dp).tvFocus(),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -283,6 +284,7 @@ internal fun FavoriteSection(
     m: PhoneModel,
     title: String,
     items: List<Anime>,
+    showArrow: Boolean = !tvUi,
     onViewAllClick: () -> Unit,
 ) {
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
@@ -299,7 +301,7 @@ internal fun FavoriteSection(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp)) {
+            if (showArrow) IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp).tvFocus()) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                     contentDescription = m.tr("Alle anzeigen", "View all"),
@@ -337,7 +339,7 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
 
     Column(modifier = modifier.width(cardWidth).height(cardHeight)) {
         Card(
-            modifier = Modifier.width(cardWidth).height(imageHeight),
+            modifier = Modifier.width(cardWidth).height(imageHeight).tvFocus(),
             shape = RoundedCornerShape(12.dp),
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),

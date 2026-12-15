@@ -20,10 +20,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import de.defcell.cinekano.core.Models.*
 
-internal val Ocean = Color(0xfffb7185)
-internal val Turquoise = Color(0xfffda4af)
-internal val Panel = Color(0xff141414)
-internal val Muted = Color(0xffaaaab0)
+internal val tvUi = BuildConfig.FLAVOR == "tv"
+internal val TvBackground = Color(0xff0c1218)
+internal val TvLight = Color(0xffbdddfc)
+internal val Ocean = if (tvUi) Color(0xff88bdf2) else Color(0xfffb7185)
+internal val Turquoise = if (tvUi) TvLight else Color(0xfffda4af)
+internal val Panel = if (tvUi) Color(0xff384959) else Color(0xff141414)
+internal val Muted = if (tvUi) Color(0xff6a89a7) else Color(0xffaaaab0)
 
 internal typealias PlayEpisode = (Episode, String, String, String, String) -> Unit
 
@@ -32,15 +35,27 @@ internal fun Modifier.tvFocus(): Modifier =
     else
         composed {
             var focused by remember { mutableStateOf(false) }
-            this.onFocusChanged { focused = it.hasFocus }
+            val scale by
+                androidx.compose.animation.core.animateFloatAsState(if (focused) 1.035f else 1f)
+            this.onFocusChanged { focused = it.isFocused }
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
                 .drawWithContent {
                     drawContent()
-                    if (focused)
+                    if (focused) {
                         drawRoundRect(
-                            color = Turquoise,
+                            TvLight.copy(alpha = .30f),
+                            cornerRadius = CornerRadius(15.dp.toPx()),
+                            style = Stroke(6.dp.toPx()),
+                        )
+                        drawRoundRect(
+                            color = Ocean,
                             cornerRadius = CornerRadius(15.dp.toPx()),
                             style = Stroke(3.dp.toPx()),
                         )
+                    }
                 }
         }
 
@@ -52,16 +67,16 @@ internal val OceanScheme =
         onPrimary = Color.White,
         onSecondary = Color.White,
         onTertiary = Color.White,
-        primaryContainer = Color(0xff50112d),
-        secondaryContainer = Color(0xff50112d),
-        tertiaryContainer = Color(0xff50112d),
+        primaryContainer = if (tvUi) Panel else Color(0xff50112d),
+        secondaryContainer = if (tvUi) Panel else Color(0xff50112d),
+        tertiaryContainer = if (tvUi) Panel else Color(0xff50112d),
         onPrimaryContainer = Color.White,
         onSecondaryContainer = Color.White,
         onTertiaryContainer = Color.White,
-        background = Color.Black,
+        background = if (tvUi) TvBackground else Color.Black,
         surface = Panel,
-        onBackground = Color(0xfff5f5f7),
-        onSurface = Color(0xfff5f5f7),
+        onBackground = if (tvUi) TvLight else Color(0xfff5f5f7),
+        onSurface = if (tvUi) TvLight else Color(0xfff5f5f7),
         surfaceVariant = Panel,
         onSurfaceVariant = Muted,
         outline = Color(0xff57434c),
@@ -378,5 +393,17 @@ internal fun PhoneDialogs(m: PhoneModel) {
                 },
             )
         }
+    }
+}
+
+@Composable
+internal fun tvBrandResource(name: String, fallback: Int): Int {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(context, name, fallback) {
+        if (tvUi)
+            context.resources.getIdentifier(name, "drawable", context.packageName).takeIf {
+                it != 0
+            } ?: fallback
+        else fallback
     }
 }

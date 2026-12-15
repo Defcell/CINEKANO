@@ -13,9 +13,9 @@ Die lokale Konfiguration `~/.config/cinekano/signing.properties` enthält `store
 ```sh
 cd android
 ./gradlew :app:assembleSmartphoneRelease :app:assembleTvRelease \
-  -PcinekanoPublicBuild=true -PcinekanoUpdateRepository=Defcell/AniWorld-app
+  -PcinekanoPublicBuild=true -PcinekanoUpdateRepository=Defcell/CINEKANO
 cd ..
-python3 scripts/prepare-update.py --repository Defcell/AniWorld-app --tag v2.0.0 --include-tv
+python3 scripts/prepare-update.py --repository Defcell/CINEKANO --tag v2.0.0 --include-tv
 ```
 
 Mit `cinekanoPublicBuild=true` bleiben die privaten Metadaten-Schlüssel aus den APKs heraus. Titelbilder aus den Katalogen bleiben verfügbar. Zusätzliche Metadaten können über einen eigenen HTTPS-Dienst angebunden werden. Der Update-Check verwendet ausschließlich Release-Dateien mit dem CINEKANO-Manifest.

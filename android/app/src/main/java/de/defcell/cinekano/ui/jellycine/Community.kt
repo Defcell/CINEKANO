@@ -100,7 +100,7 @@ private fun CollectionRow(m: PhoneModel, entry: Entry, open: Boolean) {
                 subtitle = subtitle,
                 onClick = if (open) ({ model.open(entry) }) else null,
                 trailing = {
-                    IconToggleButton(selected, { model.toggle(entry) }) {
+                    IconToggleButton(selected, { model.toggle(entry) }, Modifier.tvFocus()) {
                         Icon(
                             if (selected) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             if (selected) m.tr("Aus Favoriten entfernen", "Remove favorite")

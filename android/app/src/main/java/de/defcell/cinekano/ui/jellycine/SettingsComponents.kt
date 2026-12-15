@@ -1,6 +1,7 @@
 // Adapted from JellyCine phone Settings.kt; GPL-3.0. CINEKANO: icon slots replace upstream vector resources.
 package de.defcell.cinekano.ui.jellycine
 import androidx.compose.foundation.*
+import de.defcell.cinekano.tvFocus
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -42,7 +43,7 @@ internal fun SettingsItem(
     onClick: (() -> Unit)? = null
 ) {
     val clickableModifier = if (onClick != null) {
-        Modifier.clickable {
+        Modifier.tvFocus().clickable {
             if (!isLoading) onClick()
         }
     } else Modifier

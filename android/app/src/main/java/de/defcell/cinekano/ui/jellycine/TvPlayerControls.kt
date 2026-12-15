@@ -80,7 +80,8 @@ internal fun TvPlayerControls(host: PlayerActivity) {
         ) {
             Text(
                 host.currentTitle(),
-                Modifier.align(Alignment.TopStart).padding(start = 48.dp, end = 48.dp, top = 32.dp),
+                Modifier.align(Alignment.TopStart)
+                    .padding(start = 48.dp, end = 300.dp, top = 32.dp),
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 18.sp,
@@ -131,37 +132,37 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                         host.next()
                     }
             }
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            ) {
+                TvPlaybackButton(
+                    Icons.Outlined.Info,
+                    host.tr("Titelübersicht", "Title details"),
+                    action = host::openTitle,
+                )
+                TvPlaybackButton(
+                    Icons.Outlined.AspectRatio,
+                    host.tr("Bildformat", "Aspect ratio"),
+                    action = host::toggleResize,
+                )
+                TvPlaybackButton(
+                    Icons.Outlined.Settings,
+                    host.tr("Videoqualität", "Video quality"),
+                    action = host::chooseQuality,
+                )
+                TvPlaybackButton(
+                    Icons.Outlined.Audiotrack,
+                    host.tr("Sprache", "Language"),
+                    action = host::chooseSource,
+                )
+            }
             Column(
                 Modifier.align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(start = 48.dp, end = 48.dp, bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-                ) {
-                    TvPlaybackButton(
-                        Icons.Outlined.Info,
-                        host.tr("Titelübersicht", "Title details"),
-                        action = host::openTitle,
-                    )
-                    TvPlaybackButton(
-                        Icons.Outlined.AspectRatio,
-                        host.tr("Bildformat", "Aspect ratio"),
-                        action = host::toggleResize,
-                    )
-                    TvPlaybackButton(
-                        Icons.Outlined.Settings,
-                        host.tr("Videoqualität", "Video quality"),
-                        action = host::chooseQuality,
-                    )
-                    TvPlaybackButton(
-                        Icons.Outlined.Audiotrack,
-                        host.tr("Sprache", "Language"),
-                        action = host::chooseSource,
-                    )
-                }
                 LinearProgressIndicator(
                     progress = {
                         if (duration == 0L) 0f else (position.toFloat() / duration).coerceIn(0f, 1f)
@@ -187,6 +188,7 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                             }
                             .focusable(),
                     color = Ocean,
+                    trackColor = Panel,
                 )
                 Text("${tvTime(position)} / ${tvTime(duration)}", fontSize = 13.sp)
             }
@@ -208,11 +210,11 @@ private fun TvPlaybackButton(
             .size(if (large) 64.dp else 48.dp)
             .onFocusChanged { focused = it.isFocused }
             .background(Color.White.copy(alpha = if (focused) .25f else .10f), CircleShape)
-            .then(if (focused) Modifier.border(2.5.dp, Color.White, CircleShape) else Modifier)
+            .tvFocus()
             .clickable(onClick = action),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = Color.White, modifier = Modifier.size(if (large) 42.dp else 26.dp))
+        Icon(icon, label, tint = TvLight, modifier = Modifier.size(if (large) 42.dp else 26.dp))
     }
 }
 

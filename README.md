@@ -3,12 +3,12 @@
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
 Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 <p align="center">
-  <a href="https://github.com/Defcell/AniWorld-app/releases"><img alt="Downloads insgesamt" src="https://img.shields.io/github/downloads/Defcell/AniWorld-app/total?style=flat-square&label=Downloads&color=2673B8"></a>
-  <a href="https://github.com/Defcell/AniWorld-app/releases"><img alt="Letzter veröffentlichter Release" src="https://img.shields.io/github/v/release/Defcell/AniWorld-app?style=flat-square&label=Release"></a>
+  <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Downloads insgesamt" src="https://img.shields.io/github/downloads/Defcell/CINEKANO/total?style=flat-square&label=Downloads&color=2673B8"></a>
+  <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Letzter veröffentlichter Release" src="https://img.shields.io/github/v/release/Defcell/CINEKANO?style=flat-square&label=Release"></a>
   <img alt="CINEKANO-Quellstand 2.0.0" src="https://img.shields.io/badge/Quellstand-2.0.0-384959?style=flat-square">
   <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-2673B8?style=flat-square"></a>
-  <a href="https://github.com/Defcell/AniWorld-app/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/AniWorld-app?style=flat-square"></a>
-  <a href="https://github.com/Defcell/AniWorld-app/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/AniWorld-app?style=flat-square"></a>
+  <a href="https://github.com/Defcell/CINEKANO/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/CINEKANO?style=flat-square"></a>
+  <a href="https://github.com/Defcell/CINEKANO/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/CINEKANO?style=flat-square"></a>
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
   <a href="#downloads">Downloads</a> ·
   <a href="#funktionen">Funktionen</a> ·
   <a href="#quellcode">Quellcode</a> ·
-  <a href="https://github.com/Defcell/AniWorld-app/issues">Probleme melden</a>
+  <a href="https://github.com/Defcell/CINEKANO/issues">Probleme melden</a>
 </p>
 
 ## Downloads
@@ -28,7 +28,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 
 Die TV-Ausgabe enthält ARM32 und ARM64. Start und Fernbedienungsnavigation wurden automatisiert geprüft. Ein Test auf einem echten Fire TV mit Fire OS 6 steht noch aus.
 
-Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/Defcell/AniWorld-app/releases). CINEKANO 2.0.0 ist als Quellstand verfügbar.
+Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/Defcell/CINEKANO/releases). CINEKANO 2.0.0 ist als Quellstand verfügbar.
 
 ## Funktionen
 
@@ -77,7 +77,7 @@ Der vollständige Ablauf für signierte Releases, Update-Metadaten und die Websi
 
 CINEKANO einschließlich der übernommenen JellyCine-Oberfläche steht unter [GPLv3](LICENSE). Die [ursprünglichen MIT-Hinweise](docs/CINEKANO-original-MIT.txt) und [Drittanbieterhinweise](docs/drittanbieter.md) bleiben erhalten. CINEKANO ist ein unabhängiges Projekt. [JellyCine-Integration](docs/jellycine-ui.md)
 
-Bitte gib bei Fehlermeldungen Gerät, Betriebssystem, App-Ausgabe und Buildnummer an. [GitHub Issues](https://github.com/Defcell/AniWorld-app/issues)
+Bitte gib bei Fehlermeldungen Gerät, Betriebssystem, App-Ausgabe und Buildnummer an. [GitHub Issues](https://github.com/Defcell/CINEKANO/issues)
 
 ## Frühere AniWorld-App
 
@@ -87,10 +87,10 @@ AniWorld war das Vorgängerprojekt. Wenn du weiterhin die reine AniWorld-App nut
 
 | AniWorld 1.0.4 | APK |
 | --- | --- |
-| TV WebView, ARM32 und ARM64 | [AniWorld-WebView.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-WebView.apk) |
-| Fire TV / Android TV, ARM32 | [AniWorld-FireTV-armeabi-v7a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-armeabi-v7a.apk) |
-| Fire TV / Android TV, ARM64 | [AniWorld-FireTV-arm64-v8a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-FireTV-arm64-v8a.apk) |
-| Android-Smartphone, ARM32 | [AniWorld-Android-armeabi-v7a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-armeabi-v7a.apk) |
-| Android-Smartphone, ARM64 | [AniWorld-Android-arm64-v8a.apk](https://github.com/Defcell/AniWorld-app/releases/download/v1.0.4/AniWorld-Android-arm64-v8a.apk) |
+| TV WebView, ARM32 und ARM64 | [AniWorld-WebView.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-WebView.apk) |
+| Fire TV / Android TV, ARM32 | [AniWorld-FireTV-armeabi-v7a.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-FireTV-armeabi-v7a.apk) |
+| Fire TV / Android TV, ARM64 | [AniWorld-FireTV-arm64-v8a.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-FireTV-arm64-v8a.apk) |
+| Android-Smartphone, ARM32 | [AniWorld-Android-armeabi-v7a.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-Android-armeabi-v7a.apk) |
+| Android-Smartphone, ARM64 | [AniWorld-Android-arm64-v8a.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-Android-arm64-v8a.apk) |
 
-[Alle Dateien zu 1.0.4](https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.4) · [1.0.3](https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.3) · [1.0.2](https://github.com/Defcell/AniWorld-app/releases/tag/v1.0.2)
+[Alle Dateien zu 1.0.4](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.4) · [1.0.3](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.3) · [1.0.2](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.2)

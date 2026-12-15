@@ -106,12 +106,12 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                     )
                 }
                 if (m.canEditCollections)
-                    IconButton({ m.chooseCollections(anime) }, enabled = !m.actionBusy) {
+                    IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(), enabled = !m.actionBusy) {
                         Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
                     }
                 IconButton(
                     { m.toggle(true) },
-                    Modifier.background(Panel, CircleShape),
+                    Modifier.tvFocus().background(Panel, CircleShape),
                     enabled = !m.actionBusy,
                 ) {
                     Icon(
@@ -123,7 +123,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                 }
                 IconButton(
                     { m.toggle(false) },
-                    Modifier.background(Panel, CircleShape),
+                    Modifier.tvFocus().background(Panel, CircleShape),
                     enabled = !m.actionBusy,
                 ) {
                     Icon(
@@ -154,7 +154,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                         maxLines = if (expanded) Int.MAX_VALUE else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    TextButton(onClick = { expanded = !expanded }) {
+                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.tvFocus()) {
                         Text(
                             if (expanded) m.tr("Weniger lesen", "Read less")
                             else m.tr("Mehr lesen", "Read more"),
@@ -184,11 +184,11 @@ private fun DetailPlayActionButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.tvFocus(),
         shape = RoundedCornerShape(24.dp),
         colors =
             ButtonDefaults.buttonColors(
-                containerColor = if (isPartiallyWatched) Color(0xFF1F1F24) else Color.White,
+                containerColor = if (tvUi) { if (isPartiallyWatched) Panel else TvLight } else if (isPartiallyWatched) Color(0xFF1F1F24) else Color.White,
                 contentColor = Color.Black,
             ),
         contentPadding = PaddingValues(0.dp),

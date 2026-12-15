@@ -394,17 +394,11 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
         onDismiss()
         m.navigate(route)
     }
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Color.Black,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        scrimColor = Color.Black.copy(alpha = 0.76f),
-        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.18f)) },
-    ) {
+    val menu: @Composable () -> Unit = {
         Column(
             modifier =
                 Modifier.fillMaxWidth()
-                    .background(Color.Black)
+                    .background(if (tvUi) TvBackground else Color.Black)
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -448,6 +442,23 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
             }
         }
     }
+    if (tvUi) {
+        androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+            Surface(color = TvBackground, shape = RoundedCornerShape(20.dp)) {
+                Box(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { menu() }
+            }
+        }
+    } else {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = Color.Black,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        scrimColor = Color.Black.copy(alpha = 0.76f),
+        dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.18f)) },
+    ) {
+        menu()
+    }
+    }
 }
 
 @Composable
@@ -461,7 +472,7 @@ internal fun AccountActionRow(
     Row(
         modifier =
             Modifier.fillMaxWidth()
-                .clickable(enabled = enabled, onClick = onClick)
+                .tvFocus().clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

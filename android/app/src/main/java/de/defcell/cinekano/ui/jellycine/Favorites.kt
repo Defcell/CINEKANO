@@ -82,7 +82,7 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
                                 Modifier.weight(1f)
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(Panel)
-                                    .clickable { m.openCollection(value) }
+                                    .tvFocus().clickable { m.openCollection(value) }
                                     .padding(horizontal = 10.dp, vertical = 24.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
@@ -145,6 +145,10 @@ internal fun LazyListScope.collection(m: PhoneModel) {
     item {
         PagePadding {
             Title(value.title(), "")
+            if (tvUi) Action(
+                if (m.ownCollectionFavorite(value.id())) m.tr("Favorit entfernen", "Remove favorite")
+                else m.tr("Als Favorit speichern", "Save as favorite"),
+            ) { m.toggleOwnCollectionFavorite(value.id()) }
             Action(m.tr("Sammlung bearbeiten", "Edit collection")) { m.editCollection(value) }
         }
     }
