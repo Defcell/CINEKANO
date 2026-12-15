@@ -36,7 +36,7 @@ Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/De
 - **Listen:** Lokale Watchlist, Abos und Wiedergabefortschritt. Die AniWorld-Anmeldung bietet Zugriff auf die Anime-Kontolisten. Film- und Seriendaten bleiben lokal.
 - **Sammlungen:** Eigene Serien-Sammlungen und lokal gespeicherte Favoriten aus öffentlichen Sammlungen von AniWorld und SerienStream.
 - **Player:** Media3 ExoPlayer mit Fortsetzen, Folgenwechsel über Staffelgrenzen, Vollbild und Auswahl verfügbarer Sprach- und Qualitätsoptionen. Auf unterstützten Smartphones ist Bild-in-Bild verfügbar.
-- **Oberfläche:** JellyCine-basierte Ansichten auf Smartphone und TV, OLED-Schwarz, Fernbedienungssteuerung auf TV sowie Deutsch und Englisch.
+- **Oberfläche:** Moderne Ansicht auf Smartphone und TV, OLED-Schwarz, Fernbedienungssteuerung auf TV sowie Deutsch und Englisch.
 
 Die App benötigt Internetzugang. Welche Titel, Streams und Qualitäten verfügbar sind, hängt von den Anbietern und vom Gerät ab.
 
@@ -57,21 +57,9 @@ CINEKANO verwendet die Paketkennungen `de.defcell.cinekano.smartphone` und `de.d
 | [android/](android/) | Android-Projekt mit Build-Konfiguration und Gradle-Wrapper |
 | [services/metadata/](services/metadata/) | Optionaler HTTPS-Dienst für Metadaten |
 | [scripts/](scripts/) | Lokale Erstellung der Release-Metadaten |
-| [website/CINEKANO/](website/CINEKANO/) | Neue CINEKANO-Seite mit Branding und Intro |
+| [website/CINEKANO/](website/CINEKANO/) | Neue CINEKANO-Seite |
 | [archive/aniworld/](archive/aniworld/) | AniWorld-Quellcode, Ressourcen, Dokumentation und MIT-Lizenz |
 | [docs/](docs/) | Architekturhinweise, Build-Informationen und Lizenzen |
-
-### Lokal bauen
-
-JDK 21, Android SDK 37.2 und Build Tools 37.0.0 installieren. Unter Windows `gradlew.bat` verwenden.
-
-```sh
-cd android
-./gradlew :core:test :app:testSmartphoneDebugUnitTest
-./gradlew :app:assembleSmartphoneDebug :app:assembleTvDebug
-```
-
-Der vollständige Ablauf für signierte Releases, Update-Metadaten und die Website steht in der [Release-Anleitung](docs/RELEASE.md).
 
 ## Lizenz und Hilfe
 
