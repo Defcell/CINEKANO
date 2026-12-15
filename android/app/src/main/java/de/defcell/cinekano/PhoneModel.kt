@@ -141,6 +141,14 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     val rootRoute
         get() = if (media == "anime") "home" else media
 
+    var phoneBrand by mutableStateOf(PhoneBrand.read(app))
+        private set
+
+    fun changePhoneBrand(brand: PhoneBrand) {
+        brand.save(app)
+        phoneBrand = brand
+    }
+
     private val prefs = app.getSharedPreferences("preferences", Context.MODE_PRIVATE)
     var en by
         mutableStateOf(

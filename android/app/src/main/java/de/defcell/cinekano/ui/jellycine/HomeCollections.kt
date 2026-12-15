@@ -72,7 +72,7 @@ internal fun HomeCollectionShelves(m: PhoneModel) {
                                 emptyList()
                             }
                     }
-                if (titles.isNotEmpty()) FavoriteSection(m, entry.title, titles) {}
+                if (titles.isNotEmpty()) FavoriteSection(m, entry.title, titles, showArrow = false) {}
             }
         }
 }

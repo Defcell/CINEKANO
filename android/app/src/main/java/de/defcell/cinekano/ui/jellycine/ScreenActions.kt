@@ -23,10 +23,18 @@ import de.defcell.cinekano.core.Models.*
 internal val tvUi = BuildConfig.FLAVOR == "tv"
 internal val TvBackground = Color(0xff0c1218)
 internal val TvLight = Color(0xffbdddfc)
-internal val Ocean = if (tvUi) Color(0xff88bdf2) else Color(0xfffb7185)
-internal val Turquoise = if (tvUi) TvLight else Color(0xfffda4af)
-internal val Panel = if (tvUi) Color(0xff384959) else Color(0xff141414)
-internal val Muted = if (tvUi) Color(0xff6a89a7) else Color(0xffaaaab0)
+private val TvAccent = Color(0xff88bdf2)
+private val TvSurface = Color(0xff384959)
+private val TvSecondary = Color(0xff6a89a7)
+
+internal val Ocean: Color
+    @Composable get() = if (tvUi) TvAccent else Color(LocalPhoneBrand.current.accent)
+internal val Turquoise: Color
+    @Composable get() = if (tvUi) TvLight else Color(LocalPhoneBrand.current.text)
+internal val Panel: Color
+    @Composable get() = if (tvUi) TvSurface else Color(LocalPhoneBrand.current.surface)
+internal val Muted: Color
+    @Composable get() = if (tvUi) TvSecondary else Color(LocalPhoneBrand.current.secondary)
 
 internal typealias PlayEpisode = (Episode, String, String, String, String) -> Unit
 
@@ -51,7 +59,7 @@ internal fun Modifier.tvFocus(): Modifier =
                             style = Stroke(6.dp.toPx()),
                         )
                         drawRoundRect(
-                            color = Ocean,
+                            color = TvAccent,
                             cornerRadius = CornerRadius(15.dp.toPx()),
                             style = Stroke(3.dp.toPx()),
                         )
@@ -61,31 +69,31 @@ internal fun Modifier.tvFocus(): Modifier =
 
 internal val OceanScheme =
     darkColorScheme(
-        primary = Ocean,
-        secondary = Turquoise,
-        tertiary = Turquoise,
+        primary = TvAccent,
+        secondary = TvLight,
+        tertiary = TvLight,
         onPrimary = Color.White,
         onSecondary = Color.White,
         onTertiary = Color.White,
-        primaryContainer = if (tvUi) Panel else Color(0xff50112d),
-        secondaryContainer = if (tvUi) Panel else Color(0xff50112d),
-        tertiaryContainer = if (tvUi) Panel else Color(0xff50112d),
+        primaryContainer = if (tvUi) TvSurface else Color(0xff50112d),
+        secondaryContainer = if (tvUi) TvSurface else Color(0xff50112d),
+        tertiaryContainer = if (tvUi) TvSurface else Color(0xff50112d),
         onPrimaryContainer = Color.White,
         onSecondaryContainer = Color.White,
         onTertiaryContainer = Color.White,
         background = if (tvUi) TvBackground else Color.Black,
-        surface = Panel,
+        surface = TvSurface,
         onBackground = if (tvUi) TvLight else Color(0xfff5f5f7),
         onSurface = if (tvUi) TvLight else Color(0xfff5f5f7),
-        surfaceVariant = Panel,
-        onSurfaceVariant = Muted,
+        surfaceVariant = TvSurface,
+        onSurfaceVariant = TvSecondary,
         outline = Color(0xff57434c),
         outlineVariant = Color(0xff302026),
         surfaceDim = Color.Black,
-        surfaceBright = Panel,
+        surfaceBright = TvSurface,
         surfaceContainerLowest = Color.Black,
         surfaceContainerLow = Color(0xff101010),
-        surfaceContainer = Panel,
+        surfaceContainer = TvSurface,
         surfaceContainerHigh = Color(0xff1c1c1c),
         surfaceContainerHighest = Color(0xff242424),
     )
@@ -135,7 +143,9 @@ internal fun Action(
             .clip(shape)
             .background(
                 if (primary) Brush.horizontalGradient(listOf(Ocean, Ocean))
-                else Brush.horizontalGradient(listOf(Color(0xff202020), Color(0xff202020)))
+                else if (tvUi)
+                    Brush.horizontalGradient(listOf(Color(0xff202020), Color(0xff202020)))
+                else Brush.horizontalGradient(listOf(Panel, Panel))
             )
             .alpha(if (enabled) 1f else .38f)
             .clickable(enabled = enabled, onClick = onClick)
@@ -146,7 +156,11 @@ internal fun Action(
             label,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
-            color = if (primary) Color.Black else Color.White,
+            color =
+                if (tvUi) {
+                    if (primary) Color.Black else Color.White
+                } else if (primary) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
         )
     }

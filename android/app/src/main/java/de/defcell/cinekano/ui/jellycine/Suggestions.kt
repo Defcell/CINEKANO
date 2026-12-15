@@ -192,7 +192,7 @@ internal fun SuggestionsStoriesView(m: PhoneModel, suggestions: List<Anime>) {
                             .background(
                                 brush =
                                     Brush.horizontalGradient(
-                                        colors = listOf(Ocean, Color(0xFF831843))
+                                        colors = listOf(Ocean, if (tvUi) Color(0xFF831843) else Panel)
                                     ),
                                 shape = CircleShape,
                             )

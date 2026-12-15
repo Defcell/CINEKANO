@@ -68,7 +68,7 @@ class PhoneComposeTest {
         assertEquals("Ocean Series", model.home!!.featured().first().title())
         compose.onNodeWithTag("nav-account").performClick()
         compose.onNodeWithText("Ocean · OLED").assertDoesNotExist()
-        compose.onNodeWithText("Farbschema").assertDoesNotExist()
+        compose.onNodeWithText("Farbschema").assertExists()
         compose.onNodeWithTag("login-password").assertDoesNotExist()
     }
 
@@ -157,6 +157,17 @@ class PhoneComposeTest {
         compose.onNodeWithText("English").performClick()
         compose.onNodeWithTag("nav-account").assertTextContains("Settings")
         assertTrue(model.en)
+    }
+
+    @Test
+    fun smartphoneThemeSelectionPersistsAndUpdatesTheScreen() {
+        start()
+        compose.onNodeWithTag("nav-account").performClick()
+        compose.onNodeWithText("Farbschema").performScrollTo().performClick()
+        compose.onNodeWithText("Green").performScrollTo().performClick()
+        assertEquals(PhoneBrand.GREEN, model.phoneBrand)
+        assertEquals(PhoneBrand.GREEN, PhoneBrand.read(RuntimeEnvironment.getApplication()))
+        compose.onNodeWithText("Green").assertExists()
     }
 
     @Test

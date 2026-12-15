@@ -44,7 +44,7 @@ internal object PhoneArtwork {
     suspend fun load(raw: String, size: Int): Bitmap? =
         transfers.withPermit {
             withContext(Dispatchers.IO) {
-                val preferred = if (BuildConfig.FLAVOR == "tv" && raw.startsWith("https://image.tmdb.org/t/p/"))
+                val preferred = if (raw.startsWith("https://image.tmdb.org/t/p/"))
                     raw.replace(Regex("/t/p/(?:w[0-9]+|original)/"), if (size >= 1000) "/t/p/original/" else "/t/p/w780/")
                 else raw
                 val uri =
@@ -153,17 +153,19 @@ internal fun Artwork(
     anime: Anime? = null,
     site: SiteClient? = null,
     source: CatalogSource? = null,
+    fallbackUrl: String = "",
 ) {
     val context = LocalContext.current
     val bitmap by
-        produceState<Bitmap?>(null, url, anime?.url(), size, source?.id()) {
+        produceState<Bitmap?>(null, url, fallbackUrl, anime?.url(), size, source?.id()) {
             val actual = resolveCover(context, url, anime, source, site)
             value = PhoneArtwork.load(actual, size)
+                ?: fallbackUrl.takeIf { it.isNotBlank() && it != actual }?.let { PhoneArtwork.load(it, size) }
         }
     val image = bitmap
     if (image != null)
         Image(image.asImageBitmap(), description, modifier, contentScale = ContentScale.Crop)
-    else androidx.compose.foundation.layout.Box(modifier.background(Color(0xff141414)))
+    else androidx.compose.foundation.layout.Box(modifier.background(Panel))
 }
 
 @Composable

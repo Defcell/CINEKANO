@@ -22,10 +22,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.*
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.*
@@ -138,7 +136,8 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                     scaleX = heroSizing.backdropScale
                                     scaleY = heroSizing.backdropScale
                                 },
-                                1080,
+                                1920,
+                                fallbackUrl = item.portraitBackdrop().ifBlank { item.backdrop().ifBlank { item.poster() } },
                             )
                             Box(
                                 modifier =
@@ -245,7 +244,7 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                 HeroTitle(item.title(), metadata?.logo().orEmpty())
                                 Text(
                                     full.label().ifBlank { item.label() },
-                                    color = Color.White,
+                                    color = Turquoise,
                                     fontSize = 13.sp,
                                     maxLines = 2,
                                     textAlign = TextAlign.Center,
@@ -266,11 +265,12 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryChipMenu(m, m.media, m::navigate)
+                PhoneBrandLogo(wide = true, modifier = Modifier.width(92.dp).height(24.dp))
                 IconButton(
                     { profile = true },
                     Modifier.size(34.dp).background(Color.White.copy(.14f), CircleShape),
                 ) {
-                    Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"), tint = Color.White)
+                    Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"), tint = Turquoise)
                 }
             }
         }
@@ -298,7 +298,7 @@ private fun CategoryChipMenu(
         Brush.horizontalGradient(
             colors = listOf(Color.White.copy(alpha = 0.12f), Color.White.copy(alpha = 0.05f))
         )
-    val glassBorder = Color.White.copy(alpha = 0.22f)
+    val glassBorder = Turquoise.copy(alpha = 0.22f)
 
     Box(modifier = modifier) {
         Row(
@@ -312,22 +312,17 @@ private fun CategoryChipMenu(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_launcher),
-                contentDescription = "CINEKANO",
-                modifier = Modifier.size(28.dp),
-                contentScale = ContentScale.Fit,
-            )
+            PhoneBrandLogo(wide = false, modifier = Modifier.size(28.dp))
             Text(
                 text = m.categoryTitle(selectedCategory),
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White,
+                color = Turquoise,
             )
             Icon(
                 imageVector = Icons.Rounded.KeyboardArrowDown,
                 contentDescription = null,
-                tint = Color.White,
+                tint = Turquoise,
                 modifier = Modifier.size(18.dp).graphicsLayer(rotationZ = arrowRotation),
             )
         }
@@ -363,14 +358,14 @@ private fun CategoryChipMenu(
                     ) {
                         Text(
                             text = m.categoryTitle(category),
-                            color = Color.White,
+                            color = Turquoise,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium,
                         )
                         Icon(
                             imageVector = Icons.Rounded.KeyboardArrowDown,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.55f),
+                            tint = Turquoise.copy(alpha = 0.55f),
                             modifier = Modifier.size(16.dp).graphicsLayer(rotationZ = -90f),
                         )
                     }
@@ -398,7 +393,7 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
         Column(
             modifier =
                 Modifier.fillMaxWidth()
-                    .background(if (tvUi) TvBackground else Color.Black)
+                    .background(MaterialTheme.colorScheme.background)
                     .padding(horizontal = 20.dp, vertical = 8.dp)
                     .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -451,7 +446,7 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
     } else {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Color.Black,
+        containerColor = MaterialTheme.colorScheme.background,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         scrimColor = Color.Black.copy(alpha = 0.76f),
         dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.18f)) },

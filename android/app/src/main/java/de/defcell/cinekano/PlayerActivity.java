@@ -40,14 +40,14 @@ public final class PlayerActivity extends androidx.activity.ComponentActivity {
         if(saved!=null){position=saved.getLong("position");playing=saved.getBoolean("playing",true);watched=saved.getLong("watched");preferredProvider=saved.getString("provider",preferredProvider);preferredTrack=saved.getString("track",preferredTrack);seenAttempted=saved.getBoolean("seen");}
         else{PlaybackStore.Entry old=store.get(episodeUrl,preferredTrack);if(old!=null&&(old.duration()<=0||old.position()<old.duration()-20000))position=old.position();}
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        root=new FrameLayout(this);root.setBackgroundColor(Color.BLACK);setContentView(root);
+        root=new FrameLayout(this);root.setBackgroundColor(tv?Color.BLACK:PhoneBrand.read(this).background);setContentView(root);
         page=new ScrollView(this);page.setFillViewport(true);page.setVerticalScrollBarEnabled(false);compact=new LinearLayout(this);compact.setOrientation(LinearLayout.VERTICAL);compact.setPadding(0,0,0,dp(32));page.addView(compact);root.addView(page,new FrameLayout.LayoutParams(-1,-1));
         videoFrame=new FrameLayout(this);videoFrame.setBackgroundColor(Color.BLACK);compact.addView(videoFrame);
         seriesHeading=text(seriesTitle.isBlank()?title:seriesTitle,25);seriesHeading.setTypeface(seriesHeading.getTypeface(),android.graphics.Typeface.BOLD);seriesHeading.setPadding(dp(16),dp(20),dp(16),0);seriesHeading.setContentDescription(tr("Zur Serienübersicht","Open title details"));seriesHeading.setFocusable(true);seriesHeading.setOnClickListener(v->openTitle());compact.addView(seriesHeading);
         view=new PlayerView(this);view.setBackgroundColor(Color.BLACK);view.setResizeMode(androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT);view.setKeepContentOnPlayerReset(true);View settings=view.findViewById(androidx.media3.ui.R.id.exo_settings);if(settings!=null)settings.setVisibility(View.GONE);View timeBar=view.findViewById(androidx.media3.ui.R.id.exo_progress);if(timeBar instanceof androidx.media3.ui.DefaultTimeBar){((androidx.media3.ui.DefaultTimeBar)timeBar).setPlayedColor(MainActivity.ACCENT);((androidx.media3.ui.DefaultTimeBar)timeBar).setScrubberColor(MainActivity.PURPLE);}view.setControllerShowTimeoutMs(3000);videoFrame.addView(view,new FrameLayout.LayoutParams(-1,-1));
         TextView caption=text(title,tv?27:23);episodeCaption=caption;caption.setVisibility(title.equals(seriesHeading.getText().toString())?View.GONE:View.VISIBLE);caption.setTypeface(caption.getTypeface(),android.graphics.Typeface.BOLD);caption.setPadding(dp(16),dp(8),dp(16),dp(10));compact.addView(caption);
         compactStatus=text(tr("Video wird vorbereitet …","Preparing video …"),13);compactStatus.setPadding(dp(16),dp(8),dp(16),0);compactStatus.setTextColor(MainActivity.MUTED);compact.addView(compactStatus);
-        busy=new ProgressBar(this);busy.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(MainActivity.ACCENT));videoFrame.addView(busy,new FrameLayout.LayoutParams(dp(38),dp(38),Gravity.CENTER));
+        busy=new ProgressBar(this);busy.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(tv?MainActivity.ACCENT:PhoneBrand.read(this).accent));videoFrame.addView(busy,new FrameLayout.LayoutParams(dp(38),dp(38),Gravity.CENTER));
         view.setUseController(false);
         playbackOverlay=JellyPlayerOverlay.create(this,en);
         videoFrame.addView(playbackOverlay,1,new FrameLayout.LayoutParams(-1,-1));
@@ -87,7 +87,7 @@ public final class PlayerActivity extends androidx.activity.ComponentActivity {
         getSharedPreferences("preferences",MODE_PRIVATE).edit().putBoolean("playerZoomToFill",zoomToFill).apply();
         layoutVideo(fullscreen);
     }
-    private TextView text(String value,int sp){TextView t=new TextView(this);t.setText(value);t.setTextColor(Color.WHITE);t.setTextSize(sp);t.setTypeface(android.graphics.Typeface.DEFAULT);return t;}
+    private TextView text(String value,int sp){TextView t=new TextView(this);t.setText(value);t.setTextColor(tv?Color.WHITE:PhoneBrand.read(this).text);t.setTextSize(sp);t.setTypeface(android.graphics.Typeface.DEFAULT);return t;}
     @Override protected void onStart(){super.onStart();stopped=false;if(view!=null&&!isFinishing()&&player==null){loadOffers(false);loadNavigation();}}
     private void loadOffers(boolean refresh){
         int request=++generation;if(pending!=null)pending.cancel(true);busy.setVisibility(View.VISIBLE);setStatus(tr("Video wird geladen …","Loading video …"));

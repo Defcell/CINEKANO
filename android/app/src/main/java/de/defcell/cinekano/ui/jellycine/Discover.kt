@@ -50,7 +50,7 @@ fun CompactPageHeader(
             modifier
                 .fillMaxWidth()
                 .then(if (includeStatusBarsPadding) Modifier.statusBarsPadding() else Modifier),
-        color = Color.Black,
+        color = if (tvUi) Color.Black else MaterialTheme.colorScheme.background,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = horizontalPadding, vertical = verticalPadding),
@@ -122,12 +122,14 @@ internal fun DiscoverFeedPills(m: PhoneModel, feed: String, onFeedChange: (Strin
                 val selected = feed == tab
                 Surface(
                     shape = RoundedCornerShape(999.dp),
-                    color = if (selected) Color.White else Color.White.copy(alpha = 0.12f),
+                    color = if (tvUi) { if (selected) Color.White else Color.White.copy(alpha = 0.12f) }
+                    else if (selected) Ocean else Panel,
                     modifier = Modifier.tvFocus().clickable { onFeedChange(tab) },
                 ) {
                     Text(
                         text = label,
-                        color = if (selected) Color.Black else Color.White,
+                        color = if (tvUi) { if (selected) Color.Black else Color.White }
+                        else if (selected) MaterialTheme.colorScheme.onPrimary else Turquoise,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

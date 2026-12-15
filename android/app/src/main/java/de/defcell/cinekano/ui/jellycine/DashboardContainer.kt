@@ -75,6 +75,8 @@ internal fun DashboardContainer(m: PhoneModel, content: @Composable BoxScope.() 
         )
     fun navigateToDestination(destination: DashboardDestination) = m.navigate(destination.route)
     val density = LocalDensity.current
+    val navigationAccent = Ocean
+    val navigationSurface = Panel
     val configuration = LocalConfiguration.current
     val bottomBarHeight = 68.dp
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -208,7 +210,12 @@ internal fun DashboardContainer(m: PhoneModel, content: @Composable BoxScope.() 
                                 cameraDistance = 8f * density.density,
                             )
                             .drawBehind {
-                                draw3DCurvedNavigationBar(width = size.width, height = size.height)
+                                draw3DCurvedNavigationBar(
+                                    size.width,
+                                    size.height,
+                                    navigationAccent,
+                                    navigationSurface,
+                                )
                             }
                 )
 
@@ -286,7 +293,12 @@ internal fun DashboardContainer(m: PhoneModel, content: @Composable BoxScope.() 
 }
 
 // Function to draw curved navigation bar with dynamic effects
-private fun DrawScope.draw3DCurvedNavigationBar(width: Float, height: Float) {
+private fun DrawScope.draw3DCurvedNavigationBar(
+    width: Float,
+    height: Float,
+    accent: Color,
+    surface: Color,
+) {
     val centerWidth = width / 2f
     val topCornerRadius = 24.dp.toPx()
     val bottomCornerRadius = 26.dp.toPx()
@@ -351,7 +363,7 @@ private fun DrawScope.draw3DCurvedNavigationBar(width: Float, height: Float) {
         }
 
     // AMOLED Black background with subtle depth
-    drawPath(path = backgroundPath, color = Color.Black)
+    drawPath(path = backgroundPath, color = surface)
 
     drawPath(
         path = backgroundPath,
@@ -380,7 +392,7 @@ private fun DrawScope.draw3DCurvedNavigationBar(width: Float, height: Float) {
             )
         }
 
-    val glowCenterColor = Color(0xFFFB7185)
+    val glowCenterColor = accent
     val glowBrush =
         Brush.horizontalGradient(
             colors =
@@ -427,7 +439,7 @@ private fun FloatingSearchButton(searchLabel: String, isSelected: Boolean, onCli
 
     val backgroundColor by
         animateColorAsState(
-            targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.95f),
+            targetValue = if (isSelected) Ocean else Turquoise,
             animationSpec = tween(300),
         )
 
@@ -473,7 +485,7 @@ private fun NavigationItem(
     val haptic = LocalHapticFeedback.current
     val iconTint by
         animateColorAsState(
-            targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.76f),
+            targetValue = if (isSelected) Ocean else Turquoise.copy(alpha = .8f),
             animationSpec = tween(durationMillis = 220),
             label = "nav_icon_tint",
         )
@@ -485,7 +497,7 @@ private fun NavigationItem(
         )
     val textTint by
         animateColorAsState(
-            targetValue = if (isSelected) Color.White else Color.White.copy(alpha = 0.76f),
+            targetValue = if (isSelected) Ocean else Turquoise.copy(alpha = .8f),
             animationSpec = tween(durationMillis = 220),
             label = "nav_text_tint",
         )
@@ -510,7 +522,7 @@ private fun NavigationItem(
     ) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = if (isSelected) Color.White.copy(alpha = 0.12f) else Color.Transparent,
+            color = if (isSelected) Ocean.copy(alpha = 0.16f) else Color.Transparent,
         ) {
             Box(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),

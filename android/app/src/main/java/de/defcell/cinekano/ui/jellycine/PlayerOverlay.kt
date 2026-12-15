@@ -44,8 +44,8 @@ object JellyPlayerOverlay {
         ComposeView(host).apply {
             val model = androidx.lifecycle.ViewModelProvider(host)[PhoneModel::class.java]
             setContent {
-                MaterialTheme(colorScheme = OceanScheme) {
-                    Surface(color = Color.Black) {
+                CinekanoTheme(PhoneBrand.read(host)) {
+                    Surface(color = MaterialTheme.colorScheme.background) {
                         PagePadding { CommentSection(model, series, episode, en) { login.run() } }
                     }
                 }
@@ -57,8 +57,10 @@ object JellyPlayerOverlay {
         ComposeView(host).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
             setContent {
-                MaterialTheme(colorScheme = OceanScheme) {
-                    CompositionLocalProvider(LocalContentColor provides Color.White) {
+                CinekanoTheme(PhoneBrand.read(host)) {
+                    CompositionLocalProvider(
+                        LocalContentColor provides MaterialTheme.colorScheme.onBackground
+                    ) {
                         if (BuildConfig.FLAVOR == "tv") TvPlayerControls(host)
                         else ControlsOverlay(host, en)
                         host.trackPicker.Content(en)
@@ -148,11 +150,19 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
         Row(
             modifier =
                 Modifier.fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
+                    .then(
+                        if (compact) Modifier
+                        else
+                            Modifier.windowInsetsPadding(
+                                WindowInsets.safeDrawing.only(
+                                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                                )
+                            )
+                    )
                     .padding(
-                        start = if (compact) 0.dp else 24.dp,
-                        end = if (compact) 0.dp else 24.dp,
-                        top = if (compact) 0.dp else 18.dp,
+                        start = if (compact) 0.dp else 8.dp,
+                        end = if (compact) 0.dp else 8.dp,
+                        top = 0.dp,
                         bottom = 8.dp,
                     )
                     .align(Alignment.TopCenter),
@@ -164,7 +174,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = tr("Zurück", "Back"),
-                        tint = Color.White,
+                        tint = Turquoise,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -172,7 +182,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 Text(
                     host.currentTitle(),
                     Modifier.clickable { host.openTitle() },
-                    color = Color.White,
+                    color = Turquoise,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -184,7 +194,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     Icon(
                         imageVector = Icons.Outlined.Info,
                         contentDescription = tr("Titelübersicht", "Title details"),
-                        tint = Color(0xFF4CAF50),
+                        tint = Ocean,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -195,7 +205,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                             contentDescription =
                                 if (host.cropped()) tr("Einpassen", "Fit")
                                 else tr("Füllen", "Fill"),
-                            tint = Color.White,
+                            tint = Turquoise,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -204,7 +214,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                         Icon(
                             imageVector = Icons.Outlined.Settings,
                             contentDescription = tr("Qualität", "Quality"),
-                            tint = Color.White,
+                            tint = Turquoise,
                             modifier = Modifier.size(24.dp),
                         )
                     }
@@ -213,7 +223,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     Icon(
                         imageVector = Icons.Outlined.Audiotrack,
                         contentDescription = tr("Sprache", "Language"),
-                        tint = Color.White,
+                        tint = Turquoise,
                         modifier = Modifier.size(24.dp),
                     )
                 }
@@ -253,7 +263,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     Icon(
                         imageVector = Icons.Filled.SkipPrevious,
                         contentDescription = tr("Vorherige Folge", "Previous episode"),
-                        tint = Color.White,
+                        tint = Turquoise,
                         modifier = Modifier.size(42.dp),
                     )
                 }
@@ -264,7 +274,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 Icon(
                     imageVector = Icons.Filled.Replay10,
                     contentDescription = tr("10 Sekunden zurück", "Back 10 seconds"),
-                    tint = Color.White,
+                    tint = Turquoise,
                     modifier = Modifier.size(44.dp),
                 )
             }
@@ -299,7 +309,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     Icon(
                         imageVector = Icons.Rounded.PlayArrow,
                         contentDescription = tr("Abspielen", "Play"),
-                        tint = Color.White,
+                        tint = Turquoise,
                         modifier = Modifier.size(64.dp),
                     )
                 }
@@ -310,7 +320,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 Icon(
                     imageVector = Icons.Filled.Forward10,
                     contentDescription = tr("10 Sekunden vor", "Forward 10 seconds"),
-                    tint = Color.White,
+                    tint = Turquoise,
                     modifier = Modifier.size(44.dp),
                 )
             }
@@ -324,7 +334,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                         contentDescription =
                             if (host.retryNavigation()) tr("Erneut versuchen", "Retry")
                             else tr("Nächste Folge", "Next episode"),
-                        tint = Color.White,
+                        tint = Turquoise,
                         modifier = Modifier.size(42.dp),
                     )
                 }
@@ -346,7 +356,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 Text(
                     text =
                         "${formatTime(displayedPosition)} - ${formatTime(if (duration > 0) duration else 0L)}",
-                    color = Color.White,
+                    color = Turquoise,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
                 )
@@ -447,6 +457,9 @@ private fun SeekBar(
     ) {
         val renderedProgress = scrubProgress.coerceIn(0f, 1f)
 
+        val playedColor = Ocean
+        val thumbColor = Turquoise
+        val remainingColor = Panel
         Canvas(modifier = Modifier.fillMaxWidth().height(12.dp).align(Alignment.BottomCenter)) {
             val yOffset = size.height / 2
             val trackInset = 2.dp.toPx()
@@ -458,7 +471,7 @@ private fun SeekBar(
 
             // Background full track
             drawLine(
-                color = Color.White.copy(alpha = 0.28f),
+                color = remainingColor.copy(alpha = .8f),
                 start = trackStart,
                 end = trackEnd,
                 strokeWidth = trackHeight,
@@ -470,7 +483,7 @@ private fun SeekBar(
             if (clampedBufferedProgress > 0f) {
                 val bufferedX = trackStart.x + (trackEnd.x - trackStart.x) * clampedBufferedProgress
                 drawLine(
-                    color = Color.White.copy(alpha = 0.55f),
+                    color = thumbColor.copy(alpha = .55f),
                     start = trackStart,
                     end = Offset(bufferedX, yOffset),
                     strokeWidth = trackHeight,
@@ -482,7 +495,7 @@ private fun SeekBar(
             if (renderedProgress > 0f) {
                 progressX = trackStart.x + (trackEnd.x - trackStart.x) * renderedProgress
                 drawLine(
-                    color = Color.White.copy(alpha = 0.95f),
+                    color = playedColor,
                     start = trackStart,
                     end = Offset(progressX, yOffset),
                     strokeWidth = trackHeight,
@@ -492,7 +505,7 @@ private fun SeekBar(
 
             progressX?.let { thumbX ->
                 drawCircle(
-                    color = Color.White,
+                    color = thumbColor,
                     radius = size.height * thumbRadiusFraction,
                     center = Offset(thumbX, yOffset),
                 )
@@ -521,7 +534,7 @@ private fun SeekBar(
             ) {
                 Text(
                     text = formatTime((duration * renderedProgress).toLong()),
-                    color = Color.White,
+                    color = Turquoise,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),

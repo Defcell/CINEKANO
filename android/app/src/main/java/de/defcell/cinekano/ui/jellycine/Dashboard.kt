@@ -30,6 +30,14 @@ import androidx.compose.ui.unit.*
 import de.defcell.cinekano.core.Models.*
 import kotlin.math.*
 
+private val hiddenHistoryShelf =
+    Regex("zuletzt (?:an)?gesehen|recently watched", RegexOption.IGNORE_CASE)
+private val plainShelfTitle =
+    Regex(
+        "^(?:angesagt|trending|neu (?:hinzugefügt|auf)|new on|recently added)",
+        RegexOption.IGNORE_CASE,
+    )
+
 @Composable
 internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = false) {
     val state = rememberLazyListState()
@@ -93,59 +101,12 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                     }
 
                 if (!discover) {
-                    if (BuildConfig.FLAVOR != "tv") item { HomeMyMediaSection(m) }
                     item { PagePadding { ContinueCards(m, play) } }
-                    if (tvUi) item { HomeCollectionShelves(m) }
-                    if (BuildConfig.FLAVOR != "tv" && m.accountAnime) {
-                        heading(m.tr("Zuletzt gesehen", "Recently watched"))
-                        when {
-                            m.historyLoading ->
-                                item {
-                                    PagePadding { CircularProgressIndicator(Modifier.size(24.dp)) }
-                                }
-                            m.historyError ->
-                                item {
-                                    PagePadding {
-                                        Text(
-                                            m.tr(
-                                                "Verlauf gerade nicht erreichbar.",
-                                                "History is currently unavailable.",
-                                            ),
-                                            color = Muted,
-                                        )
-                                    }
-                                }
-                            m.history.isEmpty() ->
-                                item {
-                                    PagePadding {
-                                        Text(
-                                            m.tr(
-                                                "Noch keine angesehenen Anime.",
-                                                "No watched anime yet.",
-                                            ),
-                                            color = Muted,
-                                        )
-                                    }
-                                }
-                            else ->
-                                item {
-                                    LazyRow(
-                                        contentPadding = PaddingValues(horizontal = 16.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        items(m.history) { LibraryItemCard(m, it) }
-                                    }
-                                }
-                        }
-                    }
+                    item { HomeCollectionShelves(m) }
                 }
 
                 data.shelves().forEachIndexed { index, shelf ->
-                    if (
-                        (BuildConfig.FLAVOR != "tv" && !m.accountAnime) ||
-                            !Regex("zuletzt gesehen|recently watched", RegexOption.IGNORE_CASE)
-                                .containsMatchIn(shelf.title())
-                    ) {
+                    if (!hiddenHistoryShelf.containsMatchIn(shelf.title())) {
                         val name =
                             when (shelf.title()) {
                                 "Angesagt" -> m.tr("Angesagt", "Trending")
@@ -155,7 +116,14 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                                 else -> shelf.title().replace("AniWorld", "CINEKANO")
                             }
                         item {
-                            FavoriteSection(m, name, shelf.items(), showArrow = !tvUi || !Regex("angesagt|trending|neu|new on|recently added", RegexOption.IGNORE_CASE).containsMatchIn(name)) { m.showShelf(index, name) }
+                            FavoriteSection(
+                                m,
+                                name,
+                                shelf.items(),
+                                showArrow = !plainShelfTitle.containsMatchIn(name),
+                            ) {
+                                m.showShelf(index, name)
+                            }
                         }
                     }
                 }
@@ -258,28 +226,6 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
 }
 
 @Composable
-private fun HomeMyMediaSection(m: PhoneModel) {
-    Column(modifier = Modifier.fillMaxWidth().background(Color.Black)) {
-        Text(
-            text = m.tr("Meine Medien", "My media"),
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-        )
-
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp),
-        ) {
-            items(listOf("anime", "movies", "series")) { category ->
-                LibraryItemCard(m, null, category)
-            }
-        }
-    }
-}
-
-@Composable
 internal fun FavoriteSection(
     m: PhoneModel,
     title: String,
@@ -301,14 +247,15 @@ internal fun FavoriteSection(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )
-            if (showArrow) IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp).tvFocus()) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = m.tr("Alle anzeigen", "View all"),
-                    tint = Color.White.copy(alpha = 0.72f),
-                    modifier = Modifier.size(18.dp),
-                )
-            }
+            if (showArrow)
+                IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp).tvFocus()) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                        contentDescription = m.tr("Alle anzeigen", "View all"),
+                        tint = Color.White.copy(alpha = 0.72f),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
         }
 
         LazyRow(
@@ -410,7 +357,6 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
     }
 }
 
-
 @Composable
 private fun ShelfImageCard(
     modifier: Modifier,
@@ -420,6 +366,15 @@ private fun ShelfImageCard(
     onClick: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    if (tvUi) Card(modifier.tvFocus().tvFocusAction(onClick), shape, colors, elevation, content = content)
-    else Card(onClick, modifier, shape = shape, colors = colors, elevation = elevation, content = content)
+    if (tvUi)
+        Card(modifier.tvFocus().tvFocusAction(onClick), shape, colors, elevation, content = content)
+    else
+        Card(
+            onClick,
+            modifier,
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            content = content,
+        )
 }

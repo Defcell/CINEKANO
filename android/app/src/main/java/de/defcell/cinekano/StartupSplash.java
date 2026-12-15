@@ -3,6 +3,7 @@ package de.defcell.cinekano;
 import android.animation.*;
 import android.app.Activity;
 import android.graphics.Color;
+import android.graphics.BitmapFactory;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -26,11 +27,18 @@ final class StartupSplash {
         logo.addAnimatorListener(new AnimatorListenerAdapter(){@Override public void onAnimationRepeat(Animator animator){if(ready)fade();}@Override public void onAnimationEnd(Animator animator){ended=true;if(ready)fade();}});
         logo.addLottieOnCompositionLoadedListener(composition->{if(reducedMotion){logo.setProgress(1f);ended=true;if(ready)fade();}else if(!paused)logo.playAnimation();});
         ((ViewGroup)activity.getWindow().getDecorView()).addView(overlay,new FrameLayout.LayoutParams(-1,-1));overlay.requestFocus();
-        if (BuildConfig.FLAVOR.equals("tv")) {
-            overlay.setBackgroundColor(0xff0c1218);
+        if (BuildConfig.FLAVOR.equals("tv") || BuildConfig.FLAVOR.equals("smartphone")) {
+            boolean phone = BuildConfig.FLAVOR.equals("smartphone");
+            PhoneBrand brand = phone ? PhoneBrand.read(activity) : PhoneBrand.BLUE;
+            overlay.setBackgroundColor(brand.background);
             logo.setVisibility(View.GONE);
             int wordmark = activity.getResources().getIdentifier("tv_brand_wordmark", "drawable", activity.getPackageName());
             if (wordmark != 0) fallback.setImageResource(wordmark);
+            if (phone) {
+                try (var wordmarkAsset = activity.getAssets().open(brand.assetFolder() + "/wordmark.png")) {
+                    fallback.setImageBitmap(BitmapFactory.decodeStream(wordmarkAsset));
+                } catch (java.io.IOException ignored) {}
+            }
             fallback.setVisibility(View.VISIBLE);
             if (!reducedMotion) {
                 try {
@@ -39,9 +47,18 @@ final class StartupSplash {
                     tvIntro.getSettings().setBlockNetworkLoads(true);
                     tvIntro.getSettings().setAllowFileAccess(false);
                     tvIntro.getSettings().setAllowContentAccess(false);
-                    tvIntro.setBackgroundColor(0xff0c1218);
+                    tvIntro.setBackgroundColor(brand.background);
+                    if (phone) {
+                        tvIntro.getSettings().setJavaScriptEnabled(true);
+                        tvIntro.getSettings().setMediaPlaybackRequiresUserGesture(false);
+                        tvIntro.setWebViewClient(new android.webkit.WebViewClient() {
+                            @Override public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
+                                return true;
+                            }
+                        });
+                    }
                     overlay.addView(tvIntro, new FrameLayout.LayoutParams(-1, -1));
-                    tvIntro.loadUrl("file:///android_asset/brand/blue.html");
+                    tvIntro.loadUrl(phone ? "file:///android_asset/" + brand.assetFolder() + "/intro.html" : "file:///android_asset/brand/blue.html");
                 } catch (RuntimeException unavailable) {
                     removeTvIntro();
                 }

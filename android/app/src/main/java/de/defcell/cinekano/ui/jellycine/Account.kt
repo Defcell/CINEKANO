@@ -161,7 +161,13 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
             modifier = Modifier.padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(tvBrandResource("tv_brand_emblem", R.drawable.ic_launcher)), "CINEKANO", Modifier.size(120.dp))
+            if (tvUi)
+                Image(
+                    painterResource(tvBrandResource("tv_brand_emblem", R.drawable.ic_launcher)),
+                    "CINEKANO",
+                    Modifier.size(120.dp),
+                )
+            else PhoneBrandLogo(wide = false, modifier = Modifier.size(112.dp))
             Spacer(Modifier.height(16.dp))
             Text(
                 if (m.accountAnime) "AniWorld" else m.tr("Lokal", "Local"),
@@ -202,7 +208,19 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
         fontSize = 20.sp,
         fontWeight = FontWeight.SemiBold,
     )
-    if (tvUi) HomeCollectionSettings(m)
+    HomeCollectionSettings(m)
+    if (!tvUi)
+        Tile(m.tr("Farbschema", "Color theme"), m.phoneBrand.label, "settings") {
+            val themes = PhoneBrand.values()
+            m.dialog =
+                PhoneDialog.Choices(
+                    m.tr("Farbschema", "Color theme"),
+                    themes.map { it.label },
+                    m.phoneBrand.ordinal,
+                ) { index ->
+                    m.changePhoneBrand(themes[index])
+                }
+        }
     Tile(
         m.tr("Aktualisieren", "Refresh"),
         m.tr("Startseite und Katalog neu laden", "Reload home and catalogue"),

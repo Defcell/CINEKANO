@@ -145,7 +145,7 @@ internal fun LazyListScope.collection(m: PhoneModel) {
     item {
         PagePadding {
             Title(value.title(), "")
-            if (tvUi) Action(
+            Action(
                 if (m.ownCollectionFavorite(value.id())) m.tr("Favorit entfernen", "Remove favorite")
                 else m.tr("Als Favorit speichern", "Save as favorite"),
             ) { m.toggleOwnCollectionFavorite(value.id()) }

@@ -16,10 +16,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit) {
     val context = LocalContext.current
-    MaterialTheme(
-        colorScheme = OceanScheme,
-        typography = de.defcell.cinekano.ui.jellycine.JellyTypography,
-    ) {
+    CinekanoTheme(m.phoneBrand) {
         Surface(
             color = MaterialTheme.colorScheme.background,
             modifier = Modifier.fillMaxSize().imePadding(),
@@ -30,7 +27,9 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                         Modifier.background(
                             Brush.verticalGradient(listOf(Color(0xff202d38), TvBackground))
                         )
-                    else Modifier
+                    else Modifier.background(
+                        Brush.verticalGradient(listOf(Color(m.phoneBrand.top), Color(m.phoneBrand.background)))
+                    )
                 Box(Modifier.fillMaxSize().then(pageBackground)) {
                     key(m.route, m.media, m.seasonScreen?.url()) {
                         when (m.route) {
