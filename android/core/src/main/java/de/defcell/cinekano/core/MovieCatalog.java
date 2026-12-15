@@ -2,7 +2,6 @@ package de.defcell.cinekano.core;
 
 import java.io.*;
 import java.net.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.*;
@@ -21,7 +20,7 @@ public final class MovieCatalog implements CatalogSource {
         Home result=new Home(popular.isEmpty()?cards.subList(0,Math.min(6,cards.size())):popular.values().stream().limit(6).toList(),shelves);cached=result;cachedAt=System.currentTimeMillis();return result;
     }
     public AccountPage browse(String query,String next)throws IOException{
-        String initial=query.isBlank()?"/films/":"/index.php?do=search&subaction=search&story="+URLEncoder.encode(query,StandardCharsets.UTF_8);var r=http.get(next==null||next.isBlank()?initial:next);var d=Jsoup.parse(r.body(),r.url());return new AccountPage(CatalogMarkup.cards(d,http,id()),CatalogMarkup.next(d,http));
+        String initial=query.isBlank()?"/films/":"/index.php?do=search&subaction=search&story="+HttpTransport.encodeQuery(query);var r=http.get(next==null||next.isBlank()?initial:next);var d=Jsoup.parse(r.body(),r.url());return new AccountPage(CatalogMarkup.cards(d,http,id()),CatalogMarkup.next(d,http));
     }
     private final Map<String,String> genreUrls=new LinkedHashMap<>();
     public synchronized List<Link> genres()throws IOException{

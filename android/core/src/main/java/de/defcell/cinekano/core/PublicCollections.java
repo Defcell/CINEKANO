@@ -2,8 +2,6 @@ package de.defcell.cinekano.core;
 
 import java.io.IOException;
 import java.net.URI;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.*;
@@ -47,7 +45,7 @@ public final class PublicCollections {
     public Directory directory(String term, String page) throws IOException {
         String path = "/sammlungen";
         String initial = term.isBlank() ? path : path + "?sort=followers&q="
-                + URLEncoder.encode(term.trim(), StandardCharsets.UTF_8);
+                + HttpTransport.encodeQuery(term.trim());
         var doc = read(page.isBlank() ? initial : page, path);
         var result = new LinkedHashMap<String,Entry>();
         for (var link : doc.select("a[href*='/sammlung/']")) {

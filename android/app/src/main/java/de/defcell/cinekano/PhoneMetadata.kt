@@ -22,7 +22,7 @@ internal object PhoneMetadata {
                 val names=(listOf(anime.title(),customTitle)+anime.aliases().split("|",";"," / ")).map{it.trim()}.filter{it.isNotBlank()}.distinct().take(3)
                 val year=Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label())?.value?.toIntOrNull()?:0
                 (if(BuildConfig.METADATA_ENDPOINT.isNotBlank())MetadataClient(BuildConfig.METADATA_ENDPOINT,HttpTransport()).lookup(names,if(media=="movies")"movie" else "tv",year,en) else DirectMetadataClient(BuildConfig.TMDB_KEY,BuildConfig.WATCHMODE_KEY,HttpTransport()).lookup(names,if(media=="movies")"movie" else "tv",year,en)).also{synchronized(cache){cache[key]=it}}
-            }catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){null}
+            }catch(cancelled:CancellationException){throw cancelled}catch(_:Exception){null}catch(_:LinkageError){null}
         }}
     }
 }

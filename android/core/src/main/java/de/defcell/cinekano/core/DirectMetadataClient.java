@@ -3,7 +3,6 @@ package de.defcell.cinekano.core;
 import com.google.gson.*;
 import java.io.*;
 import java.net.*;
-import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.*;
 
@@ -14,7 +13,7 @@ public final class DirectMetadataClient {
     private static String text(JsonObject o,String key){JsonElement v=o.get(key);return v==null||v.isJsonNull()?"":v.getAsString();}
     private static String normalized(String s){return Normalizer.normalize(s,Normalizer.Form.NFKD).replaceAll("\\p{M}","").toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]","");}
     private JsonObject get(String base,String path,Map<String,String> values)throws IOException{
-        StringJoiner q=new StringJoiner("&");values.forEach((k,v)->q.add(URLEncoder.encode(k,StandardCharsets.UTF_8)+"="+URLEncoder.encode(v,StandardCharsets.UTF_8)));
+        StringJoiner q=new StringJoiner("&");values.forEach((k,v)->q.add(HttpTransport.encodeQuery(k)+"="+HttpTransport.encodeQuery(v)));
         var r=transport.send(base+path+"?"+q,"GET",null,Map.of("Accept","application/json"),null);
         if(r.status()!=200)throw new IOException("Metadata temporarily unavailable");
         try{return JsonParser.parseString(r.body()).getAsJsonObject();}catch(RuntimeException e){throw new IOException("Invalid metadata response");}

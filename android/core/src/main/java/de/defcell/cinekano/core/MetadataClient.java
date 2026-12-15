@@ -3,7 +3,6 @@ package de.defcell.cinekano.core;
 import com.google.gson.*;
 import java.io.*;
 import java.net.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /** Optional public artwork service. No account data, provider URLs or API keys. */
@@ -22,6 +21,6 @@ public final class MetadataClient {
         if(response.status()!=200)throw new IOException("Artwork unavailable");
         try{JsonObject data=JsonParser.parseString(response.body()).getAsJsonObject();return new Artwork(image(data,"backdrop"),image(data,"logo"));}catch(RuntimeException e){throw new IOException("Artwork response invalid");}
     }
-    private static String encode(String s){return URLEncoder.encode(s,StandardCharsets.UTF_8);}
+    private static String encode(String s){return HttpTransport.encodeQuery(s);}
     private static String image(JsonObject data,String key){try{URI u=HttpTransport.https(data.get(key).getAsString());return u.getHost().equals("image.tmdb.org")&&u.getPath().startsWith("/t/p/")&&u.getQuery()==null?u.toString():"";}catch(Exception ignored){return "";}}
 }

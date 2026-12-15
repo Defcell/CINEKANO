@@ -9,6 +9,15 @@ import java.util.*;
 public class HttpTransport {
     public static final String USER_AGENT="Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
     public record Response(String url,int status,String type,String body,String location) {}
+    /** The Charset overload of URLEncoder is absent on older Android builds. */
+    static String encodeQuery(String value) {
+        try {
+            return URLEncoder.encode(value, StandardCharsets.UTF_8.name());
+        } catch (UnsupportedEncodingException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
     public static URI https(String value) throws IOException {
         try {
             URI u=URI.create(value);

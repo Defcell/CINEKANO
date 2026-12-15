@@ -59,7 +59,7 @@ android {
         tv {
             dimension 'device'
             applicationIdSuffix '.tv'
-            versionCode 18
+            versionCode 19
             minSdk 25
             ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
             manifestPlaceholders.orientation = 'landscape'

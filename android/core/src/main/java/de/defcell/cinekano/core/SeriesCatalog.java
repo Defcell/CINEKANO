@@ -2,7 +2,6 @@ package de.defcell.cinekano.core;
 
 import java.io.*;
 import java.net.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.*;
 import org.jsoup.Jsoup;
@@ -29,7 +28,7 @@ public final class SeriesCatalog implements CatalogSource {
         boolean complete=query.isBlank()&&(next==null||next.isBlank());
         long age=System.currentTimeMillis()-catalogAt;
         if(complete&&cachedCatalog!=null&&age>=0&&age<300000)return cachedCatalog;
-        var r=http.get(next==null||next.isBlank()?(query.isBlank()?"/serien":"/suche?term="+URLEncoder.encode(query,StandardCharsets.UTF_8)):next);var d=Jsoup.parse(r.body(),r.url());
+        var r=http.get(next==null||next.isBlank()?(query.isBlank()?"/serien":"/suche?term="+HttpTransport.encodeQuery(query)):next);var d=Jsoup.parse(r.body(),r.url());
         AccountPage page=new AccountPage(CatalogMarkup.cards(d,http,id()),CatalogMarkup.next(d,http));
         if(complete){cachedCatalog=page;catalogAt=System.currentTimeMillis();}
         return page;
