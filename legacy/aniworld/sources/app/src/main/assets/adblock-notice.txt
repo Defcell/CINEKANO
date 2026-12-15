@@ -1,0 +1,24 @@
+EasyList and EasyList Germany
+
+Source and attribution
+The EasyList authors (https://easylist.to/)
+
+adblock-rules.txt joins the following upstream snapshots with one blank line.
+The contents of the two snapshots are otherwise unchanged.
+
+EasyList
+https://easylist.to/easylist/easylist.txt
+Version 202612072310, last modified 07 Dec 2026 23:10 UTC
+Commit 0285885d0d17e938dcac80147bcd322289839c8e
+SHA-256 c51100571c40c7aac4b0c66167fc5d7bd84a03eb8897fe83763fa6e039eb5153
+
+EasyList Germany
+https://easylist.to/easylistgermany/easylistgermany.txt
+Version 202612071703, last modified 07 Dec 2026 17:03 UTC
+Commit 8f4def2ba9b321d08249314e2b9c1ba45481c295
+SHA-256 4d0bf6ed24a446eb46382cb12dbbb89069236d05ce90ed38f649233a14eac162
+
+The combined filter-list file is redistributed under Creative Commons
+Attribution-ShareAlike 3.0 Unported. See CC-BY-SA-3.0.txt or
+https://creativecommons.org/licenses/by-sa/3.0/legalcode for the license.
+The upstream dual-license notice is at https://easylist.to/pages/licence.html.

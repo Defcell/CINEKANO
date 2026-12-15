@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="player_tools">Player</string>
+    <string name="player_play_pause">Wiedergabe / Pause</string>
+    <string name="player_rewind">10 Sekunden zurück</string>
+    <string name="player_forward">10 Sekunden vor</string>
+    <string name="player_sleep">Sleep-Timer</string>
+    <string name="player_sleep_summary">Sleep-Timer · %1$s</string>
+    <string name="player_sleep_off">Aus</string>
+    <string name="player_sleep_minutes">%1$d Minuten</string>
+    <string name="player_sleep_finished">Sleep-Timer beendet. Die Wiedergabe wurde pausiert.</string>
+    <string name="player_pip">Bild-in-Bild</string>
+    <string name="player_pip_unavailable">Starte ein Video im Vollbild. Über die Home-Taste oder das Player-Menü öffnest du Bild-in-Bild.</string>
+    <string name="player_cache">Cache und Speicher</string>
+    <string name="player_cache_size_pending">Anmeldungen und Wiedergabefortschritt bleiben erhalten.</string>
+    <string name="player_cache_size">App-Cache: ca. %1$s MB. Update-Downloads sind ausgenommen.</string>
+    <string name="player_cache_clear">Cache leeren</string>
+    <string name="player_cache_explanation">Temporäre Browserdateien entfernen? Anmeldungen, gespeicherter Fortschritt und Update-Downloads bleiben erhalten.</string>
+    <string name="player_cache_cleared">Cache geleert.</string>
+    <string name="player_cache_failed">Der Cache konnte nicht vollständig geleert werden.</string>
+    <string name="player_storage_settings">App-Speicher in Android anzeigen</string>
+    <string name="player_storage_unavailable">Die Speicherverwaltung konnte auf diesem Gerät nicht geöffnet werden.</string>
+    <string name="player_no_video">Kein steuerbares Video gefunden.</string>
+</resources>

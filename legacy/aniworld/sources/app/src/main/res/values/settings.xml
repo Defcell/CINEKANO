@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_ad_block">Werbeblocker</string>
+    <string name="settings_pointer_speed">Zeigergeschwindigkeit</string>
+    <string name="settings_pointer_speed_summary">Zeigergeschwindigkeit · %1$s</string>
+    <string name="settings_pointer_speed_slow">Langsam</string>
+    <string name="settings_pointer_speed_medium">Mittel</string>
+    <string name="settings_pointer_speed_fast">Schnell</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="remote_hint">Steuerkreuz bewegt den Mauszeiger. OK klickt. Unter Menü (☰) stellst du die Geschwindigkeit ein.</string>
+    <string name="page_unavailable">Die Seite konnte gerade nicht geladen werden.</string>
+    <string name="home">Startseite</string>
+    <string name="reload">Seite neu laden</string>
+    <string name="open_in_browser">Im Browser öffnen</string>
+    <string name="browser_unavailable">Dieser Link lässt sich gerade nicht im Browser öffnen.</string>
+    <string name="file_chooser_unavailable">Auf diesem Gerät ist keine Dateiauswahl verfügbar.</string>
+    <string name="filters_unavailable">Die Werbefilter konnten nicht geladen werden.</string>
+</resources>

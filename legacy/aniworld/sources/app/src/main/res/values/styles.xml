@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.AniWorldTv" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#86DCFC</item>
+        <item name="android:navigationBarColor">#10131F</item>
+        <item name="android:statusBarColor">#10131F</item>
+        <item name="android:windowBackground">#10131F</item>
+    </style>
+</resources>

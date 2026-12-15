@@ -1,0 +1,13 @@
+! AniWorld: advertising tag hosts referenced by the AniWorld pages.
+||llvpn.com^
+||llvpn.com^$popup,domain=aniworld.to
+||llvpn.com^$document,domain=aniworld.to
+||ueuee.com^
+||ueuee.com^$popup,domain=aniworld.to
+||ueuee.com^$document,domain=aniworld.to
+! Common ad networks covered before the full EasyList snapshots finish loading.
+||doubleclick.net^
+||googlesyndication.com^
+||googleadservices.com^
+||popads.net^
+||popcash.net^

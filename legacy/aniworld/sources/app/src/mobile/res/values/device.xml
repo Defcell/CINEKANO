@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="mobile_layout">true</bool>
+    <string name="app_name">AniWorld</string>
+    <string name="startup_loading">AniWorld wird geladen</string>
+</resources>

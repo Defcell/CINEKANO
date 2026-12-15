@@ -1,23 +1,36 @@
-<p align="center"><a href="website/assets/intro.html"><img src="website/assets/wordmark.svg" width="760" alt="CINEKANO-Logo und Intro"></a></p>
+<p align="center"><a href="website/CINEKANO/assets/intro.html"><img src="website/CINEKANO/assets/wordmark.svg" width="760" alt="CINEKANO-Logo und Intro"></a></p>
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
 Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 <p align="center">
-  <a href="https://defcell.github.io/">Website</a> ·
+  <a href="https://github.com/Defcell/AniWorld-app/releases"><img alt="Downloads insgesamt" src="https://img.shields.io/github/downloads/Defcell/AniWorld-app/total?style=flat-square&label=Downloads&color=2673B8"></a>
+  <a href="https://github.com/Defcell/AniWorld-app/releases"><img alt="Letzter veröffentlichter Release" src="https://img.shields.io/github/v/release/Defcell/AniWorld-app?style=flat-square&label=Release"></a>
+  <img alt="CINEKANO 2.0.0 in Entwicklung" src="https://img.shields.io/badge/CINEKANO-2.0.0%20in%20Entwicklung-384959?style=flat-square">
+  <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-2673B8?style=flat-square"></a>
+  <a href="https://github.com/Defcell/AniWorld-app/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/AniWorld-app?style=flat-square"></a>
+  <a href="https://github.com/Defcell/AniWorld-app/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/AniWorld-app?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://defcell.github.io/CINEKANO/">Website</a> ·
   <a href="#downloads">Downloads</a> ·
   <a href="#funktionen">Funktionen</a> ·
   <a href="#quellcode">Quellcode</a> ·
   <a href="https://github.com/Defcell/AniWorld-app/issues">Probleme melden</a>
 </p>
 
-## Downloads
+## Entwicklung von Version 2.0.0
 
-| Ausgabe | Voraussetzung | Build | APK |
-| --- | --- | --- | --- |
-| Android-Smartphone | Android 14 oder neuer (API 34) | 15 | [CINEKANO-Android.apk](https://github.com/Defcell/AniWorld-app/releases/download/v2.0.0/CINEKANO-Android.apk) |
-| Android TV und Fire TV | Android 7.1 oder Fire OS 6 (API 25) | 16 | [CINEKANO-TV.apk](https://github.com/Defcell/AniWorld-app/releases/download/v2.0.0/CINEKANO-TV.apk) |
+Der aktuelle CINEKANO-Quellcode liegt hier öffentlich vor. Version 2.0.0 ist in Entwicklung. Die Änderungen an Farben, Icons, Player und Startseite sind in der [Aufgabenliste für das App-Update](docs/NAECHSTES-APP-UPDATE.md) erfasst.
 
-Version **2.0.0**. Beide APKs enthalten `armeabi-v7a` und `arm64-v8a`. Die TV-Version wurde unter simuliertem Android API 25 gestartet. Ein Gerätetest unter Fire OS 6 steht noch aus. [Release-Dateien und SHA-256-Prüfsummen](https://github.com/Defcell/AniWorld-app/releases/tag/v2.0.0)
+| Ausgabe | Voraussetzung | Paketkennung |
+| --- | --- | --- |
+| Android-Smartphone | Android 14 oder neuer (API 34) | `de.defcell.cinekano.smartphone` |
+| Android TV und Fire TV | Android 7.1 bzw. Fire OS 6 (API 25) | `de.defcell.cinekano.tv` |
+
+Die TV-Ausgabe enthält ARM32 und ARM64. Start und Fernbedienungsnavigation wurden automatisiert geprüft. Ein Test auf einem echten Fire TV mit Fire OS 6 steht noch aus.
+
+Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/Defcell/AniWorld-app/releases). Neue CINEKANO-Downloads werden mit dem Release bereitgestellt.
 
 ## Funktionen
 
@@ -39,7 +52,7 @@ Die Bilder sind Renderings aus automatisierten Tests mit Beispieldaten.
 
 ## Installation und Updates
 
-1. Lade die APK für dein Gerät aus dem [Release](https://github.com/Defcell/AniWorld-app/releases/tag/v2.0.0).
+1. Wähle bei einem veröffentlichten CINEKANO-Release die APK für dein Gerät.
 2. Öffne sie auf dem Gerät. Android kann verlangen, dass du der verwendeten App die Installation erlaubst.
 3. Am TV kannst du die APK auch mit `adb install -r CINEKANO-TV.apk` installieren. Die CINEKANO-Ausgaben behalten lokale Daten beim Update über dieselbe Paketkennung und Signatur.
 
@@ -54,7 +67,8 @@ CINEKANO verwendet die Paketkennungen `de.defcell.cinekano.smartphone` und `de.d
 | [gradle/](gradle/) | Gradle-Wrapper |
 | [services/metadata/](services/metadata/) | Optionaler HTTPS-Dienst für Metadaten |
 | [scripts/](scripts/) | Lokale Erstellung der Release-Metadaten |
-| [website/](website/) | Statische CINEKANO-Startseite |
+| [website/CINEKANO/](website/CINEKANO/) | Neue CINEKANO-Seite mit Branding und Intro |
+| [legacy/aniworld/](legacy/aniworld/) | AniWorld-Vorgänger mit eigenem Quellcode, Bildern, Hilfe und MIT-Lizenz |
 | [docs/](docs/) | Architekturhinweise, Build-Informationen und Lizenzen |
 
 ### Lokal bauen
@@ -75,6 +89,8 @@ CINEKANO einschließlich der übernommenen JellyCine-Oberfläche steht unter [GP
 Bitte gib bei Fehlermeldungen Gerät, Betriebssystem, App-Ausgabe und Buildnummer an. [GitHub Issues](https://github.com/Defcell/AniWorld-app/issues)
 
 ## Frühere AniWorld-App
+
+Der [AniWorld-Quellcode](legacy/aniworld/sources/), die [Bilder und Hilfeseiten](legacy/aniworld/assets/) sowie die [ursprüngliche Projekt-README](legacy/aniworld/README.md) bleiben in diesem Repository erhalten.
 
 AniWorld war das Vorgängerprojekt. Wenn du weiterhin die reine AniWorld-App nutzen möchtest, findest du hier ihre bisherigen Versionen.
 
