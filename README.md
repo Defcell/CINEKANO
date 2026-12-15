@@ -1,4 +1,4 @@
-<img width="1920" height="1037" alt="blue(1)" src="https://github.com/user-attachments/assets/571d48a2-d108-40b8-8171-9ea2f9e751b2" />
+<img width="800" height="450" alt="CINEKANO-Intro-ezgif com-video-to-gif-converter" src="https://github.com/user-attachments/assets/9f4dd3f5-0ed6-4ba4-9e2a-62c91dde22c5" />
 
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
