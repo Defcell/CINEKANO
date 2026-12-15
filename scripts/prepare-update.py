@@ -13,7 +13,8 @@ if not re.fullmatch(r'[A-Za-z0-9._-]+', args.tag):
 if not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', args.repository):
     parser.error('Expected owner/repository')
 root = Path(__file__).resolve().parents[1]
-properties = root / 'local.properties'
+android = root / 'android'
+properties = android / 'local.properties'
 sdk = Path(properties.read_text().split('sdk.dir=', 1)[1].strip() if properties.exists() else os.environ['ANDROID_HOME'])
 aapt = sdk / 'build-tools/37.0.0/aapt'
 out = root / 'artifacts'
@@ -23,7 +24,7 @@ variants = [('smartphone', 'CINEKANO-Android.apk')]
 if args.include_tv:
     variants.append(('tv', 'CINEKANO-TV.apk'))
 for variant, name in variants:
-    src = root / f'app/build/outputs/apk/{variant}/release/app-{variant}-release.apk'
+    src = android / f'app/build/outputs/apk/{variant}/release/app-{variant}-release.apk'
     if not src.is_file():
         parser.error('Build both release APKs first')
     dest = out / name

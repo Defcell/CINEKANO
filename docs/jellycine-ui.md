@@ -6,11 +6,11 @@ License: GNU GPL version 3. Upstream copyright and license notices are preserved
 
 The combined application is distributed under GPLv3; existing MIT notices remain applicable to original components. The original CINEKANO MIT notice is retained in CINEKANO-original-MIT.txt. No Jellyfin backend, MPV or Discord code is required. No upstream brand assets are used.
 
-Project structure remains app/, core/, gradle/, scripts/, services/, docs/. Development remains local.
+The Android modules and Gradle wrapper live under android/. Shared scripts, services, documentation, website and historical source remain at repository root.
 
 ## Smartphone port in build 12
 
-The source revision above is the basis for the following adaptations under app/src/main/java/de/defcell/cinekano/ui/jellycine. Upstream phone paths are relative to ui/screens.
+The source revision above is the basis for the following adaptations under android/app/src/main/java/de/defcell/cinekano/ui/jellycine. Upstream phone paths are relative to ui/screens.
 
 | Upstream source | CINEKANO adaptation |
 | --- | --- |

@@ -12,7 +12,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 </p>
 
 <p align="center">
-  <a href="https://defcell.github.io/CINEKANO/">Website</a> ·
+  <a href="https://defcell.github.io/CINEKANO/">CINEKANO GitHub Pages</a> ·
   <a href="#downloads">Downloads</a> ·
   <a href="#funktionen">Funktionen</a> ·
   <a href="#quellcode">Quellcode</a> ·
@@ -52,9 +52,9 @@ CINEKANO verwendet die Paketkennungen `de.defcell.cinekano.smartphone` und `de.d
 
 | Ordner | Aufgabe |
 | --- | --- |
-| [app/](app/) | Kotlin und Compose für Smartphone und TV, Media3, Konten und lokale Daten |
-| [core/](core/) | Kataloge, Parser, Streamauflösung, Metadaten und Folgennavigation |
-| [gradle/](gradle/) | Gradle-Wrapper |
+| [android/app/](android/app/) | Kotlin und Compose für Smartphone und TV, Media3, Konten und lokale Daten |
+| [android/core/](android/core/) | Kataloge, Parser, Streamauflösung, Metadaten und Folgennavigation |
+| [android/](android/) | Android-Projekt mit Build-Konfiguration und Gradle-Wrapper |
 | [services/metadata/](services/metadata/) | Optionaler HTTPS-Dienst für Metadaten |
 | [scripts/](scripts/) | Lokale Erstellung der Release-Metadaten |
 | [website/CINEKANO/](website/CINEKANO/) | Neue CINEKANO-Seite mit Branding und Intro |
@@ -66,6 +66,7 @@ CINEKANO verwendet die Paketkennungen `de.defcell.cinekano.smartphone` und `de.d
 JDK 21, Android SDK 37.2 und Build Tools 37.0.0 installieren. Unter Windows `gradlew.bat` verwenden.
 
 ```sh
+cd android
 ./gradlew :core:test :app:testSmartphoneDebugUnitTest
 ./gradlew :app:assembleSmartphoneDebug :app:assembleTvDebug
 ```

@@ -2,7 +2,7 @@
 
 - AndroidX Media3: Apache License 2.0, Android Open Source Project. Native Videowiedergabe, HLS, DASH und Player-Oberfläche.
 - Gson: Apache License 2.0, Google. JSON-Daten der Website und Playerkonfiguration.
-- Technische Referenz AniWorld-Downloader: MIT, phoenixthrush und weitere Mitwirkende. Referenz für bekannte Hoster-Datenformate; Attribution und vollständige MIT-Bedingungen in `app/src/main/assets/NOTICE.txt`.
+- Technische Referenz AniWorld-Downloader: MIT, phoenixthrush und weitere Mitwirkende. Referenz für bekannte Hoster-Datenformate; Attribution und vollständige MIT-Bedingungen in `android/app/src/main/assets/NOTICE.txt`.
 - jsoup: MIT-Lizenz, Jonathan Hedley. Auslesen der HTML-Inhalte als Daten.
 - Android Core Library Desugaring: Lizenzen des Android Open Source Project und OpenJDK gemäß den beigefügten Hinweisen der Abhängigkeit.
 - Robolectric und JUnit werden ausschließlich zum Testen verwendet und nicht in die APK eingebunden.

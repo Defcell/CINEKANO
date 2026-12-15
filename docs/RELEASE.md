@@ -2,17 +2,19 @@
 
 ## Repository und Website
 
-Der CINEKANO-Quellcode liegt an der Repository-Wurzel. Das AniWorld-Vorgängerprojekt ist unter [archive/aniworld](../archive/aniworld/) dokumentiert. Vollständige historische Builds sind über die bestehenden Release-Tags zugänglich.
+Das Android-Projekt einschließlich Gradle-Konfiguration liegt unter [android/](../android/). Das AniWorld-Vorgängerprojekt ist unter [archive/aniworld](../archive/aniworld/) dokumentiert. Vollständige historische Builds sind über die bestehenden Release-Tags zugänglich.
 
-Die neue Website liegt unter [website/CINEKANO](../website/CINEKANO/) und wird im Pages-Repository unter `/CINEKANO/` veröffentlicht. Die bisherige AniWorld-Seite bleibt unter `/AniWorld-app/` verfügbar.
+Die neue [CINEKANO GitHub Page](https://defcell.github.io/CINEKANO/) liegt unter [website/CINEKANO](../website/CINEKANO/) und wird im Pages-Repository unter `/CINEKANO/` veröffentlicht. Die bisherige AniWorld-Seite bleibt unter `/AniWorld-app/` verfügbar.
 
 ## Signierte Pakete erstellen
 
 Die lokale Konfiguration `~/.config/cinekano/signing.properties` enthält `storeFile`, `storePassword`, `keyAlias` und `keyPassword`. Für Updates den bisherigen CINEKANO-Signierschlüssel verwenden.
 
 ```sh
+cd android
 ./gradlew :app:assembleSmartphoneRelease :app:assembleTvRelease \
   -PcinekanoPublicBuild=true -PcinekanoUpdateRepository=Defcell/AniWorld-app
+cd ..
 python3 scripts/prepare-update.py --repository Defcell/AniWorld-app --tag v2.0.0 --include-tv
 ```
 
