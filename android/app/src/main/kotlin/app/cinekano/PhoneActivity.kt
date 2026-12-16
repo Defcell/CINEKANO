@@ -122,7 +122,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         startup?.resume()
         updates?.resumeInstall()
-        if (isTvDevice(this)) updates?.check(false)
+        updates?.check(false)
         if (::model.isInitialized) model.resume()
     }
 

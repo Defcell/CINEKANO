@@ -1,14 +1,15 @@
 // Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
 package app.cinekano
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -35,8 +36,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import app.cinekano.core.Models.Anime
 import kotlinx.coroutines.delay
+import kotlin.math.floor
 
 internal data class FeatureHeroSizing(
     val height: Dp,
@@ -85,6 +88,14 @@ private fun largeHero(screenHeight: Dp) =
         carouselItemSpacing = 0.dp,
     )
 
+private data class HeroCrossfadeSlot(
+    val index: Int,
+    val backdropZ: Float,
+    val backdropAlpha: Float,
+    val captionZ: Float,
+    val captionAlpha: Float,
+)
+
 @Composable
 internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> Float) {
     var profile by remember { mutableStateOf(false) }
@@ -92,131 +103,209 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
     Column {
         Box(Modifier.fillMaxWidth().height(if (list.isEmpty()) 100.dp else heroSizing.height)) {
             if (list.isNotEmpty()) {
-                val start = 1000000 - 1000000 % list.size
-                val featuredRowState = rememberLazyListState(start + m.heroIndex.mod(list.size))
-                val featuredFlingBehavior = rememberSnapFlingBehavior(featuredRowState)
-                LaunchedEffect(featuredRowState, list) {
-                    snapshotFlow { featuredRowState.firstVisibleItemIndex }
-                        .collect { m.heroIndex = it % list.size }
-                }
-                LaunchedEffect(featuredRowState.isScrollInProgress, list) {
-                    while (!featuredRowState.isScrollInProgress && list.size > 1) {
-                        delay(10000)
-                        featuredRowState.animateScrollToItem(
-                            featuredRowState.firstVisibleItemIndex + 1
-                        )
+                key(m.media, list.map { it.url }) {
+                    val start = if (list.size <= 1) 0 else 1000000 - 1000000 % list.size
+                    val pagerState = rememberPagerState(
+                        initialPage = start + m.heroIndex.mod(list.size),
+                        pageCount = { if (list.size <= 1) 1 else Int.MAX_VALUE },
+                    )
+                    LaunchedEffect(pagerState, list) {
+                        snapshotFlow { pagerState.currentPage }
+                            .collect { m.heroIndex = it % list.size }
                     }
-                }
-                LazyRow(
-                    state = featuredRowState,
-                    modifier = Modifier.fillMaxSize().testTag("highlight-pager"),
-                    contentPadding =
-                        PaddingValues(
-                            start = heroSizing.carouselHorizontalPadding,
-                            top = heroSizing.carouselTopPadding,
-                            end = heroSizing.carouselHorizontalPadding,
-                        ),
-                    horizontalArrangement = Arrangement.spacedBy(heroSizing.carouselItemSpacing),
-                    flingBehavior = featuredFlingBehavior,
-                ) {
-                    items(count = Int.MAX_VALUE, key = { index -> index }) { index ->
-                        val item = list[index % list.size]
-                        val metadata = heroMetadata(item, m.media, m.en)
-                        LaunchedEffect(item.url) { m.prepareFeatured(item) }
-                        val full = m.featuredInfo[item.url] ?: item
-                        Box(
-                            Modifier.fillParentMaxWidth().fillMaxHeight().clipToBounds().clickable {
-                                m.openDetail(item.url)
-                            }
-                        ) {
-                            Artwork(
-                                metadata?.backdrop?.ifBlank { metadata.poster }.orEmpty().ifBlank {
-                                    item.portraitBackdrop.ifBlank {
-                                        item.backdrop.ifBlank { item.poster }
-                                    }
-                                },
-                                null,
-                                Modifier.fillMaxSize().graphicsLayer {
-                                    translationY =
-                                        verticalOffset() * heroSizing.backdropParallaxMultiplier
-                                    scaleX = heroSizing.backdropScale
-                                    scaleY = heroSizing.backdropScale
-                                },
-                                1920,
-                                anime = item,
-                                site = m.site,
-                                source = m.artworkSource(),
-                                fallbackUrl = item.portraitBackdrop.ifBlank { item.backdrop.ifBlank { item.poster } },
-                                media = m.media,
-                                en = m.en,
+                    LaunchedEffect(pagerState.isScrollInProgress, list) {
+                        while (!pagerState.isScrollInProgress && list.size > 1) {
+                            delay(10000)
+                            pagerState.animateScrollToPage(
+                                pagerState.currentPage + 1,
+                                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing),
                             )
-                            Box(
-                                modifier =
+                        }
+                    }
+
+                    // Keep sub-page precision even at the middle of the looping pager.
+                    val exactPosition = (pagerState.currentPage.toDouble() + pagerState.currentPageOffsetFraction).coerceAtLeast(0.0)
+                    val leftPage = floor(exactPosition).toInt()
+                    val rightPage = leftPage + 1
+                    val fraction = (exactPosition - leftPage).toFloat().coerceIn(0f, 1f)
+                    val smooth = fraction * fraction * (3f - 2f * fraction)
+                    val leftIdx = Math.floorMod(leftPage, list.size)
+                    val rightIdx = Math.floorMod(rightPage, list.size)
+                    val preloadIdx = Math.floorMod(rightPage + 1, list.size)
+
+                    val slots = buildList {
+                        add(
+                            HeroCrossfadeSlot(
+                                index = leftIdx,
+                                backdropZ = 1f,
+                                backdropAlpha = 1f,
+                                captionZ = 5f,
+                                captionAlpha = if (list.size <= 1) 1f else (1f - smooth * 1.4f).coerceIn(0f, 1f),
+                            )
+                        )
+                        if (rightIdx != leftIdx) {
+                            add(
+                                HeroCrossfadeSlot(
+                                    index = rightIdx,
+                                    backdropZ = 2f,
+                                    backdropAlpha = smooth,
+                                    captionZ = 6f,
+                                    captionAlpha = ((smooth - 0.15f) / 0.85f).coerceIn(0f, 1f),
+                                )
+                            )
+                        }
+                        if (preloadIdx != leftIdx && preloadIdx != rightIdx) {
+                            add(
+                                HeroCrossfadeSlot(
+                                    index = preloadIdx,
+                                    backdropZ = 0f,
+                                    backdropAlpha = 0f,
+                                    captionZ = 4f,
+                                    captionAlpha = 0f,
+                                )
+                            )
+                        }
+                    }
+
+                    Box(Modifier.fillMaxSize().clipToBounds()) {
+                        slots.forEach { slot ->
+                            key(slot.index) {
+                                val item = list[slot.index]
+                                val metadata = heroMetadata(item, m.media, m.en)
+                                LaunchedEffect(item.url) { m.prepareFeatured(item) }
+                                val full = m.featuredInfo[item.url] ?: item
+
+                                Box(
                                     Modifier.fillMaxSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colorStops =
-                                                    arrayOf(
-                                                        0.0f to Color.Black.copy(alpha = 0.18f),
-                                                        0.50f to Color.Transparent,
-                                                        0.78f to
-                                                            Color.Black.copy(
-                                                                alpha = heroSizing.lowerGradientAlpha
-                                                            ),
-                                                        1.0f to
-                                                            Color.Black.copy(
-                                                                alpha = heroSizing.bottomGradientAlpha
-                                                            ),
-                                                    )
-                                            )
+                                        .zIndex(slot.backdropZ)
+                                        .graphicsLayer { alpha = slot.backdropAlpha }
+                                ) {
+                                    Artwork(
+                                        metadata?.backdrop?.ifBlank { metadata.poster }.orEmpty().ifBlank {
+                                            item.portraitBackdrop.ifBlank {
+                                                item.backdrop.ifBlank { item.poster }
+                                            }
+                                        },
+                                        null,
+                                        Modifier.fillMaxSize().graphicsLayer {
+                                            translationY =
+                                                verticalOffset() * heroSizing.backdropParallaxMultiplier
+                                            scaleX = heroSizing.backdropScale
+                                            scaleY = heroSizing.backdropScale
+                                        },
+                                        1920,
+                                        anime = item,
+                                        site = m.site,
+                                        source = m.artworkSource(),
+                                        fallbackUrl = item.portraitBackdrop.ifBlank { item.backdrop.ifBlank { item.poster } },
+                                        media = m.media,
+                                        en = m.en,
+                                    )
+                                }
+
+                                if (slot.captionAlpha > 0.005f) {
+                                    Column(
+                                        modifier =
+                                            Modifier.align(Alignment.BottomCenter)
+                                                .fillMaxWidth()
+                                                .zIndex(slot.captionZ)
+                                                .graphicsLayer { alpha = slot.captionAlpha }
+                                                .padding(
+                                                    horizontal = heroSizing.contentHorizontalPadding,
+                                                    vertical = heroSizing.contentVerticalPadding,
+                                                ),
+                                        verticalArrangement =
+                                            Arrangement.spacedBy(heroSizing.contentSpacing),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                    ) {
+                                        HeroTitle(
+                                            metadata?.title.orEmpty().ifBlank { item.title },
+                                            metadata?.logo.orEmpty(),
                                         )
-                            )
-                            Box(
-                                modifier =
-                                    Modifier.align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .height(heroSizing.bottomFadeHeight)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colors =
-                                                    listOf(
-                                                        Color.Transparent,
+                                        Text(
+                                            full.label.ifBlank { item.label }.ifBlank { metadataBadgeLabel(metadata) },
+                                            color = Turquoise,
+                                            fontSize = 13.sp,
+                                            maxLines = 2,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        Box(
+                            modifier =
+                                Modifier.fillMaxSize()
+                                    .zIndex(3f)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops =
+                                                arrayOf(
+                                                    0.0f to Color.Black.copy(alpha = 0.18f),
+                                                    0.50f to Color.Transparent,
+                                                    0.78f to
+                                                        Color.Black.copy(
+                                                            alpha = heroSizing.lowerGradientAlpha
+                                                        ),
+                                                    1.0f to
                                                         Color.Black.copy(
                                                             alpha = heroSizing.bottomGradientAlpha
                                                         ),
-                                                    )
-                                            )
+                                                )
                                         )
-                            )
-                            Box(
-                                modifier =
-                                    Modifier.align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .height(heroSizing.bottomEdgeHeight)
-                                        .background(
-                                            Brush.verticalGradient(
-                                                colorStops =
-                                                    arrayOf(
-                                                        0.0f to Color.Transparent,
-                                                        0.45f to
-                                                            Color.Black.copy(
-                                                                alpha = heroSizing.bottomEdgeAlpha * 0.22f
-                                                            ),
-                                                        0.78f to
-                                                            Color.Black.copy(
-                                                                alpha = heroSizing.bottomEdgeAlpha * 0.62f
-                                                            ),
-                                                        1.0f to
-                                                            Color.Black.copy(
-                                                                alpha = heroSizing.bottomEdgeAlpha
-                                                            ),
-                                                    )
-                                            )
+                                    )
+                        )
+                        Box(
+                            modifier =
+                                Modifier.align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(heroSizing.bottomFadeHeight)
+                                    .zIndex(3f)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colors =
+                                                listOf(
+                                                    Color.Transparent,
+                                                    Color.Black.copy(
+                                                        alpha = heroSizing.bottomGradientAlpha
+                                                    ),
+                                                )
                                         )
-                            )
-                            Box(
-                                modifier =
-                                    Modifier.fillMaxSize().drawWithCache {
+                                    )
+                        )
+                        Box(
+                            modifier =
+                                Modifier.align(Alignment.BottomCenter)
+                                    .fillMaxWidth()
+                                    .height(heroSizing.bottomEdgeHeight)
+                                    .zIndex(3f)
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops =
+                                                arrayOf(
+                                                    0.0f to Color.Transparent,
+                                                    0.45f to
+                                                        Color.Black.copy(
+                                                            alpha = heroSizing.bottomEdgeAlpha * 0.22f
+                                                        ),
+                                                    0.78f to
+                                                        Color.Black.copy(
+                                                            alpha = heroSizing.bottomEdgeAlpha * 0.62f
+                                                        ),
+                                                    1.0f to
+                                                        Color.Black.copy(
+                                                            alpha = heroSizing.bottomEdgeAlpha
+                                                        ),
+                                                )
+                                        )
+                                    )
+                        )
+                        Box(
+                            modifier =
+                                Modifier.fillMaxSize()
+                                    .zIndex(3f)
+                                    .drawWithCache {
                                         val radius = size.maxDimension * 0.72f
                                         val brush =
                                             Brush.radialGradient(
@@ -232,32 +321,18 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                             )
                                         onDrawBehind { drawRect(brush) }
                                     }
-                            )
+                        )
 
-                            Column(
-                                modifier =
-                                    Modifier.align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .padding(
-                                            horizontal = heroSizing.contentHorizontalPadding,
-                                            vertical = heroSizing.contentVerticalPadding,
-                                        ),
-                                verticalArrangement =
-                                    Arrangement.spacedBy(heroSizing.contentSpacing),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                HeroTitle(
-                                    metadata?.title.orEmpty().ifBlank { item.title },
-                                    metadata?.logo.orEmpty(),
-                                )
-                                Text(
-                                    full.label.ifBlank { item.label }.ifBlank { metadataBadgeLabel(metadata) },
-                                    color = Turquoise,
-                                    fontSize = 13.sp,
-                                    maxLines = 2,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize().zIndex(10f).testTag("highlight-pager"),
+                        ) { page ->
+                            val item = list[page % list.size]
+                            Box(
+                                Modifier.fillMaxSize().clickable {
+                                    m.openDetail(item.url)
+                                }
+                            )
                         }
                     }
                 }

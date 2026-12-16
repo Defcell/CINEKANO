@@ -338,9 +338,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var revision by mutableIntStateOf(0)
         private set
 
-    var autoUpdates by mutableStateOf(prefs.getBoolean("autoDownloadUpdates", false))
-        private set
-
     var notifications by mutableStateOf<List<SubscriptionFeed.Notice>>(emptyList())
         private set
 
@@ -1140,11 +1137,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         home = null
         revision++
         navigate(route)
-    }
-
-    fun automaticUpdates(on: Boolean) {
-        prefs.edit().putBoolean("autoDownloadUpdates", on).apply()
-        autoUpdates = on
     }
 
     fun editCollection(existing: AnimeCollection?) {

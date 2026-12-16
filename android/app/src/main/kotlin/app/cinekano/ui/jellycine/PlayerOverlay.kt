@@ -194,14 +194,29 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     )
                 }
 
-                Text(
-                    host.currentTitle(),
-                    Modifier.clickable { host.openTitle() },
-                    color = Turquoise,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Column(
+                    Modifier.clickable { host.openTitle() }.padding(end = 8.dp),
+                ) {
+                    Text(
+                        host.currentMainTitle(),
+                        color = Turquoise,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    val episodeSubtitle = host.currentEpisodeSubtitle()
+                    if (episodeSubtitle.isNotBlank()) {
+                        Text(
+                            episodeSubtitle,
+                            color = Turquoise.copy(alpha = 0.82f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = host::openTitle) {

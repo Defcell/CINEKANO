@@ -1,11 +1,12 @@
 // Adapted from JellyCine TV FeatureTab.kt. Copyright JellyCine contributors. GPL-3.0.
 package app.cinekano
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,7 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Anime
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
@@ -41,12 +42,28 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
     val height = (LocalConfiguration.current.screenHeightDp.dp * .62f).coerceIn(380.dp, 620.dp)
     Box(Modifier.fillMaxWidth().height(if (featured.isEmpty()) 72.dp else height)) {
         if (featured.isNotEmpty()) {
-            val pager = rememberPagerState(pageCount = { featured.size })
-            val scope = rememberCoroutineScope()
-            HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-                val item = featured[page]
-                val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url))
-                Box(Modifier.fillMaxSize()) {
+            var page by remember(m.media, featured.map { it.url }) { mutableIntStateOf(0) }
+            val activeIndex = page.mod(featured.size)
+            val currentItem = featured[activeIndex]
+            LaunchedEffect(m.media, currentItem.url, featured) {
+                if (featured.size > 1) {
+                    delay(10000)
+                    page = (activeIndex + 1) % featured.size
+                }
+            }
+            if (featured.size > 1) {
+                val nextItem = featured[(activeIndex + 1) % featured.size]
+                heroMetadata(nextItem, m.media, m.en, m.customTitle(nextItem.url))
+            }
+
+            Box(Modifier.fillMaxSize()) {
+                Crossfade(
+                    targetState = currentItem,
+                    animationSpec = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                    label = "tv_hero_backdrop",
+                    modifier = Modifier.fillMaxSize(),
+                ) { item ->
+                    val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url))
                     Artwork(
                         artwork?.backdrop.orEmpty().ifBlank {
                             artwork?.poster.orEmpty().ifBlank {
@@ -63,60 +80,65 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         media = m.media,
                         en = m.en,
                     )
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(
-                                        TvBackground,
-                                        TvBackground.copy(alpha = .2f),
-                                        Color.Transparent,
-                                    )
+                }
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(
+                                    TvBackground,
+                                    TvBackground.copy(alpha = .2f),
+                                    Color.Transparent,
                                 )
                             )
-                    )
-                    Box(
-                        Modifier.fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(Color.Transparent, Color.Transparent, TvBackground)
-                                )
-                            )
-                    )
-                    Column(
-                        Modifier.align(Alignment.BottomStart)
-                            .widthIn(max = 460.dp)
-                            .padding(start = 42.dp, end = 20.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            m.displayTitle(item.url, artwork?.title.orEmpty().ifBlank { item.title }),
-                            fontSize = 34.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                         )
-                        val heroLabel = item.label.ifBlank { metadataBadgeLabel(artwork) }
-                        if (heroLabel.isNotBlank()) Text(heroLabel, color = Muted)
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                )
+                Box(
+                    Modifier.fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Transparent, TvBackground)
+                            )
+                        )
+                )
+                Column(
+                    Modifier.align(Alignment.BottomStart)
+                        .widthIn(max = 460.dp)
+                        .padding(start = 42.dp, end = 20.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Crossfade(
+                        targetState = currentItem,
+                        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+                        label = "tv_hero_text",
+                    ) { item ->
+                        val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url))
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                m.displayTitle(item.url, artwork?.title.orEmpty().ifBlank { item.title }),
+                                fontSize = 34.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val heroLabel = item.label.ifBlank { metadataBadgeLabel(artwork) }
+                            if (heroLabel.isNotBlank()) Text(heroLabel, color = Muted)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(
+                            onClick = { m.openDetail(currentItem.url) },
+                            modifier = Modifier.tvFocus(RoundedCornerShape(50)),
+                        ) {
+                            Text(m.tr("Details", "Details"))
+                        }
+                        if (featured.size > 1) {
                             Button(
-                                onClick = { m.openDetail(item.url) },
+                                colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = TvLight),
+                                onClick = { page = (activeIndex + 1) % featured.size },
                                 modifier = Modifier.tvFocus(RoundedCornerShape(50)),
                             ) {
-                                Text(m.tr("Details", "Details"))
-                            }
-                            if (featured.size > 1) {
-                                Button(
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = TvLight),
-                                    onClick = {
-                                        scope.launch {
-                                            pager.animateScrollToPage((page + 1) % featured.size)
-                                        }
-                                    },
-                                    modifier = Modifier.tvFocus(RoundedCornerShape(50)),
-                                ) {
-                                    Text(m.tr("Nächster Titel", "Next title"))
-                                }
+                                Text(m.tr("Nächster Titel", "Next title"))
                             }
                         }
                     }

@@ -78,9 +78,7 @@ internal class UpdateManager(private val activity: Activity) {
                     busy = false
                     if (!alive()) return@post
                     if (update != null) {
-                        val auto = !isTv && activity.getSharedPreferences("preferences", 0)
-                            .getBoolean("autoDownloadUpdates", false)
-                        if (auto) download(update, false) else offer(update)
+                        download(update)
                     } else if (manual) {
                         toast("Du hast die aktuelle native Ausgabe.")
                     }
@@ -155,17 +153,7 @@ internal class UpdateManager(private val activity: Activity) {
         return best
     }
 
-    private fun offer(c: Candidate) {
-        val noteSuffix = if (c.notes.isBlank()) "" else "\n\n${c.notes.take(1500)}"
-        Dialogs.builder(activity)
-            .setTitle("Update verfügbar")
-            .setMessage("cinekano ${c.versionName} ist verfügbar.$noteSuffix")
-            .setNegativeButton("Später", null)
-            .setPositiveButton("Herunterladen") { _, _ -> download(c, !isTv) }
-            .show()
-    }
-
-    private fun download(c: Candidate, installAfter: Boolean = true) {
+    private fun download(c: Candidate) {
         if (busy) return
         busy = true
         candidate = c
@@ -239,16 +227,7 @@ internal class UpdateManager(private val activity: Activity) {
                     busy = false
                     dismissDownload()
                     if (alive()) {
-                        if (installAfter) {
-                            install()
-                        } else {
-                            Dialogs.builder(activity)
-                                .setTitle("Update bereit")
-                                .setMessage("cinekano ${c.versionName} wurde heruntergeladen und geprüft.")
-                                .setNegativeButton("Später", null)
-                                .setPositiveButton("Installieren") { _, _ -> install() }
-                                .show()
-                        }
+                        install()
                     }
                 }
             } catch (e: Exception) {

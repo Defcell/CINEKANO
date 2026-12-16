@@ -235,23 +235,9 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
                 m::changeLanguage,
             )
     }
-    if (!tvUi) {
-        Row(
-            Modifier.fillMaxWidth().padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                m.tr("Updates automatisch herunterladen", "Download updates automatically"),
-                Modifier.weight(1f),
-                fontSize = 14.sp,
-            )
-            Switch(m.autoUpdates, m::automaticUpdates)
-        }
-    }
     Tile(
         m.tr("Nach Updates suchen", "Check for updates"),
-        if (tvUi) m.tr("Automatische Prüfung · ${BuildConfig.VERSION_NAME}", "Automatic checks · ${BuildConfig.VERSION_NAME}")
-        else "cinekano ${BuildConfig.VERSION_NAME}",
+        m.tr("Automatische Updates · ${BuildConfig.VERSION_NAME}", "Automatic updates · ${BuildConfig.VERSION_NAME}"),
         "refresh",
         onClick = updates,
     )

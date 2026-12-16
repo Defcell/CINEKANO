@@ -6,8 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -20,7 +18,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -31,7 +28,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -39,33 +35,24 @@ import androidx.compose.ui.unit.sp
 internal fun SearchContainer(m: PhoneModel) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
+    LaunchedEffect(m.query, m.selectedGenre, m.media) { listState.scrollToItem(0) }
     Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
-        if (
-            m.failure == null &&
-                !m.busy &&
-                !m.searchError &&
-                !m.searchLoading &&
-                m.query.isBlank() &&
-                m.selectedGenre.isBlank() &&
-                m.catalog.isNotEmpty()
+        LazyColumn(
+            Modifier.fillMaxSize().padding(top = 120.dp).testTag("phone-content"),
+            state = listState,
+            contentPadding = PaddingValues(bottom = 120.dp),
         ) {
-            SuggestionsStoriesView(m, m.catalog.take(24))
-        } else {
-            LazyColumn(
-                Modifier.fillMaxSize().padding(top = 120.dp).testTag("phone-content"),
-                contentPadding = PaddingValues(bottom = 120.dp),
-            ) {
-                when {
-                    m.busy -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
-                    m.failure != null ->
-                        item {
-                            PagePadding {
-                                Text(m.failure!!)
-                                Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
-                            }
+            when {
+                m.busy -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                m.failure != null ->
+                    item {
+                        PagePadding {
+                            Text(m.failure!!)
+                            Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
                         }
-                    else -> searchResults(m)
-                }
+                    }
+                else -> searchResults(m)
             }
         }
         Box(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 72.dp, end = 16.dp)) {
@@ -221,75 +208,25 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
         }
     }
     if (matches.isNotEmpty()) {
-        item {
-            val state = rememberLazyListState()
-            LaunchedEffect(m.query, m.selectedGenre) { state.scrollToItem(0) }
-            val end by remember {
-                derivedStateOf {
-                    (state.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= m.shown - 4
-                }
-            }
-            LaunchedEffect(end, m.shown, m.catalogNext, m.searchLoading) {
-                if (
-                    !m.searchError &&
-                        !m.searchLoading &&
-                        end &&
-                        (matches.size > m.shown || m.catalogNext.isNotBlank())
-                ) {
-                    m.moreCatalog()
-                }
-            }
+        item(key = "search-category-heading") {
             Text(
                 m.categoryTitle(m.media),
                 Modifier.padding(start = 16.dp, bottom = 12.dp),
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
             )
-            LazyRow(
-                state = state,
-                contentPadding = PaddingValues(horizontal = 20.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(matches.take(m.shown)) { item ->
-                    val cardMeta =
-                        if (m.media == "movies" || m.media == "series") {
-                            cardMetadata(item, m.media, m.en)
-                        } else {
-                            null
-                        }
-                    Column(Modifier.width(120.dp).tvFocus().clickable { m.openDetail(item.url) }) {
-                        Artwork(
-                            if (m.media == "series" && item.poster.contains("/backdrop/")) ""
-                            else item.poster,
-                            null,
-                            Modifier.fillMaxWidth()
-                                .aspectRatio(.67f)
-                                .clip(RoundedCornerShape(12.dp)),
-                            anime = item,
-                            site = m.site,
-                            source = m.artworkSource(),
-                            fallbackUrl = cardMeta?.poster.orEmpty(),
-                            media = m.media,
-                            en = m.en,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            catalogueDisplayTitle(m, item),
-                            color = Color.White,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            lineHeight = 16.sp,
-                        )
-                        Text(
-                            item.label.ifBlank { metadataBadgeLabel(cardMeta) },
-                            color = Color.Gray,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+        }
+        grid(matches.take(m.shown), m, columnCount = 3)
+        if (!m.searchError && !m.searchLoading && (matches.size > m.shown || m.catalogNext.isNotBlank())) {
+            item(key = "search-load-more") {
+                LaunchedEffect(m.shown, m.catalogNext, matches.size, m.media, m.selectedGenre, m.query) {
+                    m.moreCatalog()
+                }
+                Box(
+                    Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
                 }
             }
         }

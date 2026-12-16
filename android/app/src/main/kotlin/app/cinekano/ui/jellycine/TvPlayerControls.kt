@@ -98,16 +98,30 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     )
                 )
         ) {
-            Text(
-                host.currentTitle(),
+            Column(
                 Modifier.align(Alignment.TopStart)
                     .padding(start = 48.dp, end = 300.dp, top = 32.dp),
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 18.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            ) {
+                Text(
+                    host.currentMainTitle(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val episodeSubtitle = host.currentEpisodeSubtitle()
+                if (episodeSubtitle.isNotBlank()) {
+                    Text(
+                        episodeSubtitle,
+                        color = Color.White.copy(alpha = 0.82f),
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             Row(
                 Modifier.align(Alignment.Center),
                 horizontalArrangement = Arrangement.spacedBy(24.dp),

@@ -210,8 +210,7 @@ class PlayerActivity : ComponentActivity() {
         videoFrame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         compact.addView(videoFrame)
 
-        val customHeading = if (tv) CustomTitles.get(this, series.ifBlank { episodeUrl }) else ""
-        seriesHeading = text(customHeading.ifBlank { seriesTitle.ifBlank { title } }, 25f).apply {
+        seriesHeading = text(currentMainTitle(), 20f).apply {
             setTypeface(typeface, Typeface.BOLD)
             setPadding(dp(16f), dp(20f), dp(16f), 0)
             contentDescription = tr("Zur Serienübersicht", "Open title details")
@@ -234,10 +233,14 @@ class PlayerActivity : ComponentActivity() {
         }
         videoFrame.addView(view, FrameLayout.LayoutParams(-1, -1))
 
-        episodeCaption = text(title, if (tv) 27f else 23f).apply {
-            visibility = if (title == seriesHeading.text.toString()) View.GONE else View.VISIBLE
-            setTypeface(typeface, Typeface.BOLD)
-            setPadding(dp(16f), dp(8f), dp(16f), dp(10f))
+        episodeCaption = text(title, 15f).apply {
+            visibility =
+                if (sourceId == "movies" || title.isBlank() || title == seriesHeading.text.toString()) {
+                    View.GONE
+                } else {
+                    View.VISIBLE
+                }
+            setPadding(dp(16f), dp(6f), dp(16f), dp(10f))
         }
         compact.addView(episodeCaption)
 
@@ -348,12 +351,22 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun cropped(): Boolean = zoomToFill
 
-    internal fun currentTitle(): String {
-        if (!tv) return title
-        var custom = CustomTitles.get(this, series.ifBlank { episodeUrl })
+    internal fun currentMainTitle(): String {
+        var custom = if (tv) CustomTitles.get(this, series.ifBlank { episodeUrl }) else ""
         if (custom.isBlank()) custom = seriesTitle
-        if (custom.isBlank()) return title
-        return if (sourceId == "movies" || title.isBlank() || custom == title) custom else "$custom · $title"
+        return custom.ifBlank { title }
+    }
+
+    internal fun currentEpisodeSubtitle(): String {
+        if (sourceId == "movies" || title.isBlank()) return ""
+        val mainTitle = currentMainTitle()
+        return if (title == mainTitle) "" else title
+    }
+
+    internal fun currentTitle(): String {
+        val mainTitle = currentMainTitle()
+        val episodeTitle = currentEpisodeSubtitle()
+        return if (episodeTitle.isBlank()) mainTitle else "$mainTitle · $episodeTitle"
     }
 
     internal fun previous() {
@@ -971,7 +984,12 @@ class PlayerActivity : ComponentActivity() {
         }
         store?.selectSeason(series, episodeUrl)
         episodeCaption.text = title
-        episodeCaption.visibility = View.VISIBLE
+        episodeCaption.visibility =
+            if (sourceId == "movies" || title.isBlank() || title == seriesHeading.text.toString()) {
+                View.GONE
+            } else {
+                View.VISIBLE
+            }
         intent.putExtra("episode", episodeUrl).putExtra("title", title)
         loadOffers(false)
         loadNavigation()

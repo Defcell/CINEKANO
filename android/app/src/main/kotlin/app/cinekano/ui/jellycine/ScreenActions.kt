@@ -224,8 +224,8 @@ internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
     }
 }
 
-internal fun LazyListScope.grid(list: List<Anime>, m: PhoneModel) {
-    val columns =
+internal fun LazyListScope.grid(list: List<Anime>, m: PhoneModel, columnCount: Int? = null) {
+    val columns = columnCount ?:
         if (isTvDevice(m.app)) 6 else UiDesign.number(m.app, "columns", 3.0).toInt()
     items(list.chunked(columns)) { chunk ->
         PagePadding {
