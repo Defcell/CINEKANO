@@ -24,6 +24,11 @@ This app is currently designed for German and English users only.</strong></p>
   <a href="https://github.com/Defcell/CINEKANO/issues">Probleme melden</a>
 </p>
 
+<p align="center">
+⚡Keine externen Extensions, Add-ons oder zusätzlichen Plugins nötig – installieren und direkt loslegen.⚡<br>
+⚡No extra extensions, add-ons, or plugins required — everything works out of the box.⚡
+</p>
+
 ## Preview
 
 ### 📱 Android-Smartphone
