@@ -8,13 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.cinekano.tvFocus
@@ -58,17 +53,9 @@ internal fun SettingsItem(
 ) {
     val tv = tvUi
     val shape = RoundedCornerShape(12.dp)
-    var focused by remember { mutableStateOf(false) }
     val clickableModifier = when {
         onClick == null || isLoading -> Modifier
-        tv -> Modifier
-            .onFocusChanged { focused = it.isFocused }
-            .then(
-                if (focused) Modifier.background(accentColor.copy(alpha = 0.12f), shape)
-                else Modifier
-            )
-            .tvFocus(shape)
-            .tvFocusAction(onClick)
+        tv -> Modifier.tvFocus(shape).tvFocusAction(onClick)
         else -> Modifier.clickable(onClick = onClick)
     }
 

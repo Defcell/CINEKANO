@@ -181,10 +181,6 @@ private fun TvSidebarItem(
                     if (event.type != KeyEventType.KeyDown) false
                     else when (event.key) {
                         Key.DirectionRight -> onMoveRight()
-                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                            if (event.nativeKeyEvent.repeatCount == 0) onClick()
-                            true
-                        }
                         else -> false
                     }
                 }
@@ -247,53 +243,46 @@ internal fun Modifier.tvFocusAction(
 ): Modifier = composed {
     val latestAction by rememberUpdatedState(action)
     val latestLongClick by rememberUpdatedState(onLongClick)
+    var confirmedDown by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
-    this.onPreviewKeyEvent { event ->
-        when (event.key) {
-            Key.Menu -> {
-                val longClick = latestLongClick
-                if (longClick != null) {
-                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                        longClick()
-                    }
-                    true
-                } else {
-                    false
-                }
+    this.onFocusChanged {
+        if (!it.isFocused) {
+            confirmedDown = false
+            longPressTriggered = false
+        }
+    }.onPreviewKeyEvent { event ->
+        val longClick = latestLongClick
+        when {
+            event.key == Key.Menu && longClick != null -> {
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) longClick()
+                true
             }
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                val longClick = latestLongClick
-                if (longClick == null) {
-                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
-                        latestAction()
-                    }
-                    true
-                } else {
-                    when (event.type) {
-                        KeyEventType.KeyDown -> {
-                            if (event.nativeKeyEvent.repeatCount == 0) {
-                                longPressTriggered = false
-                            }
-                            val native = event.nativeKeyEvent
-                            val held = native.isLongPress || (
-                                native.repeatCount > 0 &&
-                                    native.eventTime - native.downTime >= android.view.ViewConfiguration.getLongPressTimeout()
-                                )
-                            if (held && !longPressTriggered) {
-                                longPressTriggered = true
-                                longClick()
-                            }
-                            true
-                        }
-                        KeyEventType.KeyUp -> {
-                            if (!longPressTriggered) {
-                                latestAction()
-                            }
+            event.key.isTvConfirmKey -> {
+                val native = event.nativeKeyEvent
+                when (event.type) {
+                    KeyEventType.KeyDown -> {
+                        if (native.repeatCount == 0) {
+                            confirmedDown = true
                             longPressTriggered = false
-                            true
                         }
-                        else -> false
+                        val held = native.isLongPress || (
+                            native.repeatCount > 0 &&
+                                native.eventTime - native.downTime >= android.view.ViewConfiguration.getLongPressTimeout()
+                            )
+                        if (longClick != null && confirmedDown && held && !longPressTriggered) {
+                            longPressTriggered = true
+                            longClick()
+                        }
+                        true
                     }
+                    KeyEventType.KeyUp -> {
+                        val activate = confirmedDown && !longPressTriggered && !native.isCanceled
+                        confirmedDown = false
+                        longPressTriggered = false
+                        if (activate) latestAction()
+                        true
+                    }
+                    else -> false
                 }
             }
             else -> false

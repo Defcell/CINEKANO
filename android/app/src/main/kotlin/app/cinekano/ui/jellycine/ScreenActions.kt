@@ -10,20 +10,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -49,28 +40,6 @@ internal val Muted: Color
 
 internal typealias PlayEpisode = (AnimeEpisode, String, String, String, String) -> Unit
 private typealias AnimeEpisode = app.cinekano.core.Models.Episode
-
-internal fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(12.dp)): Modifier = composed {
-    if (!tvUi) return@composed this
-    var focused by remember { mutableStateOf(false) }
-    onFocusChanged { focused = it.isFocused }
-        .drawWithCache {
-            val edge = minOf(5.dp.toPx(), size.minDimension / 3)
-            val inset = edge / 2
-            val outline = shape.createOutline(Size(size.width - edge, size.height - edge), layoutDirection, this)
-            val darkStroke = Stroke(width = edge)
-            val lightStroke = Stroke(width = edge * 0.6f)
-            onDrawWithContent {
-                drawContent()
-                if (focused && edge > 0) {
-                    translate(left = inset, top = inset) {
-                        drawOutline(outline, Color.Black, style = darkStroke)
-                        drawOutline(outline, Color.White, style = lightStroke)
-                    }
-                }
-            }
-        }
-}
 
 @Composable
 internal fun RoundIcon(icon: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -183,13 +152,19 @@ internal fun LazyListScope.heading(title: String, more: (() -> Unit)? = null) {
 }
 
 @Composable
-internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
+internal fun Cover(
+    anime: Anime,
+    m: PhoneModel,
+    modifier: Modifier = Modifier,
+    tvIndex: Int? = null,
+) {
     val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
     app.cinekano.ui.jellycine.AnimatedCard(
         modifier = modifier,
         onClick = { m.openDetail(anime.url) },
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         shape = RoundedCornerShape(16.dp),
+        tvTitleIndex = tvIndex,
     ) {
         Artwork(
             if (m.media == "series" && anime.poster.contains("/backdrop/")) ""
@@ -215,15 +190,17 @@ internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
 }
 
 internal fun LazyListScope.grid(list: List<Anime>, m: PhoneModel, columnCount: Int? = null) {
-    val columns = columnCount ?:
-        if (isTvDevice(m.app)) 6 else UiDesign.number(m.app, "columns", 3.0).toInt()
+    val tv = isTvDevice(m.app)
+    val columns = if (tv) 5 else columnCount ?: UiDesign.number(m.app, "columns", 3.0).toInt()
     items(list.chunked(columns)) { chunk ->
         PagePadding {
             Row(
-                Modifier.fillMaxWidth().padding(bottom = 13.dp),
-                horizontalArrangement = Arrangement.spacedBy(9.dp),
+                Modifier.fillMaxWidth().padding(bottom = if (tv) 16.dp else 13.dp),
+                horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 9.dp),
             ) {
-                chunk.forEach { Cover(it, m, Modifier.weight(1f)) }
+                chunk.forEachIndexed { column, title ->
+                    Cover(title, m, Modifier.weight(1f), tvIndex = column.takeIf { tv })
+                }
                 repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
             }
         }

@@ -72,6 +72,7 @@ android {
         create("tv") {
             dimension = "device"
             applicationIdSuffix = ".tv"
+            versionCode = 26
             minSdk = 25
             manifestPlaceholders["orientation"] = "landscape"
         }

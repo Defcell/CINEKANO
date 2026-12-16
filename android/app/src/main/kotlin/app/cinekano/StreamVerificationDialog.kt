@@ -210,6 +210,7 @@ internal class StreamVerificationDialog(
         }
         val retry = Button(activity).apply {
             text = if (english) "Reload" else "Neu laden"
+            applyTvButtonMotion()
             setOnClickListener {
                 bootstrapped = false
                 shown = false
@@ -222,6 +223,7 @@ internal class StreamVerificationDialog(
         buttons.addView(retry, LinearLayout.LayoutParams(0, dp(48f), 1f))
         val dismiss = Button(activity).apply {
             text = if (english) "Cancel" else "Abbrechen"
+            applyTvButtonMotion()
         }
         buttons.addView(dismiss, LinearLayout.LayoutParams(0, dp(48f), 1f))
         root.addView(buttons)

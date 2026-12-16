@@ -21,11 +21,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -160,16 +155,6 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                     Column(
                         Modifier.tvFocus(RoundedCornerShape(50))
                             .testTag("tv-category-" + category)
-                            .onPreviewKeyEvent { event ->
-                                if (
-                                    event.type == KeyEventType.KeyDown &&
-                                        event.key in
-                                        listOf(Key.DirectionCenter, Key.Enter, Key.NumPadEnter)
-                                ) {
-                                    if (event.nativeKeyEvent.repeatCount == 0) m.navigate(category)
-                                    true
-                                } else false
-                            }
                             .tvFocusAction { m.navigate(category) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,

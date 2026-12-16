@@ -205,8 +205,11 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
         )
     }
 
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(entries, key = { it.series.ifBlank { it.episode } }) { entry ->
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = if (tvUi) PaddingValues(horizontal = 6.dp, vertical = 6.dp) else PaddingValues(0.dp),
+    ) {
+        itemsIndexed(entries, key = { _, entry -> entry.series.ifBlank { entry.episode } }) { index, entry ->
             val onClick = {
                 play(
                     Episode(entry.title, entry.episode, "", ""),
@@ -234,6 +237,7 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     onClick = onClick,
                     onLongClick = onLongClick,
+                    motionIndex = index,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Artwork(
@@ -382,6 +386,7 @@ private fun TrendingRankCard(m: PhoneModel, item: Anime, rank: Int) {
                 colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                 elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                 onClick = { m.openDetail(item.url) },
+                motionIndex = rank - 1,
             ) {
                 Box(modifier = Modifier.fillMaxSize()) {
                     Artwork(
@@ -518,13 +523,13 @@ internal fun FavoriteSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            items(items) { LibraryItemCard(m, it) }
+            itemsIndexed(items) { index, item -> LibraryItemCard(m, item, motionIndex = index) }
         }
     }
 }
 
 @Composable
-private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = null) {
+private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = null, motionIndex: Int = 0) {
     val modifier = Modifier
     val landscapeLayout = category != null
     val cardMeta =
@@ -553,6 +558,7 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             onClick = onClick,
+            motionIndex = motionIndex,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 if (item != null) {
@@ -633,11 +639,12 @@ private fun ShelfImageCard(
     elevation: CardElevation,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
+    motionIndex: Int = 0,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (tvUi) {
         Card(
-            modifier.tvFocus(shape).tvFocusAction(onClick, onLongClick),
+            modifier.tvTitleFocus(shape, motionIndex).tvFocusAction(onClick, onLongClick),
             shape,
             colors,
             elevation,

@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import app.cinekano.tvFocus
+import app.cinekano.tvTitleFocus
 import app.cinekano.tvFocusAction
 import app.cinekano.tvUi
 
@@ -69,11 +70,14 @@ fun AnimatedCard(
     elevation: CardElevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
     colors: CardColors = CardDefaults.cardColors(),
     shape: Shape = RoundedCornerShape(16.dp),
+    tvTitleIndex: Int? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (tvUi) {
+        val animated = if (tvTitleIndex != null) modifier.tvTitleFocus(shape, tvTitleIndex)
+            else modifier.tvFocus(shape)
         Card(
-            modifier = if (enabled) modifier.tvFocus(shape).tvFocusAction(onClick) else modifier,
+            modifier = if (enabled) animated.tvFocusAction(onClick) else modifier,
             colors = colors,
             shape = shape,
             elevation = elevation,
