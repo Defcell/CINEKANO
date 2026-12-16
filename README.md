@@ -4,8 +4,7 @@
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
 Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 
-<p align="center"><strong>Diese App ist aktuell nur auf Deutsch und Englisch verfügbar.<br>
-This app is currently designed for German and English users only.</strong></p>
+
 
 <p align="center">
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Downloads insgesamt" src="https://img.shields.io/github/downloads/Defcell/CINEKANO/total?style=flat-square&label=Downloads&color=2673B8"></a>
@@ -24,6 +23,8 @@ This app is currently designed for German and English users only.</strong></p>
   <a href="https://github.com/Defcell/CINEKANO/issues">Probleme melden</a>
 </p>
 
+<p align="center"><strong>Diese App ist aktuell nur auf Deutsch und Englisch verfügbar.<br>
+This app is currently designed for German and English users only.</strong></p>
 <p align="center">
 ⚡Keine externen Extensions, Add-ons oder zusätzlichen Plugins nötig – installieren und direkt loslegen.⚡<br>
 ⚡No extra extensions, add-ons, or plugins required — everything works out of the box.⚡
