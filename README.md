@@ -6,7 +6,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 <p align="center">
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Downloads insgesamt" src="https://img.shields.io/github/downloads/Defcell/CINEKANO/total?style=flat-square&label=Downloads&color=2673B8"></a>
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Letzter veröffentlichter Release" src="https://img.shields.io/github/v/release/Defcell/CINEKANO?style=flat-square&label=Release"></a>
-  <img alt="CINEKANO-Quellstand 2.0.1" src="https://img.shields.io/badge/Quellstand-2.0.1-384959?style=flat-square">
+  <img alt="CINEKANO-Quellstand 2.0.2" src="https://img.shields.io/badge/Quellstand-2.0.2-384959?style=flat-square">
   <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/Lizenz-GPLv3-2673B8?style=flat-square"></a>
   <a href="https://github.com/Defcell/CINEKANO/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/CINEKANO?style=flat-square"></a>
   <a href="https://github.com/Defcell/CINEKANO/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/CINEKANO?style=flat-square"></a>
@@ -45,7 +45,7 @@ Die App benötigt Internetzugang. Welche Titel, Streams und Qualitäten verfügb
 
 CINEKANO verwendet die Paketkennungen `app.cinekano` und `app.cinekano.tv`. Mit diesen Kennungen und dem neuen Signierschlüssel werden beide Ausgaben separat von den früheren Builds installiert. Android übernimmt vorhandene lokale Daten dabei nicht automatisch. Die frühere AniWorld-App bleibt eine separate Installation.
 
-Der Quellstand 2.0.1 ergänzt weiche Highlight-Übergänge, ein dreispaltiges Suchraster und kompaktere Player-Titel. Verfügbare Updates werden automatisch geladen und geprüft; die Installation muss am Gerät bestätigt werden. [Änderungen in 2.0.1](docs/RELEASE-NOTES-2.0.1.md)
+Der Quellstand 2.0.2 ergänzt weiche Highlight-Übergänge, ein dreispaltiges Suchraster und kompaktere Player-Titel. Verfügbare Updates werden automatisch geladen und geprüft; die Installation muss am Gerät bestätigt werden. [Änderungen in 2.0.1](docs/RELEASE-NOTES-2.0.1.md)
 
 ## Quellcode
 

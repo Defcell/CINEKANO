@@ -128,7 +128,8 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button(
                             onClick = { m.openDetail(currentItem.url) },
-                            modifier = Modifier.tvFocus(RoundedCornerShape(50)),
+                            shape = CircleShape,
+                            modifier = Modifier.tvFocus(CircleShape),
                         ) {
                             Text(m.tr("Details", "Details"))
                         }
@@ -136,7 +137,8 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                             Button(
                                 colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = TvLight),
                                 onClick = { page = (activeIndex + 1) % featured.size },
-                                modifier = Modifier.tvFocus(RoundedCornerShape(50)),
+                                shape = CircleShape,
+                                modifier = Modifier.tvFocus(CircleShape),
                             ) {
                                 Text(m.tr("Nächster Titel", "Next title"))
                             }

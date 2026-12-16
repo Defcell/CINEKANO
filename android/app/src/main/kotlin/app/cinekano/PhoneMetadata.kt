@@ -212,9 +212,9 @@ internal fun metadataBadgeLabel(artwork: MetadataClient.Artwork?): String {
 
 @Composable
 internal fun catalogueDisplayTitle(model: PhoneModel, item: Anime): String {
-    val own = if (tvUi) model.customTitle(item.url) else ""
+    val own = model.customTitle(item.url)
     if (own.isNotBlank()) return own
     if (!tvUi && !model.en && model.media == "anime") return item.title
-    val metadata = cardMetadata(item, model.media, model.en)
-    return metadata?.title.orEmpty().ifBlank { item.title }
+    val metadata = cardMetadata(item, model.media, model.en, own)
+    return model.displayTitle(item.url, metadata?.title.orEmpty().ifBlank { item.title })
 }

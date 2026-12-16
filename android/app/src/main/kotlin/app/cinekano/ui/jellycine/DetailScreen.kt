@@ -33,7 +33,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
     item {
         val external = detailMetadata(anime, m.media, m.en, m.customTitle(anime.url))
         val catalogImage = anime.backdrop.ifBlank { anime.poster }
-        val custom = if (tvUi) m.customTitle(anime.url) else ""
+        val custom = m.customTitle(anime.url)
         val displayTitle =
             custom.ifBlank {
                 if (tvUi || m.en) external?.title.orEmpty().ifBlank { anime.title }
@@ -100,7 +100,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
     }
     item {
         val external = detailMetadata(anime, m.media, m.en, m.customTitle(anime.url))
-        val custom = if (tvUi) m.customTitle(anime.url) else ""
+        val custom = m.customTitle(anime.url)
         val title =
             custom.ifBlank {
                 if (tvUi || m.en) external?.title.orEmpty().ifBlank { anime.title }
@@ -175,7 +175,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                 }
             }
             if (tvUi) {
-                Tile(m.tr("Eigener Titel", "Custom title"), m.displayTitle(anime)) {
+                Tile(m.tr("Eigener Titel", "Custom title"), title) {
                     m.dialog = PhoneDialog.EditTitle(anime.url, anime.title)
                 }
             }

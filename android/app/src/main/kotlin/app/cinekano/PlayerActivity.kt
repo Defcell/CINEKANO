@@ -352,7 +352,7 @@ class PlayerActivity : ComponentActivity() {
     internal fun cropped(): Boolean = zoomToFill
 
     internal fun currentMainTitle(): String {
-        var custom = if (tv) CustomTitles.get(this, series.ifBlank { episodeUrl }) else ""
+        var custom = CustomTitles.get(this, series.ifBlank { episodeUrl })
         if (custom.isBlank()) custom = seriesTitle
         return custom.ifBlank { title }
     }

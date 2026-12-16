@@ -1,12 +1,14 @@
 // Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
 package app.cinekano
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -18,6 +20,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -83,11 +89,46 @@ internal fun SearchBar(
     modifier: Modifier = Modifier,
     hint: String = m.tr("Titel suchen …", "Search titles …"),
 ) {
+    val tv = tvUi
+    var editing by remember { mutableStateOf(false) }
+    val fieldFocus = remember { FocusRequester() }
+    val focusManager = LocalFocusManager.current
+    var restoreSearchFocus by remember { mutableStateOf(false) }
+    var imeWasVisible by remember { mutableStateOf(false) }
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    fun finishEditing(restoreFocus: Boolean = true) {
+        keyboardController?.hide()
+        restoreSearchFocus = restoreFocus
+        imeWasVisible = false
+        editing = false
+    }
+    LaunchedEffect(editing) {
+        if (tv && editing) {
+            fieldFocus.requestFocus()
+            keyboardController?.show()
+        } else if (tv && restoreSearchFocus) {
+            focusRequester.requestFocus()
+            restoreSearchFocus = false
+        }
+    }
+    LaunchedEffect(tv, editing, imeVisible) {
+        if (tv && editing) {
+            if (imeVisible) imeWasVisible = true
+            else if (imeWasVisible) finishEditing()
+        }
+    }
+    BackHandler(enabled = tv && editing) { finishEditing() }
+    val searchShape = RoundedCornerShape(25.dp)
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Card(
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).then(
+                if (tv && !editing) Modifier.focusRequester(focusRequester)
+                    .tvFocus(searchShape)
+                    .tvFocusAction { editing = true }
+                else Modifier
+            ),
             colors = CardDefaults.cardColors(containerColor = if (tvUi) Color.White.copy(alpha = 0.1f) else Color.Black),
-            shape = RoundedCornerShape(25.dp),
+            shape = searchShape,
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -103,7 +144,9 @@ internal fun SearchBar(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Box(modifier = Modifier.weight(1f)) {
-                    BasicTextField(
+                    if (tv && !editing) {
+                        Text(query.ifBlank { hint }, color = if (query.isBlank()) Muted else Turquoise, maxLines = 1)
+                    } else BasicTextField(
                         value = query,
                         onValueChange = onQueryChange,
                         textStyle = TextStyle(color = Color.White, fontSize = 16.sp),
@@ -112,17 +155,26 @@ internal fun SearchBar(
                         keyboardActions =
                             KeyboardActions(
                                 onSearch = {
-                                    keyboardController?.hide()
+                                    if (tv) finishEditing() else keyboardController?.hide()
                                     onSearch()
                                 }
                             ),
                         modifier =
                             Modifier.fillMaxWidth()
                                 .testTag("anime-search")
-                                .focusRequester(focusRequester),
+                                .focusRequester(if (tv) fieldFocus else focusRequester)
+                                .then(if (tv) Modifier
+                                    .onPreviewKeyEvent {
+                                        if (it.key != Key.DirectionDown || it.type != KeyEventType.KeyDown) false
+                                        else {
+                                            val moved = focusManager.moveFocus(FocusDirection.Down)
+                                            finishEditing(restoreFocus = !moved)
+                                            true
+                                        }
+                                    } else Modifier),
                     )
 
-                    if (query.isEmpty()) {
+                    if (query.isEmpty() && (!tv || editing)) {
                         Text(text = hint, color = Color.Gray, fontSize = 16.sp)
                     }
                 }
@@ -144,6 +196,7 @@ internal fun SearchBar(
 
         TextButton(
             onClick = onCancel,
+            modifier = Modifier.tvFocus(CircleShape),
             colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
         ) {
             Text(
@@ -173,6 +226,7 @@ private fun GenrePicker(m: PhoneModel) {
                         m.chooseGenre(if (index == 0) "" else m.genres[index - 1].url)
                     }
             },
+            modifier = Modifier.tvFocus(CircleShape),
             enabled = m.genres.isNotEmpty(),
         ) {
             Spacer(Modifier.width(8.dp))

@@ -19,9 +19,8 @@ internal val LocalTvUi = staticCompositionLocalOf { false }
 internal fun CinekanoTheme(brand: PhoneBrand, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val tv = remember(context) { isTvDevice(context) }
-    val scheme = remember(brand, tv) {
-        if (tv) oceanScheme(true)
-        else darkColorScheme(
+    val scheme = remember(brand) {
+        darkColorScheme(
             primary = Color(brand.accent),
             onPrimary = Color(brand.background),
             secondary = Color(brand.secondary),

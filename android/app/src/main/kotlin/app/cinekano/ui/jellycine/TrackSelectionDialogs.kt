@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
@@ -99,6 +102,9 @@ private fun <T> TrackSelectionDialog(
     isTrackSelected: (T, T?) -> Boolean,
     trackDisplayInfo: (T) -> TrackDisplayInfo,
 ) where T : Any {
+    val tv = tvUi
+    val optionFocus = remember { FocusRequester() }
+    val initialIndex = tracks.indexOf(currentTrack).coerceAtLeast(0)
     Dialog(
         onDismissRequest = onDismiss,
         properties =
@@ -110,7 +116,7 @@ private fun <T> TrackSelectionDialog(
             modifier =
                 Modifier.fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.64f))
-                    .clickable(onClick = onDismiss),
+                    .then(if (tv) Modifier else Modifier.clickable(onClick = onDismiss)),
             contentAlignment = Alignment.Center,
         ) {
             BoxWithConstraints {
@@ -123,11 +129,11 @@ private fun <T> TrackSelectionDialog(
                     modifier =
                         Modifier.fillMaxWidth(dialogWidthFraction)
                             .widthIn(max = dialogMaxWidth)
-                            .clickable(
+                            .then(if (tv) Modifier else Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = {},
-                            ),
+                            )),
                     shape = RoundedCornerShape(24.dp),
                     tonalElevation = 12.dp,
                     shadowElevation = 22.dp,
@@ -158,6 +164,7 @@ private fun <T> TrackSelectionDialog(
 
                         if (tracks.isNotEmpty()) {
                             LazyColumn(
+                                state = rememberLazyListState(initialFirstVisibleItemIndex = if (tv) initialIndex else 0),
                                 modifier = Modifier.heightIn(max = listMaxHeight),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -176,8 +183,13 @@ private fun <T> TrackSelectionDialog(
                                         description = displayInfo.description,
                                         isSelected = isSelected,
                                         accentColor = accentColor,
+                                        modifier = if (tv && index == initialIndex) Modifier.focusRequester(optionFocus)
+                                        else Modifier,
                                         onSelected = { onTrackSelected(trackId) },
                                     )
+                                    if (tv && index == initialIndex) {
+                                        LaunchedEffect(Unit) { optionFocus.requestFocus() }
+                                    }
                                 }
                             }
                         }
@@ -268,7 +280,7 @@ private fun DialogHeader(
             }
         }
 
-        IconButton(onClick = onClose) {
+        IconButton(onClick = onClose, modifier = Modifier.tvFocus(CircleShape)) {
             Icon(
                 imageVector = Icons.Default.Close,
                 contentDescription = "Close",
@@ -286,6 +298,7 @@ private fun TrackRow(
     description: String,
     isSelected: Boolean,
     accentColor: Color,
+    modifier: Modifier = Modifier,
     onSelected: () -> Unit,
 ) {
     val containerColor =
@@ -302,10 +315,13 @@ private fun TrackRow(
             MaterialTheme.colorScheme.outline.copy(alpha = 0.25f)
         }
 
+    val shape = RoundedCornerShape(14.dp)
     Surface(
-        modifier =
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onSelected),
-        shape = RoundedCornerShape(14.dp),
+        modifier = modifier.fillMaxWidth().tvFocus(shape).then(
+            if (tvUi) Modifier.tvFocusAction(onSelected)
+            else Modifier.clip(shape).clickable(onClick = onSelected)
+        ),
+        shape = shape,
         color = containerColor,
         border = BorderStroke(1.dp, borderColor),
     ) {

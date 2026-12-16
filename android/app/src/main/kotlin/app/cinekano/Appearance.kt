@@ -19,7 +19,11 @@ internal object Appearance {
 
     fun index(c: Context): Int = 0
 
-    fun current(c: Context): Palette = if (isTvDevice(c)) TV else PALETTES[0]
+    fun current(c: Context): Palette {
+        if (!isTvDevice(c)) return PALETTES[0]
+        val brand = PhoneBrand.read(c)
+        return TV.copy(name = brand.label, primary = brand.accent, secondary = brand.secondary)
+    }
 
     fun apply(a: Activity) {
         val p = current(a)

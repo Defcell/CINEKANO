@@ -171,7 +171,8 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                         slots.forEach { slot ->
                             key(slot.index) {
                                 val item = list[slot.index]
-                                val metadata = heroMetadata(item, m.media, m.en)
+                                val custom = m.customTitle(item.url)
+                                val metadata = heroMetadata(item, m.media, m.en, custom)
                                 LaunchedEffect(item.url) { m.prepareFeatured(item) }
                                 val full = m.featuredInfo[item.url] ?: item
 
@@ -219,8 +220,8 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                     ) {
                                         HeroTitle(
-                                            metadata?.title.orEmpty().ifBlank { item.title },
-                                            metadata?.logo.orEmpty(),
+                                            custom.ifBlank { metadata?.title.orEmpty().ifBlank { item.title } },
+                                            if (custom.isBlank()) metadata?.logo.orEmpty() else "",
                                         )
                                         Text(
                                             full.label.ifBlank { item.label }.ifBlank { metadataBadgeLabel(metadata) },

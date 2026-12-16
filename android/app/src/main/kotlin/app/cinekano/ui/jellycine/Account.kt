@@ -206,18 +206,13 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
         fontWeight = FontWeight.SemiBold,
     )
     HomeCollectionSettings(m)
-    if (!tvUi) {
-        Tile(m.tr("Farbschema", "Color theme"), m.phoneBrand.label, "settings") {
-            val themes = PhoneBrand.entries.toTypedArray()
-            m.dialog =
-                PhoneDialog.Choices(
-                    m.tr("Farbschema", "Color theme"),
-                    themes.map { it.label },
-                    m.phoneBrand.ordinal,
-                ) { index ->
-                    m.changePhoneBrand(themes[index])
-                }
-        }
+    Tile(m.tr("Farbschema", "Color theme"), m.phoneBrand.label, "settings") {
+        val themes = PhoneBrand.entries
+        m.dialog = PhoneDialog.Choices(
+            m.tr("Farbschema", "Color theme"),
+            themes.map { it.label },
+            m.phoneBrand.ordinal,
+        ) { index -> m.changePhoneBrand(themes[index]) }
     }
     Tile(
         m.tr("Aktualisieren", "Refresh"),

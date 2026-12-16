@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -28,19 +30,16 @@ internal val tvUi: Boolean
     @Composable @ReadOnlyComposable get() = LocalTvUi.current
 
 internal val TvBackground = Color.Black
-internal val TvLight = Color(0xffbdddfc)
-private val TvAccent = Color(0xff88bdf2)
-private val TvSurface = Color.Black
-private val TvSecondary = Color(0xff6a89a7)
-
+internal val TvLight: Color
+    @Composable get() = Color(LocalPhoneBrand.current.text)
 internal val Ocean: Color
-    @Composable get() = if (tvUi) TvAccent else Color(LocalPhoneBrand.current.accent)
+    @Composable get() = Color(LocalPhoneBrand.current.accent)
 internal val Turquoise: Color
-    @Composable get() = if (tvUi) TvLight else Color(LocalPhoneBrand.current.text)
+    @Composable get() = Color(LocalPhoneBrand.current.text)
 internal val Panel: Color
     @Composable get() = Color.Black
 internal val Muted: Color
-    @Composable get() = if (tvUi) TvSecondary else Color(LocalPhoneBrand.current.secondary)
+    @Composable get() = Color(LocalPhoneBrand.current.secondary)
 
 internal typealias PlayEpisode = (AnimeEpisode, String, String, String, String) -> Unit
 private typealias AnimeEpisode = app.cinekano.core.Models.Episode
@@ -49,39 +48,11 @@ internal fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(12.dp)): Modifie
     if (!tvUi) return@composed this
     var focused by remember { mutableStateOf(false) }
     onFocusChanged { focused = it.isFocused }
-        .then(if (focused) Modifier.border(2.dp, TvAccent, shape) else Modifier)
+        .then(
+            if (focused) Modifier.border(2.dp, Color.White, shape).border(4.dp, Color.Black, shape)
+            else Modifier
+        )
 }
-
-internal fun oceanScheme(tv: Boolean) =
-    darkColorScheme(
-        primary = TvAccent,
-        secondary = TvLight,
-        tertiary = TvLight,
-        onPrimary = Color.White,
-        onSecondary = Color.White,
-        onTertiary = Color.White,
-        primaryContainer = if (tv) TvSurface else Color(0xff50112d),
-        secondaryContainer = if (tv) TvSurface else Color(0xff50112d),
-        tertiaryContainer = if (tv) TvSurface else Color(0xff50112d),
-        onPrimaryContainer = Color.White,
-        onSecondaryContainer = Color.White,
-        onTertiaryContainer = Color.White,
-        background = if (tv) TvBackground else Color.Black,
-        surface = TvSurface,
-        onBackground = if (tv) TvLight else Color(0xfff5f5f7),
-        onSurface = if (tv) TvLight else Color(0xfff5f5f7),
-        surfaceVariant = TvSurface,
-        onSurfaceVariant = TvSecondary,
-        outline = TvSecondary,
-        outlineVariant = TvSecondary.copy(alpha = .4f),
-        surfaceDim = Color.Black,
-        surfaceBright = TvSurface,
-        surfaceContainerLowest = Color.Black,
-        surfaceContainerLow = Color.Black,
-        surfaceContainer = TvSurface,
-        surfaceContainerHigh = Color.Black,
-        surfaceContainerHighest = Color.Black,
-    )
 
 @Composable
 internal fun RoundIcon(icon: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -193,7 +164,7 @@ internal fun LazyListScope.heading(title: String, more: (() -> Unit)? = null) {
 @Composable
 internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
     val cardMeta =
-        if (m.media == "movies" || m.media == "series") cardMetadata(anime, m.media, m.en)
+        if (m.media == "movies" || m.media == "series") cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
         else null
     app.cinekano.ui.jellycine.AnimatedCard(
         modifier = modifier,
@@ -305,25 +276,33 @@ internal fun PhoneDialogs(m: PhoneModel) {
                 onDismissRequest = { m.dialog = null },
                 title = { Text(dialog.title) },
                 text = {
+                    val tv = tvUi
+                    val initialFocus = remember { FocusRequester() }
+                    val initialIndex = dialog.selected.coerceIn(0, dialog.labels.lastIndex.coerceAtLeast(0))
                     Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                         dialog.labels.forEachIndexed { index, label ->
+                            val select = {
+                                m.dialog = null
+                                dialog.choose(index)
+                            }
+                            val row = Modifier.fillMaxWidth()
                             Row(
-                                Modifier.fillMaxWidth().clickable {
-                                    m.dialog = null
-                                    dialog.choose(index)
-                                },
+                                if (tv) row
+                                    .then(if (index == initialIndex) Modifier.focusRequester(initialFocus) else Modifier)
+                                    .tvFocus()
+                                    .tvFocusAction(select)
+                                    .heightIn(min = 48.dp)
+                                    .padding(horizontal = 8.dp)
+                                else row.clickable(onClick = select),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                RadioButton(
-                                    index == dialog.selected,
-                                    {
-                                        m.dialog = null
-                                        dialog.choose(index)
-                                    },
-                                )
-                                Text(label)
+                                RadioButton(index == dialog.selected, if (tv) null else select)
+                                Text(label, Modifier.padding(start = if (tv) 8.dp else 0.dp))
                             }
                         }
+                    }
+                    if (tv && dialog.labels.isNotEmpty()) {
+                        LaunchedEffect(dialog) { initialFocus.requestFocus() }
                     }
                 },
                 confirmButton = {

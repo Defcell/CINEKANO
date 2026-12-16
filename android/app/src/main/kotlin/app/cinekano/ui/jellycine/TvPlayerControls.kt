@@ -69,7 +69,13 @@ internal fun TvPlayerControls(host: PlayerActivity) {
     fun seek(offset: Long) {
         player?.seekTo((position + offset).coerceIn(0, duration))
     }
-    LaunchedEffect(shown) { if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus() }
+    val pickerOpen = host.trackPicker.isOpen
+    LaunchedEffect(shown, pickerOpen) {
+        if (!pickerOpen) {
+            activity = SystemClock.elapsedRealtime()
+            if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
+        }
+    }
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent {
             if (it.type != KeyEventType.KeyDown || it.key == Key.Back)

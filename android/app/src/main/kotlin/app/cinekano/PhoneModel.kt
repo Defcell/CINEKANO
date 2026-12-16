@@ -165,7 +165,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun displayTitle(url: String, original: String): String =
-        if (isTvDevice(app)) customTitle(url).ifBlank { original } else original
+        customTitle(url).ifBlank { original }
 
     fun displayTitle(item: Anime): String = displayTitle(item.url, item.title)
 
