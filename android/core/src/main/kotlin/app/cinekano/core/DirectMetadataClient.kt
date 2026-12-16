@@ -56,13 +56,15 @@ class DirectMetadataClient(
         english: Boolean
     ): MetadataClient.Artwork = lookup(names, type, year, english, Mode.HERO)
 
+    @JvmOverloads
     @Throws(IOException::class)
     fun lookup(
         names: List<String>,
         type: String,
         year: Int,
         english: Boolean,
-        mode: Mode
+        mode: Mode,
+        allowDifferentYear: Boolean = false,
     ): MetadataClient.Artwork {
         if ((tmdb.isBlank() && watchmode.isBlank()) || names.isEmpty() || type !in setOf("tv", "movie")) {
             return MetadataClient.Artwork("", "")
@@ -77,6 +79,7 @@ class DirectMetadataClient(
         val candidates = LinkedHashMap<String, JsonObject>()
         if (tmdb.isNotBlank()) {
             try {
+                val yearFallback = LinkedHashMap<String, JsonObject>()
                 for (name in searchNames.take(4)) {
                     val data = search(
                         "/search/$type",
@@ -84,7 +87,11 @@ class DirectMetadataClient(
                     )
                     collectTmdbCandidates(data, type, resolvedYear, wanted, candidates)
                     if (candidates.isNotEmpty()) break
+                    if (allowDifferentYear && resolvedYear > 0) {
+                        collectTmdbCandidates(data, type, resolvedYear, wanted, yearFallback, ignoreYear = true)
+                    }
                 }
+                if (candidates.isEmpty() && yearFallback.size == 1) candidates.putAll(yearFallback)
             } catch (_: IOException) {
             } catch (_: RuntimeException) {
             }
@@ -190,29 +197,18 @@ class DirectMetadataClient(
 
         var detailObj: JsonObject? = null
         var picturesObj: JsonObject? = null
-        if (mode == Mode.DETAIL) {
-            try {
-                detailObj = search(
-                    "/$type/$id",
-                    mapOf(
-                        "language" to language,
-                        "append_to_response" to "images",
-                        "include_image_language" to "${if (english) "en" else "de"},en,null"
-                    )
+        try {
+            val params =
+                if (mode == Mode.CARD) mapOf("language" to language)
+                else mapOf(
+                    "language" to language,
+                    "append_to_response" to "images",
+                    "include_image_language" to "${if (english) "en" else "de"},en,null",
                 )
-                picturesObj = objectOrNull(detailObj, "images")
-            } catch (_: IOException) {
-            } catch (_: RuntimeException) {
-            }
-        } else if (mode == Mode.HERO) {
-            try {
-                picturesObj = search(
-                    "/$type/$id/images",
-                    mapOf("include_image_language" to "${if (english) "en" else "de"},en,null")
-                )
-            } catch (_: IOException) {
-            } catch (_: RuntimeException) {
-            }
+            detailObj = search("/$type/$id", params)
+            picturesObj = objectOrNull(detailObj, "images")
+        } catch (_: IOException) {
+        } catch (_: RuntimeException) {
         }
 
         val primary = detailObj ?: tmdbMatch
@@ -388,13 +384,14 @@ class DirectMetadataClient(
             type: String,
             year: Int,
             wanted: Set<String>,
-            candidates: MutableMap<String, JsonObject>
+            candidates: MutableMap<String, JsonObject>,
+            ignoreYear: Boolean = false,
         ) {
             val results = array(data, "results")
             for (value in results) {
                 val item = value.asJsonObject
                 val date = text(item, if (type == "movie") "release_date" else "first_air_date")
-                if (year > 0 && yearPrefixRegex.matches(date) && abs(date.substring(0, 4).toInt() - year) > 1) {
+                if (!ignoreYear && year > 0 && yearPrefixRegex.matches(date) && abs(date.substring(0, 4).toInt() - year) > 1) {
                     continue
                 }
                 if (listOf("title", "name", "original_title", "original_name").any {

@@ -1,21 +1,37 @@
 package app.cinekano
 
 import android.app.Activity
-import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.cinekano.core.SiteClient
 import app.cinekano.core.UpdatePolicy
 import app.cinekano.core.UpdatePolicy.Candidate
@@ -34,6 +50,27 @@ import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
+internal sealed interface UpdateDialogState {
+    data object Checking : UpdateDialogState
+
+    data object NotConfigured : UpdateDialogState
+
+    data object UpToDate : UpdateDialogState
+
+    data class Downloading(
+        val version: String,
+        val notes: String,
+        val percent: Int,
+    ) : UpdateDialogState
+
+    data class Error(
+        val message: String,
+        val duringDownload: Boolean = false,
+    ) : UpdateDialogState
+
+    data class InstallPermission(val openSettingsFailed: Boolean = false) : UpdateDialogState
+}
+
 internal class UpdateManager(private val activity: Activity) {
     private val isTv = isTvDevice(activity)
     private val variant = BuildConfig.FLAVOR
@@ -48,28 +85,41 @@ internal class UpdateManager(private val activity: Activity) {
 
     @Volatile
     private var closed = false
-    private var activeDialog: Dialog? = null
+    private var activeCancellation: AtomicBoolean? = null
     private var pending: File? = null
     private var candidate: Candidate? = null
     private var waitingPermission = false
 
+    var uiState by mutableStateOf<UpdateDialogState?>(null)
+        private set
+
     fun configured(): Boolean = repository.isNotBlank()
+
+    fun dismissUi() {
+        if (uiState is UpdateDialogState.Downloading) {
+            cancelDownload()
+        } else {
+            uiState = null
+        }
+    }
+
+    fun cancelDownload() {
+        activeCancellation?.set(true)
+        uiState = null
+    }
 
     fun check(manual: Boolean) {
         if (!configured()) {
-            if (manual) {
-                Dialogs.builder(activity)
-                    .setTitle("Updates")
-                    .setMessage("Der Update-Kanal ist noch nicht aktiviert. Deine Version: ${BuildConfig.VERSION_NAME}")
-                    .setPositiveButton("OK", null)
-                    .show()
-            }
+            if (manual) uiState = UpdateDialogState.NotConfigured
             return
         }
-        if (busy) return
+        if (busy) {
+            return
+        }
         val last = activity.getPreferences(0).getLong("updateChecked", 0)
         if (!manual && System.currentTimeMillis() - last < 12L * 60 * 60 * 1000L) return
         busy = true
+        if (manual) uiState = UpdateDialogState.Checking
         worker.execute {
             try {
                 val update = findUpdate()
@@ -80,13 +130,19 @@ internal class UpdateManager(private val activity: Activity) {
                     if (update != null) {
                         download(update)
                     } else if (manual) {
-                        toast("Du hast die aktuelle native Ausgabe.")
+                        uiState = UpdateDialogState.UpToDate
                     }
                 }
             } catch (_: Exception) {
                 main.post {
                     busy = false
-                    if (alive() && manual) toast("Updates konnten gerade nicht geprüft werden.")
+                    if (alive() && manual) {
+                        uiState =
+                            UpdateDialogState.Error(
+                                message = "Updates konnten gerade nicht geprüft werden.",
+                                duringDownload = false,
+                            )
+                    }
                 }
             }
         }
@@ -157,30 +213,9 @@ internal class UpdateManager(private val activity: Activity) {
         if (busy) return
         busy = true
         candidate = c
-        val padding = (24 * activity.resources.displayMetrics.density).toInt()
-        val panel = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(padding, padding, padding, padding)
-        }
-        val hint = TextView(activity).apply {
-            text = "Das Paket wird vor der Installation geprüft."
-            setTextColor(0xffaaaab0.toInt())
-        }
-        panel.addView(hint)
-        val progress = ProgressBar(activity, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progressTintList = ColorStateList.valueOf(MainActivity.ACCENT)
-        }
-        panel.addView(progress, LinearLayout.LayoutParams(-1, padding * 2))
         val cancelled = AtomicBoolean()
-        val dialog = Dialogs.builder(activity)
-            .setTitle("Update wird geladen")
-            .setView(panel)
-            .setNegativeButton("Abbrechen") { _, _ -> cancelled.set(true) }
-            .create()
-        dialog.setOnCancelListener { cancelled.set(true) }
-        dialog.show()
-        activeDialog = dialog
+        activeCancellation = cancelled
+        uiState = UpdateDialogState.Downloading(c.versionName, c.notes, 0)
 
         worker.execute {
             val part = File(activity.cacheDir, "native-update.part")
@@ -203,10 +238,14 @@ internal class UpdateManager(private val activity: Activity) {
                                 if (total > c.size) throw IOException("Ungültige Dateigröße.")
                                 out.write(buffer, 0, length)
                                 digest.update(buffer, 0, length)
-                                val percent = (total * 100 / c.size).toInt()
+                                val percent = (total * 100 / c.size).toInt().coerceIn(0, 100)
                                 if (percent != previous) {
                                     previous = percent
-                                    main.post { if (alive()) progress.progress = percent }
+                                    main.post {
+                                        if (alive() && !cancelled.get()) {
+                                            uiState = UpdateDialogState.Downloading(c.versionName, c.notes, percent)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -225,22 +264,26 @@ internal class UpdateManager(private val activity: Activity) {
                 pending = ready
                 main.post {
                     busy = false
-                    dismissDownload()
-                    if (alive()) {
+                    activeCancellation = null
+                    if (uiState is UpdateDialogState.Downloading) uiState = null
+                    if (alive() && !cancelled.get()) {
                         install()
+                    } else {
+                        pending = null
+                        ready.delete()
                     }
                 }
             } catch (e: Exception) {
                 part.delete()
                 main.post {
                     busy = false
-                    dismissDownload()
+                    activeCancellation = null
                     if (alive() && !cancelled.get()) {
-                        Dialogs.builder(activity)
-                            .setTitle("Update nicht installiert")
-                            .setMessage(e.message ?: "Der Download ist fehlgeschlagen.")
-                            .setPositiveButton("OK", null)
-                            .show()
+                        uiState =
+                            UpdateDialogState.Error(
+                                message = e.message ?: "Der Download ist fehlgeschlagen.",
+                                duringDownload = true,
+                            )
                     }
                 }
             }
@@ -268,22 +311,27 @@ internal class UpdateManager(private val activity: Activity) {
         if (actual.any { it !in expectedList }) throw IOException("Die Signatur stimmt nicht überein.")
     }
 
+    private fun openInstallSettings() {
+        if (Build.VERSION.SDK_INT < 26) return
+        waitingPermission = true
+        try {
+            activity.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${activity.packageName}"),
+                )
+            )
+        } catch (_: ActivityNotFoundException) {
+            waitingPermission = false
+            uiState = UpdateDialogState.InstallPermission(openSettingsFailed = true)
+        }
+    }
+
     private fun install() {
         val apk = pending
         if (apk == null || !apk.exists()) return
         if (Build.VERSION.SDK_INT >= 26 && !activity.packageManager.canRequestPackageInstalls()) {
-            waitingPermission = true
-            try {
-                activity.startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:${activity.packageName}"),
-                    )
-                )
-            } catch (_: ActivityNotFoundException) {
-                waitingPermission = false
-                toast("Erlaube cinekano in den Geräte-Einstellungen die Installation von Apps.")
-            }
+            uiState = UpdateDialogState.InstallPermission(openSettingsFailed = false)
             return
         }
         try {
@@ -296,38 +344,242 @@ internal class UpdateManager(private val activity: Activity) {
             install.clipData = ClipData.newRawUri("cinekano Update", uri)
             activity.startActivity(install)
             pending = null
+            uiState = null
         } catch (_: Exception) {
-            toast("Die Installation konnte nicht geöffnet werden.")
+            uiState =
+                UpdateDialogState.Error(
+                    message = "Die Installation konnte nicht geöffnet werden.",
+                    duringDownload = true,
+                )
         }
     }
 
     fun resumeInstall() {
         if (waitingPermission) {
             waitingPermission = false
-            if (Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()) install()
-            else toast("Die Installation wurde nicht erlaubt.")
+            if (Build.VERSION.SDK_INT < 26 || activity.packageManager.canRequestPackageInstalls()) {
+                install()
+            } else {
+                uiState = UpdateDialogState.InstallPermission(openSettingsFailed = false)
+            }
+        }
+    }
+
+    @Composable
+    fun DialogContent(en: Boolean) {
+        val state = uiState ?: return
+        fun tr(de: String, english: String) = if (en) english else de
+
+        when (state) {
+            UpdateDialogState.Checking -> {
+                CinekanoDialogShell(
+                    title = tr("Nach Updates suchen", "Checking for updates"),
+                    subtitle = tr("Aktuelle Version: ${BuildConfig.VERSION_NAME}", "Current version: ${BuildConfig.VERSION_NAME}"),
+                    icon = Icons.Rounded.SystemUpdate,
+                    onDismiss = ::dismissUi,
+                    buttons = {
+                        ModernDialogSecondaryButton(tr("Im Hintergrund", "Hide"), onClick = ::dismissUi)
+                    },
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(28.dp),
+                            color = Ocean,
+                            strokeWidth = 3.dp,
+                        )
+                        Text(
+                            text = tr("Verbindung zum Update-Kanal wird hergestellt...", "Connecting to release feed..."),
+                            color = Color.White.copy(alpha = 0.88f),
+                            fontSize = 14.sp,
+                        )
+                    }
+                }
+            }
+
+            UpdateDialogState.NotConfigured -> {
+                CinekanoDialogShell(
+                    title = tr("Updates", "Updates"),
+                    subtitle = tr("Version ${BuildConfig.VERSION_NAME}", "Version ${BuildConfig.VERSION_NAME}"),
+                    icon = Icons.Rounded.SystemUpdate,
+                    onDismiss = ::dismissUi,
+                    buttons = { ModernDialogPrimaryButton("OK", onClick = ::dismissUi) },
+                ) {
+                    Text(
+                        text =
+                            tr(
+                                "Der Update-Kanal ist in dieser Ausgabe noch nicht aktiviert.",
+                                "The update channel is not enabled in this build yet.",
+                            ),
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
+
+            UpdateDialogState.UpToDate -> {
+                CinekanoDialogShell(
+                    title = tr("Alles aktuell", "Up to date"),
+                    subtitle = tr("Version ${BuildConfig.VERSION_NAME}", "Version ${BuildConfig.VERSION_NAME}"),
+                    icon = Icons.Rounded.CheckCircle,
+                    onDismiss = ::dismissUi,
+                    buttons = {
+                        ModernDialogSecondaryButton(tr("Erneut prüfen", "Check again")) {
+                            check(true)
+                        }
+                        ModernDialogPrimaryButton("OK", onClick = ::dismissUi)
+                    },
+                ) {
+                    Surface(
+                        color = Ocean.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Ocean.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text =
+                                tr(
+                                    "Du nutzt bereits die neueste verfügbare Ausgabe von CINEKANO.",
+                                    "You are already using the latest available edition of CINEKANO.",
+                                ),
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            modifier = Modifier.padding(14.dp),
+                        )
+                    }
+                }
+            }
+
+            is UpdateDialogState.Downloading -> {
+                val versionLabel =
+                    if (state.version.isNotBlank()) "v${state.version}" else tr("Neue Version", "New version")
+                CinekanoDialogShell(
+                    title = tr("Update wird geladen", "Downloading update"),
+                    subtitle = "$versionLabel · ${state.percent}%",
+                    icon = Icons.Rounded.SystemUpdate,
+                    dismissible = false,
+                    onDismiss = ::cancelDownload,
+                    buttons = {
+                        ModernDialogSecondaryButton(
+                            label = tr("Abbrechen", "Cancel"),
+                            onClick = ::cancelDownload,
+                        )
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(
+                            text =
+                                tr(
+                                    "Das Paket wird vor der Installation kryptografisch geprüft.",
+                                    "The package is verified before installation.",
+                                ),
+                            color = Muted,
+                            fontSize = 13.sp,
+                        )
+                        LinearProgressIndicator(
+                            progress = { (state.percent / 100f).coerceIn(0f, 1f) },
+                            modifier =
+                                Modifier.fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50)),
+                            color = Ocean,
+                            trackColor = Color.White.copy(alpha = 0.1f),
+                        )
+                        if (state.notes.isNotBlank()) {
+                            Surface(
+                                color = Color.White.copy(alpha = 0.04f),
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Text(
+                                    text = state.notes,
+                                    color = Color.White.copy(alpha = 0.85f),
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp,
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .heightIn(max = 180.dp)
+                                            .verticalScroll(rememberScrollState())
+                                            .padding(12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            is UpdateDialogState.Error -> {
+                val errorTint = MaterialTheme.colorScheme.error
+                CinekanoDialogShell(
+                    title =
+                        if (state.duringDownload) tr("Update nicht installiert", "Update not installed")
+                        else tr("Prüfung fehlgeschlagen", "Check failed"),
+                    icon = Icons.Rounded.ErrorOutline,
+                    iconTint = errorTint,
+                    onDismiss = ::dismissUi,
+                    buttons = {
+                        ModernDialogSecondaryButton(tr("Schließen", "Close"), onClick = ::dismissUi)
+                        ModernDialogPrimaryButton(tr("Erneut versuchen", "Try again")) {
+                            uiState = null
+                            check(true)
+                        }
+                    },
+                ) {
+                    Text(
+                        text =
+                            if (en && !state.duringDownload) "Could not check for updates right now."
+                            else state.message,
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
+
+            is UpdateDialogState.InstallPermission -> {
+                CinekanoDialogShell(
+                    title = tr("Berechtigung erforderlich", "Permission required"),
+                    subtitle = tr("App-Installation erlauben", "Allow app installation"),
+                    icon = Icons.Rounded.Security,
+                    onDismiss = ::dismissUi,
+                    buttons = {
+                        ModernDialogSecondaryButton(tr("Später", "Later"), onClick = ::dismissUi)
+                        if (!state.openSettingsFailed) {
+                            ModernDialogPrimaryButton(tr("Einstellungen öffnen", "Open settings")) {
+                                openInstallSettings()
+                            }
+                        }
+                    },
+                ) {
+                    Text(
+                        text =
+                            tr(
+                                "Erlaube CINEKANO in den Geräte-Einstellungen die Installation unbekannter Apps, um das heruntergeladene Update abzuschließen.",
+                                "Allow CINEKANO to install unknown apps in device settings to finish installing the downloaded update.",
+                            ),
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                    )
+                }
+            }
         }
     }
 
     private fun alive(): Boolean = !closed && !activity.isFinishing && !activity.isDestroyed
 
-    private fun toast(message: String) {
-        Toast.makeText(activity, message, Toast.LENGTH_LONG).show()
-    }
-
-    private fun dismissDownload() {
-        activeDialog?.let {
-            try {
-                it.dismiss()
-            } catch (_: IllegalArgumentException) {
-            }
-            activeDialog = null
-        }
-    }
-
     fun close() {
         closed = true
-        dismissDownload()
+        activeCancellation?.set(true)
         worker.shutdownNow()
         main.removeCallbacksAndMessages(null)
     }

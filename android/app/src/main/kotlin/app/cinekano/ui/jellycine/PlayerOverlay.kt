@@ -283,11 +283,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
         Row(
             modifier =
                 Modifier.align(Alignment.Center).padding(horizontal = if (compact) 0.dp else 32.dp),
-            horizontalArrangement =
-                Arrangement.spacedBy(
-                    if (compact) 4.dp
-                    else if (canPlayPreviousEpisode || canPlayNextEpisode) 22.dp else 32.dp
-                ),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 22.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (canPlayPreviousEpisode) {
@@ -299,6 +295,8 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                         modifier = Modifier.size(42.dp),
                     )
                 }
+            } else {
+                Spacer(modifier = Modifier.size(size))
             }
 
             IconButton(onClick = onSeekBackward, modifier = Modifier.size(size)) {
@@ -367,6 +365,8 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                         modifier = Modifier.size(42.dp),
                     )
                 }
+            } else {
+                Spacer(modifier = Modifier.size(size))
             }
         }
         Column(

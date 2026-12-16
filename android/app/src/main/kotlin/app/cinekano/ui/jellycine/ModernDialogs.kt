@@ -1,0 +1,403 @@
+package app.cinekano
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+@Composable
+internal fun CinekanoDialogShell(
+    title: String,
+    subtitle: String? = null,
+    icon: ImageVector = Icons.Rounded.Info,
+    iconTint: Color = Ocean,
+    dismissible: Boolean = true,
+    onDismiss: () -> Unit,
+    buttons: @Composable RowScope.() -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val tv = tvUi
+    Dialog(
+        onDismissRequest = { if (dismissible) onDismiss() },
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 440.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = if (tv) Color.Black else Color(0xFF111318),
+            border =
+                BorderStroke(
+                    width = 1.dp,
+                    color = if (tv) Color.White.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.12f),
+                ),
+            tonalElevation = 0.dp,
+            shadowElevation = 18.dp,
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(
+                        modifier =
+                            Modifier.size(42.dp)
+                                .background(iconTint.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = title,
+                            color = Color.White,
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(
+                                text = subtitle,
+                                color = Muted,
+                                fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
+                    if (dismissible) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.tvFocus(CircleShape),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close",
+                                tint = Muted,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+
+                Column(modifier = Modifier.fillMaxWidth(), content = content)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    content = buttons,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RowScope.ModernDialogPrimaryButton(
+    label: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = Ocean,
+                contentColor = Color.Black,
+                disabledContainerColor = Color.White.copy(alpha = 0.08f),
+                disabledContentColor = Color.White.copy(alpha = 0.35f),
+            ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.weight(1f).heightIn(min = 48.dp).tvFocus(shape),
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+internal fun RowScope.ModernDialogSecondaryButton(
+    label: String,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = shape,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
+        colors =
+            ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.White.copy(alpha = 0.04f),
+                contentColor = Color.White.copy(alpha = 0.9f),
+            ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.weight(1f).heightIn(min = 48.dp).tvFocus(shape),
+    ) {
+        Text(
+            text = label,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+internal fun ModernPhoneDialogs(m: PhoneModel) {
+    when (val dialog = m.dialog) {
+        null -> Unit
+        is PhoneDialog.Info -> ModernInfoDialog(dialog) { m.dialog = null }
+        is PhoneDialog.Confirm -> ModernConfirmDialog(m, dialog) { m.dialog = null }
+        is PhoneDialog.Choices -> ModernChoicesDialog(m, dialog) { m.dialog = null }
+        is PhoneDialog.CollectionPicker -> ModernCollectionPickerDialog(m, dialog) { m.dialog = null }
+        is PhoneDialog.EditCollection -> ModernEditCollectionDialog(m, dialog) { m.dialog = null }
+        is PhoneDialog.HomeCollectionPicker -> {
+            val title =
+                m.tr(
+                    if (dialog.catalog == "anime") "Anime-Sammlungen" else "Serien-Sammlungen",
+                    if (dialog.catalog == "anime") "Anime collections" else "Series collections",
+                )
+            val subtitle =
+                m.tr(
+                    "Tippe auf eine Sammlung, um sie auf der Startseite anzuzeigen oder auszublenden.",
+                    "Tap a collection to show or hide it on your home screen.",
+                )
+            CinekanoDialogShell(
+                title = title,
+                subtitle = subtitle,
+                icon = Icons.Rounded.Bookmarks,
+                onDismiss = { m.dialog = null },
+                buttons = {
+                    ModernDialogPrimaryButton(
+                        label = m.tr("Fertig", "Done"),
+                        modifier = Modifier.testTag("home_collection_picker_done"),
+                    ) {
+                        m.dialog = null
+                    }
+                },
+            ) {
+                HomeCollectionPickerContent(m, dialog.catalog)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModernInfoDialog(dialog: PhoneDialog.Info, onDismiss: () -> Unit) {
+    CinekanoDialogShell(
+        title = dialog.title,
+        icon = Icons.Rounded.Info,
+        onDismiss = onDismiss,
+        buttons = { ModernDialogPrimaryButton("OK", onClick = onDismiss) },
+    ) {
+        Surface(
+            color = Color.White.copy(alpha = 0.04f),
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = dialog.message,
+                color = Color.White.copy(alpha = 0.88f),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(14.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ModernConfirmDialog(
+    m: PhoneModel,
+    dialog: PhoneDialog.Confirm,
+    onDismiss: () -> Unit,
+) {
+    CinekanoDialogShell(
+        title = dialog.title,
+        icon = Icons.Rounded.HelpOutline,
+        onDismiss = onDismiss,
+        buttons = {
+            ModernDialogSecondaryButton(m.tr("Abbrechen", "Cancel"), onClick = onDismiss)
+            ModernDialogPrimaryButton(m.tr("Bestätigen", "Confirm")) {
+                onDismiss()
+                dialog.accept()
+            }
+        },
+    ) {
+        Text(
+            text = dialog.message,
+            color = Color.White.copy(alpha = 0.88f),
+            fontSize = 14.sp,
+            lineHeight = 20.sp,
+        )
+    }
+}
+
+@Composable
+private fun ModernChoicesDialog(
+    m: PhoneModel,
+    dialog: PhoneDialog.Choices,
+    onDismiss: () -> Unit,
+) {
+    val tv = tvUi
+    val initialFocus = remember { FocusRequester() }
+    val initialIndex = dialog.selected.coerceIn(0, dialog.labels.lastIndex.coerceAtLeast(0))
+    val brandLabels = remember { PhoneBrand.entries.map { it.label } }
+    val isBrandChoices = dialog.labels == brandLabels
+    val headerIcon =
+        when {
+            isBrandChoices -> Icons.Rounded.Palette
+            dialog.title.contains("Sprache", ignoreCase = true) ||
+                dialog.title.contains("language", ignoreCase = true) -> Icons.Rounded.Translate
+            else -> Icons.Rounded.Tune
+        }
+
+    CinekanoDialogShell(
+        title = dialog.title,
+        icon = headerIcon,
+        onDismiss = onDismiss,
+        buttons = { ModernDialogSecondaryButton(m.tr("Schließen", "Close"), onClick = onDismiss) },
+    ) {
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .heightIn(max = 380.dp)
+                    .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            dialog.labels.forEachIndexed { index, label ->
+                val selected = index == dialog.selected
+                val shape = RoundedCornerShape(14.dp)
+                val select = {
+                    onDismiss()
+                    dialog.choose(index)
+                }
+                val brand = if (isBrandChoices) PhoneBrand.entries.getOrNull(index) else null
+                val interactive =
+                    if (tv) {
+                        Modifier
+                            .then(if (index == initialIndex) Modifier.focusRequester(initialFocus) else Modifier)
+                            .tvFocus(shape)
+                            .tvFocusAction(select)
+                    } else {
+                        Modifier.clickable(onClick = select)
+                    }
+
+                Surface(
+                    shape = shape,
+                    color =
+                        if (selected) Ocean.copy(alpha = 0.14f)
+                        else Color.White.copy(alpha = 0.04f),
+                    border =
+                        BorderStroke(
+                            width = 1.dp,
+                            color =
+                                if (selected) Ocean.copy(alpha = 0.6f)
+                                else Color.White.copy(alpha = 0.08f),
+                        ),
+                    modifier =
+                        Modifier.fillMaxWidth()
+                            .heightIn(min = 52.dp)
+                            .clip(shape)
+                            .then(interactive),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (brand != null) {
+                            Box(
+                                modifier =
+                                    Modifier.size(22.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(brand.accent))
+                                        .border(2.dp, Color(brand.top), CircleShape),
+                            )
+                        }
+                        Text(
+                            text = label,
+                            color = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
+                            fontSize = 15.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Icon(
+                            imageVector =
+                                if (selected) Icons.Rounded.CheckCircle
+                                else Icons.Rounded.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (selected) Ocean else Muted,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+        }
+        if (tv && dialog.labels.isNotEmpty()) {
+            LaunchedEffect(dialog) { initialFocus.requestFocus() }
+        }
+    }
+}

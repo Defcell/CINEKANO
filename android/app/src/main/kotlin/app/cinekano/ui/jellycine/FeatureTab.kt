@@ -224,7 +224,11 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                             if (custom.isBlank()) metadata?.logo.orEmpty() else "",
                                         )
                                         Text(
-                                            full.label.ifBlank { item.label }.ifBlank { metadataBadgeLabel(metadata) },
+                                            heroMetadataLabel(
+                                                m.mediaBadgeLabel(),
+                                                metadata,
+                                                full.label.ifBlank { item.label },
+                                            ),
                                             color = Turquoise,
                                             fontSize = 13.sp,
                                             maxLines = 2,
@@ -349,12 +353,27 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryChipMenu(m, m.media, m::navigate)
-                PhoneBrandLogo(wide = true, modifier = Modifier.width(92.dp).height(24.dp))
-                IconButton(
-                    { profile = true },
-                    Modifier.size(34.dp).background(Color.White.copy(.14f), CircleShape),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"), tint = Turquoise)
+                    PhoneBrandLogo(wide = true, modifier = Modifier.width(96.dp).height(24.dp))
+                    IconButton(
+                        { profile = true },
+                        Modifier.size(48.dp).testTag("profile_button"),
+                    ) {
+                        Box(
+                            Modifier.size(34.dp).background(Color.White.copy(.14f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                Icons.Rounded.Person,
+                                m.tr("Profil", "Profile"),
+                                tint = Turquoise,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -387,16 +406,16 @@ private fun CategoryChipMenu(
     Box(modifier = modifier) {
         Row(
             modifier =
-                Modifier.clip(pillShape)
+                Modifier.minimumInteractiveComponentSize()
+                    .clip(pillShape)
                     .background(glassGradient)
                     .border(1.dp, glassBorder, pillShape)
                     .testTag("categories")
                     .clickable { expanded = true }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            PhoneBrandLogo(wide = false, modifier = Modifier.size(28.dp))
             Text(
                 text = m.categoryTitle(selectedCategory),
                 fontSize = 14.sp,
@@ -510,9 +529,6 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
                     Ocean,
                 ) {
                     open("notifications")
-                }
-                AccountActionRow(Icons.Rounded.CalendarMonth, m.tr("Kalender", "Calendar"), Ocean) {
-                    open("calendar")
                 }
                 if (m.signedIn) {
                     AccountActionRow(Icons.Rounded.ExitToApp, m.tr("Abmelden", "Sign out"), Ocean) {

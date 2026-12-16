@@ -64,7 +64,12 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("showAccount", false)) model.navigate("account")
         updates = UpdateManager(this)
         setContent {
-            CinekanoPhone(model, ::playEpisode) { updates?.check(true) }
+            CinekanoPhone(
+                m = model,
+                play = ::playEpisode,
+                updates = { updates?.check(true) },
+                updateDialog = { updates?.DialogContent(model.en) },
+            )
             LaunchedEffect(model.busy, model.home, model.failure) {
                 if (!model.busy && (model.home != null || model.failure != null)) startup?.ready()
             }

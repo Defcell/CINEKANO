@@ -1,6 +1,7 @@
 package app.cinekano.core
 
 import app.cinekano.core.Models.AccountPage
+import app.cinekano.core.Models.CalendarEpisode
 import app.cinekano.core.Models.Detail
 import app.cinekano.core.Models.EpisodePage
 import app.cinekano.core.Models.Home
@@ -16,6 +17,9 @@ interface CatalogSource {
 
     @Throws(IOException::class)
     fun home(force: Boolean): Home
+
+    @Throws(IOException::class)
+    fun calendar(): Map<String, List<CalendarEpisode>> = emptyMap()
 
     @Throws(IOException::class)
     fun browse(query: String, next: String): AccountPage

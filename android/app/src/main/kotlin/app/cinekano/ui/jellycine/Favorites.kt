@@ -11,12 +11,30 @@ import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
     if (header) item { CompactProfileHeader(m, m.tr("Meine Liste", "My list"), false) }
+    if (header && m.media != "movies" && m.accountActive) {
+        item {
+            PagePadding {
+                Tile(
+                    m.tr("Lokale Watchlist & Abos", "Local watchlist & subscriptions"),
+                    m.tr(
+                        "Vor der Anmeldung gespeicherte Titel ansehen",
+                        "View titles saved locally before signing in",
+                    ),
+                    "library",
+                    modifier = Modifier.testTag("my_list_local_button"),
+                ) {
+                    m.openLocalLibrary()
+                }
+            }
+        }
+    }
     item { FavoriteSection(m, "Watchlist", m.libraryItems) { m.openLibrary("watchlist") } }
     item {
         FavoriteSection(m, m.tr("Abos", "Following"), m.followedItems) {
@@ -47,6 +65,67 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+internal fun LazyListScope.localLibrary(m: PhoneModel) {
+    item {
+        PagePadding {
+            Title(
+                m.tr("Lokale Liste", "Local list"),
+                m.categoryTitle(m.media) +
+                    " · " +
+                    m.tr(
+                        "Lokal gespeicherte Watchlist & Abos",
+                        "Locally saved watchlist & subscriptions",
+                    ),
+            )
+        }
+    }
+    if (m.localWatchlistItems.isNotEmpty()) {
+        item {
+            FavoriteSection(m, "Watchlist", m.localWatchlistItems) {
+                m.openLocalLibrary("watchlist")
+            }
+        }
+    }
+    if (m.localFollowedItems.isNotEmpty()) {
+        item {
+            FavoriteSection(m, m.tr("Abos", "Subscriptions"), m.localFollowedItems) {
+                m.openLocalLibrary("subscribed")
+            }
+        }
+    }
+    if (m.localWatchlistItems.isEmpty() && m.localFollowedItems.isEmpty()) {
+        item {
+            Text(
+                m.tr("Keine lokal gespeicherten Titel", "No locally saved titles"),
+                Modifier.fillMaxWidth().padding(28.dp),
+                color = Muted,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+internal fun LazyListScope.localListAll(m: PhoneModel) {
+    heading(
+        when (m.kind) {
+            "subscribed" -> m.tr("Lokale Abos", "Local subscriptions")
+            else -> m.tr("Lokale Watchlist", "Local watchlist")
+        }
+    )
+    if (m.libraryItems.isEmpty()) {
+        item {
+            PagePadding {
+                Text(
+                    m.tr("Keine lokal gespeicherten Titel.", "No locally saved titles."),
+                    color = Muted,
+                )
+            }
+        }
+    } else {
+        grid(m.libraryItems, m)
     }
 }
 
@@ -103,7 +182,7 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
                         color = Muted,
                     )
                     if (m.media == "anime")
-                        Action(m.tr("Konto verbinden", "Connect account")) { m.navigate("login") }
+                        Action(m.tr("Konto verbinden", "Connect account")) { m.navigate("aniworld") }
                 }
             }
         }

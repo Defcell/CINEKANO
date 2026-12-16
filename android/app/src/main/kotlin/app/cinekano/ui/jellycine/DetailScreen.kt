@@ -39,16 +39,13 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                 if (tvUi || m.en) external?.title.orEmpty().ifBlank { anime.title }
                 else anime.title
             }
-        val categoryLabel =
-            when (m.media) {
-                "movies" -> m.tr("FILM", "MOVIE")
-                "series" -> m.tr("SERIE", "SERIES")
-                else -> "ANIME"
-            }
+        val categoryLabel = m.mediaBadgeLabel()
+        val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
         val quickStats = buildList {
             add(categoryLabel)
+            val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
+            if (yearText.isNotBlank()) add(yearText)
             if (external != null) {
-                if (external.year > 0) add(external.year.toString())
                 if (external.rating.isNotBlank()) add("★ ${external.rating}")
                 if (external.runtimeMinutes > 0) add("${external.runtimeMinutes} min")
             }

@@ -104,8 +104,8 @@ internal object PhoneMetadata {
         mode: DirectMetadataClient.Mode = DirectMetadataClient.Mode.HERO,
     ): MetadataClient.Artwork? {
         if (!enabled || anime.title.isBlank()) return null
-        val detailKey = "${DirectMetadataClient.Mode.DETAIL.name}#${anime.url}#$media#$en#$customTitle"
-        val key = "${mode.name}#${anime.url}#$media#$en#$customTitle"
+        val detailKey = "v2#${DirectMetadataClient.Mode.DETAIL.name}#${anime.url}#$media#$en#$customTitle"
+        val key = "v2#${mode.name}#${anime.url}#$media#$en#$customTitle"
 
         synchronized(cache) {
             if (mode != DirectMetadataClient.Mode.DETAIL) {
@@ -148,7 +148,7 @@ internal object PhoneMetadata {
                                 tmdbKey,
                                 watchmodeKey,
                                 HttpTransport(),
-                            ).lookup(names, type, year, en, mode)
+                            ).lookup(names, type, year, en, mode, allowDifferentYear = media == "anime")
                         }
                         val valid = artwork.takeIf(::hasUsefulData)
                         val entry = CachedEntry(valid)
@@ -212,10 +212,44 @@ internal fun metadataBadgeLabel(artwork: MetadataClient.Artwork?): String {
     val parts = buildList {
         if (artwork.year > 0) add(artwork.year.toString())
         if (artwork.rating.isNotBlank()) add("★ ${artwork.rating}")
-        if (artwork.genres.isNotEmpty() && isEmpty()) add(artwork.genres.first())
+        if (artwork.runtimeMinutes > 0) add("${artwork.runtimeMinutes} min")
+        artwork.genres.firstOrNull()?.let { add(it) }
     }
     return parts.joinToString(" · ")
 }
+
+internal fun heroMetadataLabel(
+    categoryLabel: String,
+    artwork: MetadataClient.Artwork?,
+    fallbackLabel: String,
+): String {
+    val parts = LinkedHashSet<String>()
+    if (categoryLabel.isNotBlank()) parts += categoryLabel
+    val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(fallbackLabel)?.value.orEmpty()
+    val year = artwork?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
+    if (year.isNotBlank()) parts += year
+    if (artwork != null && artwork.rating.isNotBlank()) parts += "★ ${artwork.rating}"
+    if (artwork != null && artwork.runtimeMinutes > 0) parts += "${artwork.runtimeMinutes} min"
+    val genres =
+        if (artwork != null && artwork.genres.isNotEmpty()) {
+            artwork.genres.take(2)
+        } else {
+            fallbackLabel
+                .split("·", ",")
+                .map { it.trim() }
+                .filter { it.isNotBlank() && it != year && !Regex("^\\d+$").matches(it) }
+                .take(2)
+        }
+    parts.addAll(genres)
+    return parts.joinToString(" · ")
+}
+
+internal fun PhoneModel.mediaBadgeLabel(): String =
+    when (media) {
+        "movies" -> tr("FILM", "MOVIE")
+        "series" -> tr("SERIE", "SERIES")
+        else -> "ANIME"
+    }
 
 @Composable
 internal fun catalogueDisplayTitle(model: PhoneModel, item: Anime): String {

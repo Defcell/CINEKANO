@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -237,20 +238,84 @@ private fun TvSidebarItem(
     }
 }
 
-internal fun Modifier.tvFocusAction(action: () -> Unit): Modifier = composed {
+internal fun Modifier.tvFocusAction(action: () -> Unit): Modifier =
+    tvFocusAction(action, null)
+
+internal fun Modifier.tvFocusAction(
+    action: () -> Unit,
+    onLongClick: (() -> Unit)?,
+): Modifier = composed {
     val latestAction by rememberUpdatedState(action)
+    val latestLongClick by rememberUpdatedState(onLongClick)
+    var longPressTriggered by remember { mutableStateOf(false) }
     this.onPreviewKeyEvent { event ->
         when (event.key) {
+            Key.Menu -> {
+                val longClick = latestLongClick
+                if (longClick != null) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        longClick()
+                    }
+                    true
+                } else {
+                    false
+                }
+            }
             Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
-                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) latestAction()
-                true
+                val longClick = latestLongClick
+                if (longClick == null) {
+                    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                        latestAction()
+                    }
+                    true
+                } else {
+                    when (event.type) {
+                        KeyEventType.KeyDown -> {
+                            if (event.nativeKeyEvent.repeatCount == 0) {
+                                longPressTriggered = false
+                            }
+                            val native = event.nativeKeyEvent
+                            val held = native.isLongPress || (
+                                native.repeatCount > 0 &&
+                                    native.eventTime - native.downTime >= android.view.ViewConfiguration.getLongPressTimeout()
+                                )
+                            if (held && !longPressTriggered) {
+                                longPressTriggered = true
+                                longClick()
+                            }
+                            true
+                        }
+                        KeyEventType.KeyUp -> {
+                            if (!longPressTriggered) {
+                                latestAction()
+                            }
+                            longPressTriggered = false
+                            true
+                        }
+                        else -> false
+                    }
+                }
             }
             else -> false
         }
     }.focusable().semantics {
         role = Role.Button
         onClick { latestAction(); true }
-    }.pointerInput(Unit) {
-        detectTapGestures { latestAction() }
+        if (latestLongClick != null) {
+            onLongClick {
+                latestLongClick?.invoke()
+                true
+            }
+        }
+    }.pointerInput(onLongClick != null) {
+        detectTapGestures(
+            onTap = { latestAction() },
+            onLongPress =
+                if (onLongClick != null) {
+                    { latestLongClick?.invoke() }
+                } else {
+                    null
+                },
+        )
     }
 }

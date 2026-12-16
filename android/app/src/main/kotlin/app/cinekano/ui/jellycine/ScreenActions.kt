@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -150,14 +151,17 @@ internal fun Tile(
     subtitle: String = "",
     icon: String = "chevron",
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    trailing: @Composable (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).alpha(if (enabled) 1f else .38f)) {
+    Box(modifier.fillMaxWidth().padding(bottom = 8.dp).alpha(if (enabled) 1f else .38f)) {
         app.cinekano.ui.jellycine.SettingsSection {
             app.cinekano.ui.jellycine.SettingsItem(
                 icon = { Glyph(icon, Ocean, null, Modifier.size(20.dp)) },
                 title = title,
                 subtitle = subtitle,
+                trailing = trailing,
                 onClick = if (enabled) onClick else null,
             )
         }
@@ -180,9 +184,7 @@ internal fun LazyListScope.heading(title: String, more: (() -> Unit)? = null) {
 
 @Composable
 internal fun Cover(anime: Anime, m: PhoneModel, modifier: Modifier = Modifier) {
-    val cardMeta =
-        if (m.media == "movies" || m.media == "series") cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
-        else null
+    val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
     app.cinekano.ui.jellycine.AnimatedCard(
         modifier = modifier,
         onClick = { m.openDetail(anime.url) },
@@ -230,174 +232,5 @@ internal fun LazyListScope.grid(list: List<Anime>, m: PhoneModel, columnCount: I
 
 @Composable
 internal fun PhoneDialogs(m: PhoneModel) {
-    when (val dialog = m.dialog) {
-        null -> Unit
-        is PhoneDialog.Info ->
-            AlertDialog(
-                onDismissRequest = { m.dialog = null },
-                title = { Text(dialog.title) },
-                text = {
-                    Text(
-                        dialog.message,
-                        Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
-                    )
-                },
-                confirmButton = { TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text("OK") } },
-            )
-        is PhoneDialog.Confirm ->
-            AlertDialog(
-                onDismissRequest = { m.dialog = null },
-                title = { Text(dialog.title) },
-                text = { Text(dialog.message) },
-                confirmButton = {
-                    TextButton(
-                        modifier = Modifier.tvFocus(CircleShape),
-                        onClick = {
-                            m.dialog = null
-                            dialog.accept()
-                        }
-                    ) {
-                        Text(m.tr("Bestätigen", "Confirm"))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text(m.tr("Abbrechen", "Cancel")) }
-                },
-            )
-        is PhoneDialog.Choices ->
-            AlertDialog(
-                onDismissRequest = { m.dialog = null },
-                title = { Text(dialog.title) },
-                text = {
-                    val tv = tvUi
-                    val initialFocus = remember { FocusRequester() }
-                    val initialIndex = dialog.selected.coerceIn(0, dialog.labels.lastIndex.coerceAtLeast(0))
-                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        dialog.labels.forEachIndexed { index, label ->
-                            val select = {
-                                m.dialog = null
-                                dialog.choose(index)
-                            }
-                            val row = Modifier.fillMaxWidth()
-                            Row(
-                                if (tv) row
-                                    .then(if (index == initialIndex) Modifier.focusRequester(initialFocus) else Modifier)
-                                    .tvFocus()
-                                    .tvFocusAction(select)
-                                    .heightIn(min = 48.dp)
-                                    .padding(horizontal = 8.dp)
-                                else row.clickable(onClick = select),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                RadioButton(index == dialog.selected, if (tv) null else select)
-                                Text(label, Modifier.padding(start = if (tv) 8.dp else 0.dp))
-                            }
-                        }
-                    }
-                    if (tv && dialog.labels.isNotEmpty()) {
-                        LaunchedEffect(dialog) { initialFocus.requestFocus() }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text(m.tr("Abbrechen", "Cancel")) }
-                },
-            )
-        is PhoneDialog.CollectionPicker ->
-            AlertDialog(
-                onDismissRequest = { m.dialog = null },
-                title = { Text(m.tr("Sammlungen", "Collections")) },
-                text = {
-                    Column(Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState())) {
-                        if (m.media == "series") {
-                            TextButton(onClick = { m.editCollection(null) }) {
-                                Text(m.tr("Neue Sammlung", "New collection"))
-                            }
-                        }
-                        dialog.collections.forEach { collection ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    collection.id in dialog.checked,
-                                    { on -> m.collectionMembership(dialog, collection.id, on) },
-                                    enabled = !m.actionBusy,
-                                )
-                                Text(collection.title)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text(m.tr("Fertig", "Done")) }
-                },
-            )
-        is PhoneDialog.EditCollection -> {
-            var name by remember(dialog.collection?.id) { mutableStateOf(dialog.details?.title ?: "") }
-            var description by remember(dialog.collection?.id) {
-                mutableStateOf(dialog.details?.description ?: "")
-            }
-            var public by remember(dialog.collection?.id) {
-                mutableStateOf(dialog.details?.isPublic ?: false)
-            }
-            AlertDialog(
-                onDismissRequest = { if (!m.actionBusy) m.dialog = null },
-                title = {
-                    Text(
-                        if (dialog.collection == null) m.tr("Neue Sammlung", "New collection")
-                        else m.tr("Sammlung bearbeiten", "Edit collection")
-                    )
-                },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        OutlinedTextField(
-                            name,
-                            { name = it.take(160) },
-                            label = { Text(m.tr("Name der Sammlung", "Collection name")) },
-                            singleLine = true,
-                        )
-                        OutlinedTextField(
-                            description,
-                            { description = it.take(500) },
-                            label = {
-                                Text(m.tr("Beschreibung (optional)", "Description (optional)"))
-                            },
-                            minLines = 2,
-                        )
-                        if (m.accountAnime) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(public, { public = it })
-                                Text(m.tr("Öffentlich sichtbar", "Publicly visible"))
-                            }
-                        }
-                        dialog.collection?.let { collection ->
-                            TextButton(
-                                onClick = { m.deleteCollection(collection) },
-                                enabled = !m.actionBusy,
-                            ) {
-                                Text(m.tr("Löschen", "Delete"))
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            m.saveCollection(
-                                dialog.collection,
-                                name.trim(),
-                                description.trim(),
-                                public,
-                            )
-                        },
-                        enabled = !m.actionBusy,
-                    ) {
-                        Text(m.tr("Speichern", "Save"))
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { m.dialog = null }, enabled = !m.actionBusy) {
-                        Text(m.tr("Abbrechen", "Cancel"))
-                    }
-                },
-            )
-        }
-    }
+    ModernPhoneDialogs(m)
 }

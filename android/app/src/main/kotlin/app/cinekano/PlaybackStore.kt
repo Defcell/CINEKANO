@@ -56,6 +56,7 @@ internal class PlaybackStore(context: Context, scope: String) {
             val metadata = seriesPrefs.edit()
                 .putString("last/$key", o.toString())
                 .putBoolean("started/${ContentIds.episodeKey(e.episode)}", true)
+                .remove("hidden-from-continue/$key")
             if (e.duration > 0 && e.position >= e.duration * 0.9) {
                 metadata.putBoolean("seen/${ContentIds.episodeKey(e.episode)}", true)
             }
@@ -126,7 +127,15 @@ internal class PlaybackStore(context: Context, scope: String) {
             val k = ContentIds.seriesKey(entry.series.ifBlank { entry.episode })
             latest.putIfAbsent(k, entry)
         }
-        return latest.values.sortedByDescending { it.updated }
+        return latest.filterKeys { !seriesPrefs.getBoolean("hidden-from-continue/$it", false) }
+            .values.sortedByDescending { it.updated }
+    }
+
+    fun hideFromContinue(episodeUrl: String) {
+        val key = ContentIds.seriesKey(episodeUrl)
+        if (key.isNotBlank()) {
+            seriesPrefs.edit().putBoolean("hidden-from-continue/$key", true).apply()
+        }
     }
 
     fun all(): List<Entry> {

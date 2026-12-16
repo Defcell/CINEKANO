@@ -140,6 +140,8 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     ) {
                         host.previous()
                     }
+                } else {
+                    Spacer(Modifier.size(48.dp))
                 }
                 TvPlaybackButton(
                     Icons.Filled.Replay10,
@@ -172,6 +174,8 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     TvPlaybackButton(Icons.Filled.Refresh, host.tr("Erneut versuchen", "Retry")) {
                         host.next()
                     }
+                } else {
+                    Spacer(Modifier.size(48.dp))
                 }
             }
             Row(

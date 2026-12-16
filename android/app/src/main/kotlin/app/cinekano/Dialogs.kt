@@ -12,14 +12,14 @@ internal object Dialogs {
                 dialog.setOnShowListener {
                     dialog.window?.let { window ->
                         val surface = GradientDrawable().apply {
-                            setColor(0xff141414.toInt())
+                            setColor(0xff111318.toInt())
                             cornerRadius = 24f * context.resources.displayMetrics.density
-                            setStroke(1, 0xff30303a.toInt())
+                            setStroke(1, 0xff282c36.toInt())
                         }
                         window.setBackgroundDrawable(surface)
                     }
                     val density = context.resources.displayMetrics.density
-                    val accent = Appearance.current(context).primary
+                    val accent = PhoneBrand.read(context).accent
                     for (which in intArrayOf(
                         AlertDialog.BUTTON_POSITIVE,
                         AlertDialog.BUTTON_NEGATIVE,

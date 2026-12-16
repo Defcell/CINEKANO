@@ -18,7 +18,12 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit) {
+internal fun CinekanoPhone(
+    m: PhoneModel,
+    play: PlayEpisode,
+    updates: () -> Unit,
+    updateDialog: @Composable () -> Unit = {},
+) {
     val context = LocalContext.current
     CinekanoTheme(m.phoneBrand) {
         Surface(
@@ -83,6 +88,8 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                                                 }
                                                 "listAll" -> listAll(m)
                                                 "library" -> library(m)
+                                                "localLibrary" -> localLibrary(m)
+                                                "localListAll" -> localListAll(m)
                                                 "collection" -> collection(m)
                                                 "community" -> community(m)
                                                 "calendar" -> calendar(m)
@@ -98,7 +105,8 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                                                         m,
                                                     )
                                                 }
-                                                "login" -> item { LoginForm(m) }
+                                                "login",
+                                                "aniworld" -> item { AniWorldAccount(m) }
                                                 "account" ->
                                                     item { PagePadding { Settings(m, updates) } }
                                             }
@@ -115,6 +123,7 @@ internal fun CinekanoPhone(m: PhoneModel, play: PlayEpisode, updates: () -> Unit
                 }
             }
             PhoneDialogs(m)
+            updateDialog()
             LaunchedEffect(m.notice) {
                 if (m.notice.isNotBlank()) {
                     Toast.makeText(context, m.notice, Toast.LENGTH_LONG).show()

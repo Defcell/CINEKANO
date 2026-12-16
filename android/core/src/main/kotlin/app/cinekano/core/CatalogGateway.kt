@@ -1,6 +1,7 @@
 package app.cinekano.core
 
 import app.cinekano.core.Models.AccountPage
+import app.cinekano.core.Models.CalendarEpisode
 import app.cinekano.core.Models.Detail
 import app.cinekano.core.Models.EpisodePage
 import app.cinekano.core.Models.Home
@@ -33,6 +34,9 @@ class CatalogGateway(
 
             @Throws(IOException::class)
             override fun home(force: Boolean): Home = site.home(force)
+
+            @Throws(IOException::class)
+            override fun calendar(): Map<String, List<CalendarEpisode>> = site.calendar()
 
             @Throws(IOException::class)
             override fun browse(query: String, next: String): AccountPage = AccountPage(

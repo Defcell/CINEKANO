@@ -117,9 +117,11 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                                 title = artwork?.title.orEmpty().ifBlank { item.title },
                                 logo = artwork?.logo.orEmpty(),
                             )
-                            val heroLabel = m.featuredInfo[item.url]?.label.orEmpty()
-                                .ifBlank { item.label }
-                                .ifBlank { metadataBadgeLabel(artwork) }
+                            val heroLabel = heroMetadataLabel(
+                                m.mediaBadgeLabel(),
+                                artwork,
+                                m.featuredInfo[item.url]?.label.orEmpty().ifBlank { item.label },
+                            )
                             if (heroLabel.isNotBlank()) Text(heroLabel, color = Muted)
                         }
                     }
@@ -185,7 +187,10 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Image(
                     painterResource(R.drawable.brand_wordmark),
                     "CINEKANO",

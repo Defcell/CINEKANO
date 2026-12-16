@@ -49,6 +49,8 @@ internal sealed interface PhoneDialog {
         val collections: List<AnimeCollection>,
         val checked: Set<Long>,
     ) : PhoneDialog
+
+    data class HomeCollectionPicker(val catalog: String) : PhoneDialog
 }
 
 /** Retained state and existing data contracts; never retains a password in saved state. */
@@ -69,16 +71,18 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         get() = media == "series" || accountAnime
 
     private val communityModels = mutableMapOf<String, CommunityModel>()
+    fun communityFor(catalog: String) =
+        communityModels.getOrPut(catalog) {
+            CommunityModel(
+                catalog,
+                localCollections,
+                gateways.publicCollections(catalog),
+                viewModelScope,
+            )
+        }
+
     val community
-        get() =
-            communityModels.getOrPut(media) {
-                CommunityModel(
-                    media,
-                    localCollections,
-                    gateways.publicCollections(media),
-                    viewModelScope,
-                )
-            }
+        get() = communityFor(media)
 
     fun browseCommunity(saved: Boolean = false) {
         if (media == "movies") return
@@ -95,37 +99,39 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     private var homeCollectionRevision by mutableIntStateOf(0)
 
-    private fun collectionFlagKey(kind: String): String {
-        val scope = if (media == "anime" && accountAnime) accountSnapshot() else "local"
-        return "tv_collections_${media}_${scope}_$kind"
+    private fun collectionFlagKey(catalog: String, kind: String): String {
+        val scope = if (catalog == "anime" && signedIn) accountSnapshot() else "local"
+        return "tv_collections_${catalog}_${scope}_$kind"
     }
 
-    private fun collectionFlags(kind: String): Set<String> {
+    private fun collectionFlags(catalog: String, kind: String): Set<String> {
         @Suppress("UNUSED_VARIABLE")
         val revision = homeCollectionRevision
-        return prefs.getStringSet(collectionFlagKey(kind), emptySet()).orEmpty()
+        return prefs.getStringSet(collectionFlagKey(catalog, kind), emptySet()).orEmpty()
     }
 
-    private fun toggleCollectionFlag(kind: String, key: String) {
-        val flags = collectionFlags(kind)
+    private fun toggleCollectionFlag(catalog: String, kind: String, key: String) {
+        val flags = collectionFlags(catalog, kind)
         prefs.edit().putStringSet(
-            collectionFlagKey(kind),
+            collectionFlagKey(catalog, kind),
             if (key in flags) flags - key else flags + key,
         ).apply()
         homeCollectionRevision++
     }
 
-    fun ownCollectionFavorite(id: Long) = "own:$id" in collectionFlags("favorites")
+    fun ownCollectionFavorite(id: Long) = "own:$id" in collectionFlags(media, "favorites")
 
     fun toggleOwnCollectionFavorite(id: Long) {
         val key = "own:$id"
-        if (ownCollectionFavorite(id) && key in collectionFlags("home")) toggleCollectionFlag("home", key)
-        toggleCollectionFlag("favorites", key)
+        if (ownCollectionFavorite(id) && key in collectionFlags(media, "home")) {
+            toggleCollectionFlag(media, "home", key)
+        }
+        toggleCollectionFlag(media, "favorites", key)
     }
 
-    fun homeCollectionPinned(key: String) = key in collectionFlags("home")
+    fun homeCollectionPinned(catalog: String, key: String) = key in collectionFlags(catalog, "home")
 
-    fun toggleHomeCollection(key: String) = toggleCollectionFlag("home", key)
+    fun toggleHomeCollection(catalog: String, key: String) = toggleCollectionFlag(catalog, "home", key)
 
     suspend fun favoriteHomeCollections(
         catalog: String,
@@ -134,7 +140,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) {
             val own = when {
                 catalog == "series" -> localCollections.all()
-                catalog == "anime" && accountAnime && ownFavorites.isNotEmpty() -> site.collections()
+                catalog == "anime" && signedIn && ownFavorites.isNotEmpty() -> site.collections()
                 else -> emptyList()
             }
             own.filter { "own:${it.id}" in ownFavorites }
@@ -142,7 +148,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 localCollections.saved(catalog).map { HomeCollection(it.url, it.title, publicEntry = it) }
         }
 
-    fun ownHomeFavorites() = collectionFlags("favorites")
+    fun ownHomeFavorites(catalog: String = media) = collectionFlags(catalog, "favorites")
 
     suspend fun homeCollectionTitles(catalog: String, entry: HomeCollection): List<Anime> =
         withContext(Dispatchers.IO) {
@@ -150,7 +156,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 entry.publicEntry != null -> gateways.publicCollections(catalog).items(entry.publicEntry, "").items
                 entry.ownId == null -> emptyList()
                 catalog == "series" -> localCollections.items(entry.ownId)
-                catalog == "anime" && accountAnime -> site.collectionItems(entry.ownId).items
+                catalog == "anime" && signedIn -> site.collectionItems(entry.ownId).items
                 else -> emptyList()
             }
         }
@@ -288,6 +294,18 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var libraryItems by mutableStateOf<List<Anime>>(emptyList())
         private set
 
+    var homeWatchlist by mutableStateOf<List<Anime>>(emptyList())
+        private set
+
+    var homeSubscriptions by mutableStateOf<List<Anime>>(emptyList())
+        private set
+
+    var localWatchlistItems by mutableStateOf<List<Anime>>(emptyList())
+        private set
+
+    var localFollowedItems by mutableStateOf<List<Anime>>(emptyList())
+        private set
+
     var collections by mutableStateOf<List<AnimeCollection>>(emptyList())
         private set
 
@@ -321,6 +339,15 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var calendar by mutableStateOf<Map<String, List<CalendarEpisode>>>(emptyMap())
         private set
 
+    var calendarSelectedDay by mutableStateOf("")
+        private set
+
+    var randomBusy by mutableStateOf(false)
+        private set
+
+    private var calendarAt = 0L
+    private val calendarCache = mutableMapOf<String, Pair<Long, Map<String, List<CalendarEpisode>>>>()
+
     var dialog by mutableStateOf<PhoneDialog?>(null)
     var revision by mutableIntStateOf(0)
         private set
@@ -343,12 +370,26 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     val signedIn
         get() = (app as CinekanoApp).accountScopeSnapshot() != "guest"
 
+    fun localScopeFor(catalog: String = media): String =
+        if (catalog == "anime") "guest" else "local_$catalog"
+
+    fun accountSignedInFor(catalog: String = media): Boolean =
+        when (catalog) {
+            "anime" -> signedIn
+            "series" -> false // Ready for s.to sign-in with the same schema
+            else -> false
+        }
+
+    val accountActive
+        get() = accountSignedInFor(media)
+
     val accountAnime
-        get() = media == "anime" && signedIn
+        get() = media == "anime" && accountSignedInFor("anime")
 
     val scope
         get() =
-            if (media == "anime") (app as CinekanoApp).accountScopeSnapshot() else "local_$media"
+            if (media == "anime" && accountSignedInFor("anime")) (app as CinekanoApp).accountScopeSnapshot()
+            else localScopeFor(media)
 
     val app: Application
         get() = getApplication()
@@ -488,6 +529,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         history = emptyList()
         followedItems = emptyList()
         libraryItems = emptyList()
+        homeWatchlist = emptyList()
+        homeSubscriptions = emptyList()
         collections = emptyList()
         notifications = emptyList()
         collection = null
@@ -523,7 +566,11 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             kind = "watchlist"
             collection = null
             collections = emptyList()
-            feed = "recommendations"
+            feed = if (media == "movies") "recommendations" else "calendar"
+            val cachedCal = calendarCache[media]
+            calendar = cachedCal?.second ?: emptyMap()
+            calendarAt = cachedCal?.first ?: 0L
+            calendarSelectedDay = ""
             movieIndexJob?.cancel()
             movieIndexEpoch++
             searchLoading = false
@@ -547,9 +594,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             "movies",
             "series" -> loadHome(false)
             "discover" ->
-                when (feed) {
-                    "favorites" -> loadFavorites()
-                    "watched" -> loadHistory()
+                when {
+                    feed == "watched" -> loadHistory()
+                    media == "anime" || media == "series" -> {
+                        if (feed != "calendar") feed = "calendar"
+                        loadCalendar(false)
+                    }
                     else -> loadHome(false)
                 }
             "search" -> {
@@ -557,9 +607,14 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 loadGenres()
             }
             "library" -> loadFavorites()
+            "localLibrary" -> {
+                val localScope = localScopeFor(media)
+                localWatchlistItems = Library(app, localScope, false).all()
+                localFollowedItems = Library(app, localScope, true).all()
+            }
             "listAll" -> loadLibrary()
             "collection" -> collection?.let { openCollection(it) }
-            "calendar" -> load({ site.calendar() }) { calendar = it }
+            "calendar" -> loadCalendar(true)
             "notifications" -> {
                 notifications = SubscriptionFeed(app, scope).notices()
                 SubscriptionFeed(app, scope).read()
@@ -591,8 +646,16 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             navigate(if (origin == "detail") "home" else origin)
             return true
         }
-        if (route == "login") {
+        if (route == "login" || route == "aniworld") {
             navigate("account")
+            return true
+        }
+        if (route == "localListAll") {
+            navigate("localLibrary")
+            return true
+        }
+        if (route == "localLibrary") {
+            navigate("library")
             return true
         }
         if (route == "listAll") {
@@ -616,7 +679,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             "home",
             "movies",
             "series" -> loadHome(true)
-            "discover" -> selectFeed(feed)
+            "discover" ->
+                if ((media == "anime" || media == "series") && feed != "watched") loadCalendar(true)
+                else selectFeed(feed)
             "search" -> loadCatalog(true)
             "library" -> loadFavorites()
             "listAll" -> loadLibrary()
@@ -653,12 +718,104 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     val categoryArtwork = mutableStateMapOf<String, String>()
-    var feed by mutableStateOf("recommendations")
+    var feed by mutableStateOf("calendar")
         private set
 
     fun selectFeed(value: String) {
         feed = value
+        if (value == "calendar") calendarSelectedDay = ""
         navigate("discover")
+    }
+
+    fun selectCalendarDay(day: String) {
+        calendarSelectedDay = day
+    }
+
+    private fun loadCalendar(force: Boolean) {
+        val sourceId = media
+        val selected = source
+        val cached = calendarCache[sourceId]
+        val currentCal = if (calendar.isNotEmpty()) calendar else cached?.second.orEmpty()
+        val currentAt = if (calendar.isNotEmpty()) calendarAt else cached?.first ?: 0L
+        val now = SystemClock.elapsedRealtime()
+        if (!force && currentCal.isNotEmpty() && now - currentAt < 300_000L) {
+            calendar = currentCal
+            calendarAt = currentAt
+            return
+        }
+        if (currentCal.isEmpty() || force) {
+            load({ selected.calendar() }) {
+                val ts = SystemClock.elapsedRealtime()
+                calendarCache[sourceId] = ts to it
+                if (media == sourceId) {
+                    calendar = it
+                    calendarAt = ts
+                }
+            }
+        } else {
+            calendar = currentCal
+            calendarAt = currentAt
+            val page = epoch
+            viewModelScope.launch {
+                try {
+                    val result = withContext(Dispatchers.IO) { selected.calendar() }
+                    val ts = SystemClock.elapsedRealtime()
+                    calendarCache[sourceId] = ts to result
+                    if (page == epoch && media == sourceId) {
+                        calendar = result
+                        calendarAt = ts
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+
+    fun openRandomTitle() {
+        if (randomBusy) return
+        val sourceId = media
+        val current = source
+        val page = epoch
+        val cachedHome = home?.shelves?.flatMap { it.items }.orEmpty()
+        randomBusy = true
+        viewModelScope.launch {
+            try {
+                val pool = withContext(Dispatchers.IO) {
+                    val items = when (sourceId) {
+                        "anime" -> site.catalog(false)
+                        else -> try {
+                            current.browse("", "").items.ifEmpty { cachedHome }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            cachedHome
+                        }
+                    }
+                    items.distinctBy { ContentIds.seriesKey(it.url) }
+                }
+                if (sourceId != media || page != epoch) return@launch
+                val currentKey = ContentIds.seriesKey(detailUrl)
+                val candidates = if (pool.size > 1 && currentKey.isNotBlank()) {
+                    pool.filter { ContentIds.seriesKey(it.url) != currentKey }.ifEmpty { pool }
+                } else {
+                    pool
+                }
+                val picked = candidates.randomOrNull()
+                if (picked != null && picked.url.isNotBlank()) {
+                    openDetail(picked.url)
+                } else {
+                    notice = tr("Gerade kein Zufallstitel gefunden.", "No random title found right now.")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (sourceId == media && page == epoch) notice = message(error)
+            } finally {
+                randomBusy = false
+            }
+        }
     }
 
     var shelfIndex by mutableIntStateOf(0)
@@ -672,12 +829,41 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     private fun loadHome(force: Boolean) {
         val selected = source
+        loadHomeLists()
         load({ selected.home(force) }) {
             home = it
             it.featured.firstOrNull()?.let { item ->
                 categoryArtwork[media] = item.backdrop.ifBlank { item.poster }
             }
             if (media == "anime") loadHistory()
+        }
+    }
+
+    private fun loadHomeLists() {
+        val sourceId = media
+        if (!accountSignedInFor(sourceId)) {
+            val localScope = localScopeFor(sourceId)
+            homeWatchlist = Library(app, localScope, false).all()
+            homeSubscriptions = Library(app, localScope, true).all()
+            return
+        }
+        val page = epoch
+        val realm = scope
+        viewModelScope.launch {
+            try {
+                val (watchlist, subscribed) =
+                    withContext(Dispatchers.IO) {
+                        site.accountList("watchlist", "", null).items to
+                            site.accountList("subscribed", "", null).items
+                    }
+                if (page == epoch && sourceId == media && realm == scope) {
+                    homeWatchlist = watchlist
+                    homeSubscriptions = subscribed
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -868,22 +1054,73 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         navigate("listAll")
     }
 
+    fun openAniWorldLibrary(value: String) {
+        if (media != "anime") {
+            media = "anime"
+            kind = "watchlist"
+            collection = null
+            collections = emptyList()
+            feed = "calendar"
+            val cachedCal = calendarCache["anime"]
+            calendar = cachedCal?.second ?: emptyMap()
+            calendarAt = cachedCal?.first ?: 0L
+            calendarSelectedDay = ""
+            movieIndexJob?.cancel()
+            movieIndexEpoch++
+            searchLoading = false
+            searchError = false
+            shown = 48
+            home = null
+            catalog = emptyList()
+            query = savedQueries[media].orEmpty()
+            searchTerm = query
+            selectedGenre = savedGenres[media].orEmpty()
+            genres = emptyList()
+            catalogNext = ""
+            detail = null
+            seasons = emptyList()
+            heroIndex = 0
+        }
+        openLibrary(value)
+    }
+
+    fun openLocalLibrary(value: String? = null) {
+        val localScope = localScopeFor(media)
+        localWatchlistItems = Library(app, localScope, false).all()
+        localFollowedItems = Library(app, localScope, true).all()
+        if (value == null) {
+            navigate("localLibrary")
+        } else {
+            kind = value
+            libraryItems = if (value == "subscribed") localFollowedItems else localWatchlistItems
+            nextPage = ""
+            navigate("localListAll")
+        }
+    }
+
     private fun loadFavorites() {
         kind = "watchlist"
         libraryItems = emptyList()
         followedItems = emptyList()
         nextPage = ""
-        if (accountAnime) {
+        val localScope = localScopeFor(media)
+        localWatchlistItems = Library(app, localScope, false).all()
+        localFollowedItems = Library(app, localScope, true).all()
+        if (accountActive) {
             load({
                 site.accountList("watchlist", "", null).items to
                     site.accountList("subscribed", "", null).items
             }) { (watchlist, followed) ->
                 libraryItems = watchlist
                 followedItems = followed
+                homeWatchlist = watchlist
+                homeSubscriptions = followed
             }
         } else {
-            libraryItems = Library(app, scope, false).all()
-            followedItems = Library(app, scope, true).all()
+            libraryItems = localWatchlistItems
+            followedItems = localFollowedItems
+            homeWatchlist = localWatchlistItems
+            homeSubscriptions = localFollowedItems
         }
     }
 
@@ -1053,7 +1290,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun toggle(follow: Boolean) {
         val anime = detail?.anime ?: return
-        if (accountAnime) {
+        if (accountActive) {
             mutate(block = { site.toggleSeries(anime, follow) }) { on ->
                 if (follow) {
                     following = on
@@ -1063,17 +1300,19 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 } else {
                     watchlisted = on
                 }
+                loadHomeLists()
             }
         } else {
-            val local = Library(app, scope, follow)
+            val local = Library(app, localScopeFor(media), follow)
             local.toggle(anime)
             if (follow) {
                 following = local.contains(anime.url)
-                SubscriptionFeed(app, scope).reset(anime.url)
+                SubscriptionFeed(app, localScopeFor(media)).reset(anime.url)
                 if (media == "anime") checkFeed(true)
             } else {
                 watchlisted = local.contains(anime.url)
             }
+            loadHomeLists()
             revision++
         }
     }
@@ -1087,7 +1326,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             },
         ) {
             clearPrivate()
-            navigate("home")
+            navigate("aniworld")
             checkFeed(true)
         }
     }
@@ -1122,6 +1361,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         site.language(if (en) "en" else "de")
         catalog = emptyList()
         home = null
+        calendarCache.clear()
+        calendar = emptyMap()
+        calendarAt = 0L
         revision++
         navigate(route)
     }
@@ -1263,6 +1505,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         } else {
             revision++
             if (media == "anime" && route == "home" && home != null) loadHistory()
+            if (route in listOf("home", "movies", "series")) loadHomeLists()
         }
         checkFeed(false)
     }
@@ -1323,6 +1566,21 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         withContext(Dispatchers.IO) { site.postComment(episodeId, text, hide, realm) }
 
     fun continueEntries() = PlaybackStore(app, scope).latestBySeries().take(12)
+
+    fun removeContinueEntry(entry: PlaybackStore.Entry) {
+        val label = displayTitle(entry.series, entry.seriesTitle.ifBlank { entry.title })
+        val realm = scope
+        dialog = PhoneDialog.Confirm(
+            tr("Aus Weiterschauen entfernen?", "Remove from Continue watching?"),
+            tr(
+                "„$label“ wird aus „Weiterschauen“ entfernt.",
+                "\"$label\" will be removed from Continue watching.",
+            ),
+        ) {
+            PlaybackStore(app, realm).hideFromContinue(entry.episode)
+            revision++
+        }
+    }
 
     fun lastEpisode() =
         detail?.let { data ->

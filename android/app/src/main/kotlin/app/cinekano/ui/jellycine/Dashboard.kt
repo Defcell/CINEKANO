@@ -2,11 +2,15 @@
 package app.cinekano
 
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -15,9 +19,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,11 +39,21 @@ import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.Episode
 
-private val hiddenHistoryShelf =
-    Regex("zuletzt (?:an)?gesehen|recently watched", RegexOption.IGNORE_CASE)
+private val hiddenHomeShelves =
+    Regex(
+        "zuletzt (?:an)?gesehen|recently watched|continue watching|weiterschauen|new (?:episodes )?(?:in|to|from) (?:your )?subscriptions?|neu(?:e folgen)? (?:in|bei|zu|aus) (?:deinen )?abos?|^(?:(?:your|deine)\\s+)?(?:watchlist|subscriptions?|abos)$",
+        RegexOption.IGNORE_CASE,
+    )
+private val trendingShelfTitle =
+    Regex("(?:angesagt|trending|beliebt|popular|top\\s*10|top\\s*16)", RegexOption.IGNORE_CASE)
+private val freshShelfTitle =
+    Regex(
+        "^(?:neu\\s+hinzugef[üu]gt|neu\\s+(?:auf|bei)\\s+(?:aniworld|cinekano)|new\\s+on\\s+(?:aniworld|cinekano)|recently\\s+added)$",
+        RegexOption.IGNORE_CASE,
+    )
 private val plainShelfTitle =
     Regex(
-        "^(?:angesagt|trending|neu (?:hinzugefügt|auf)|new on|recently added)",
+        "^(?:angesagt|trending|neu (?:hinzugefügt|auf|bei)|new on|recently added)",
         RegexOption.IGNORE_CASE,
     )
 
@@ -65,9 +88,6 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                         Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
                     }
                 }
-            discover && m.feed == "favorites" -> {
-                library(m, header = false)
-            }
             discover && m.feed == "watched" -> {
                 item { PagePadding { ContinueCards(m, play) } }
                 if (m.historyLoading) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
@@ -82,6 +102,9 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                     item {
                         PagePadding { Text(m.tr("Noch keine Wiedergaben", "No playback history")) }
                     }
+            }
+            discover && (m.media == "anime" || m.media == "series") -> {
+                discoverCalendar(m)
             }
             data != null -> {
                 if (m.media == "anime" && m.site.homeStale()) {
@@ -100,28 +123,54 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                 }
 
                 if (!discover) {
+                    if (m.homeWatchlist.isNotEmpty()) {
+                        item {
+                            FavoriteSection(m, "Watchlist", m.homeWatchlist) {
+                                m.openLibrary("watchlist")
+                            }
+                        }
+                    }
+                    if (m.homeSubscriptions.isNotEmpty()) {
+                        item {
+                            FavoriteSection(m, m.tr("Abos", "Subscriptions"), m.homeSubscriptions) {
+                                m.openLibrary("subscribed")
+                            }
+                        }
+                    }
                     item { PagePadding { ContinueCards(m, play) } }
                     item { HomeCollectionShelves(m) }
                 }
 
                 data.shelves.forEachIndexed { index, shelf ->
-                    if (!hiddenHistoryShelf.containsMatchIn(shelf.title)) {
+                    val rawTitle = shelf.title.trim()
+                    if (!hiddenHomeShelves.containsMatchIn(rawTitle)) {
+                        val isTrending = !discover && trendingShelfTitle.containsMatchIn(rawTitle)
                         val name =
-                            when (shelf.title) {
-                                "Angesagt" -> m.tr("Angesagt", "Trending")
-                                "Neu hinzugefügt",
-                                "Neu auf AniWorld",
-                                "New on AniWorld" -> m.tr("Neu hinzugefügt", "Recently added")
-                                else -> shelf.title.replace("AniWorld", "CINEKANO")
+                            when {
+                                trendingShelfTitle.containsMatchIn(rawTitle) ->
+                                    m.tr("Angesagt", "Trending")
+                                freshShelfTitle.containsMatchIn(rawTitle) ->
+                                    m.tr("Neu bei CINEKANO", "New on CINEKANO")
+                                else -> rawTitle.replace("AniWorld", "CINEKANO", ignoreCase = true)
                             }
-                        item {
-                            FavoriteSection(
-                                m,
-                                name,
-                                shelf.items,
-                                showArrow = !plainShelfTitle.containsMatchIn(name),
-                            ) {
-                                m.showShelf(index, name)
+                        if (isTrending) {
+                            item {
+                                TrendingSection(
+                                    m = m,
+                                    title = name,
+                                    items = shelf.items.take(if (m.media == "movies") 16 else 10),
+                                )
+                            }
+                        } else {
+                            item {
+                                FavoriteSection(
+                                    m,
+                                    name,
+                                    shelf.items,
+                                    showArrow = !plainShelfTitle.containsMatchIn(name),
+                                ) {
+                                    m.showShelf(index, name)
+                                }
                             }
                         }
                     }
@@ -137,15 +186,27 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
     val revision = m.revision
     val entries = m.continueEntries()
     if (entries.isEmpty()) return
-    Text(
-        m.tr("Weiterschauen", "Continue watching"),
-        Modifier.padding(top = 22.dp, bottom = 12.dp),
-        fontSize = 21.sp,
-        fontWeight = FontWeight.Bold,
-    )
+    val haptics = LocalHapticFeedback.current
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 22.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            m.tr("Weiterschauen", "Continue watching"),
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
+            m.tr("Gedrückt halten zum Entfernen", "Hold to remove"),
+            color = Muted,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 2.dp),
+        )
+    }
 
     LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(entries) { entry ->
+        items(entries, key = { it.series.ifBlank { it.episode } }) { entry ->
             val onClick = {
                 play(
                     Episode(entry.title, entry.episode, "", ""),
@@ -155,6 +216,10 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                     entry.seriesTitle,
                 )
             }
+            val onLongClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                m.removeContinueEntry(entry)
+            }
             val itemName = m.displayTitle(entry.series, entry.seriesTitle.ifBlank { entry.title })
             val numbers = Regex("/staffel-([0-9]+)/episode-([0-9]+)").find(entry.episode)
             val label =
@@ -163,11 +228,12 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
             val metadataText = label + " · ${entry.position / 60000} min"
             Column(modifier = Modifier.width(200.dp).height(180.dp)) {
                 ShelfImageCard(
-                    modifier = Modifier.width(200.dp).height(120.dp),
+                    modifier = Modifier.width(200.dp).height(120.dp).testTag("continue_card"),
                     shape = RoundedCornerShape(12.dp),
                     colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                     onClick = onClick,
+                    onLongClick = onLongClick,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Artwork(
@@ -242,6 +308,179 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
 }
 
 @Composable
+internal fun TrendingSection(
+    m: PhoneModel,
+    title: String,
+    items: List<Anime>,
+) {
+    if (items.isEmpty()) return
+    val topCount = if (m.media == "movies") 16 else 10
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Surface(
+                color = Ocean.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(50),
+                border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
+            ) {
+                Text(
+                    text = "TOP $topCount",
+                    color = Ocean,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+            }
+        }
+
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            itemsIndexed(items, key = { index, item -> "${item.url}#$index" }) { index, item ->
+                TrendingRankCard(m = m, item = item, rank = index + 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendingRankCard(m: PhoneModel, item: Anime, rank: Int) {
+    val cardMeta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
+    val displayName = catalogueDisplayTitle(m, item)
+    val metadataText = metadataBadgeLabel(cardMeta).ifBlank { item.label }
+    val rankText = rank.toString()
+    val rankFontSize = if (rank >= 10) 42.sp else 48.sp
+    val rankBrush =
+        if (rank <= 3) {
+            Brush.verticalGradient(listOf(Color.White, Ocean))
+        } else {
+            Brush.verticalGradient(listOf(Color.White, Color(0xFFB3BECB)))
+        }
+
+    Column(modifier = Modifier.width(134.dp).height(222.dp)) {
+        Box(modifier = Modifier.width(134.dp).height(172.dp)) {
+            ShelfImageCard(
+                modifier =
+                    Modifier.align(Alignment.TopEnd)
+                        .width(116.dp)
+                        .height(168.dp)
+                        .testTag("trending_card_$rank"),
+                shape = RoundedCornerShape(13.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                onClick = { m.openDetail(item.url) },
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Artwork(
+                        if (m.media == "series" && item.poster.contains("/backdrop/")) ""
+                        else item.poster,
+                        null,
+                        Modifier.fillMaxSize(),
+                        anime = item,
+                        site = m.site,
+                        source = m.artworkSource(),
+                        fallbackUrl = cardMeta?.poster.orEmpty(),
+                        media = m.media,
+                        en = m.en,
+                    )
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(72.dp)
+                                .align(Alignment.BottomStart)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                                    )
+                                )
+                    )
+                }
+            }
+
+            Box(
+                modifier =
+                    Modifier.align(Alignment.BottomStart)
+                        .padding(start = 1.dp, bottom = 0.dp),
+            ) {
+                Text(
+                    text = rankText,
+                    style =
+                        TextStyle(
+                            color = Color.Black.copy(alpha = 0.94f),
+                            fontSize = rankFontSize,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-2.5).sp,
+                            drawStyle = Stroke(width = 9f, join = StrokeJoin.Round),
+                        ),
+                )
+                Text(
+                    text = rankText,
+                    style =
+                        TextStyle(
+                            brush = rankBrush,
+                            fontSize = rankFontSize,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-2.5).sp,
+                            shadow =
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.75f),
+                                    offset = Offset(0f, 3f),
+                                    blurRadius = 8f,
+                                ),
+                        ),
+                )
+            }
+        }
+
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(48.dp)
+                    .padding(start = 18.dp, top = 4.dp, end = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = displayName,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 15.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (metadataText.isNotEmpty()) {
+                Text(
+                    text = metadataText,
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 internal fun FavoriteSection(
     m: PhoneModel,
     title: String,
@@ -264,7 +503,7 @@ internal fun FavoriteSection(
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (showArrow) {
-                IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp).tvFocus(CircleShape)) {
+                IconButton(onClick = onViewAllClick, modifier = Modifier.size(48.dp).tvFocus(CircleShape)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = m.tr("Alle anzeigen", "View all"),
@@ -289,8 +528,8 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
     val modifier = Modifier
     val landscapeLayout = category != null
     val cardMeta =
-        if (item != null && (m.media == "movies" || m.media == "series")) {
-            cardMetadata(item, m.media, m.en)
+        if (item != null) {
+            cardMetadata(item, m.media, m.en, m.customTitle(item.url))
         } else {
             null
         }
@@ -366,7 +605,7 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    val metadataText = item.label.ifBlank { metadataBadgeLabel(cardMeta) }
+                    val metadataText = metadataBadgeLabel(cardMeta).ifBlank { item.label }
                     if (metadataText.isNotEmpty()) {
                         Text(
                             text = metadataText,
@@ -385,6 +624,7 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShelfImageCard(
     modifier: Modifier,
@@ -392,10 +632,28 @@ private fun ShelfImageCard(
     colors: CardColors,
     elevation: CardElevation,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (tvUi) {
-        Card(modifier.tvFocus(shape).tvFocusAction(onClick), shape, colors, elevation, content = content)
+        Card(
+            modifier.tvFocus(shape).tvFocusAction(onClick, onLongClick),
+            shape,
+            colors,
+            elevation,
+            content = content,
+        )
+    } else if (onLongClick != null) {
+        Card(
+            modifier =
+                modifier
+                    .clip(shape)
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            shape = shape,
+            colors = colors,
+            elevation = elevation,
+            content = content,
+        )
     } else {
         Card(
             onClick,
