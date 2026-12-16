@@ -1,3 +1,5 @@
+<img width="1920" height="1080" alt="CINEKANO-Intro" src="https://github.com/user-attachments/assets/cfcbdab2-89fc-426c-8a87-7eaf456a22e2" />
+
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
 Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
@@ -17,6 +19,22 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
   <a href="#quellcode">Quellcode</a> ·
   <a href="https://github.com/Defcell/CINEKANO/issues">Probleme melden</a>
 </p>
+
+## Preview
+
+### 📱 Android-Smartphone
+
+| Startseite | Titeldetails | Suche & Genres |
+| :---: | :---: | :---: |
+| <img src="https://github.com/user-attachments/assets/7348bbae-6232-4321-a479-47ca6a80e92e" width="210" /> | <img src="https://github.com/user-attachments/assets/b154a8f1-8460-49a8-b231-c4ff88faefbb" width="210" /> | <img src="https://github.com/user-attachments/assets/e3de7a6a-97e9-41d4-92aa-ec6e9ac7109f" width="210" /> |
+
+### 📺 Android TV & Fire TV
+
+| Startseite | **Titeldetails** |
+| :---: | :---: |
+| <img src="https://github.com/user-attachments/assets/6e4b4ce6-1920-4270-a943-8099b3666484" width="430" /> | <img src="https://github.com/user-attachments/assets/70310c1a-2b99-462c-a846-eeb67e68b353" width="430" /> |
+| **Vollbild-Player** | **Suche & Genres** |
+| <img src="https://github.com/user-attachments/assets/96d76397-1cc1-4cb9-b204-bbc28b12c1ec" width="430" /> | <img src="https://github.com/user-attachments/assets/4bf607f9-d21f-4d76-a1e0-4c2e70e14167" width="430" /> |
 
 ## Downloads
 | Ausgabe | Voraussetzung | Paketkennung | Downloader code |
