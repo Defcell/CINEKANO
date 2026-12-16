@@ -30,9 +30,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Anime
 import kotlinx.coroutines.delay
 
@@ -113,15 +111,15 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         label = "tv_hero_text",
                     ) { item ->
                         val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url))
+                        LaunchedEffect(item.url) { m.prepareFeatured(item) }
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                m.displayTitle(item.url, artwork?.title.orEmpty().ifBlank { item.title }),
-                                fontSize = 34.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                            HeroTitle(
+                                title = artwork?.title.orEmpty().ifBlank { item.title },
+                                logo = artwork?.logo.orEmpty(),
                             )
-                            val heroLabel = item.label.ifBlank { metadataBadgeLabel(artwork) }
+                            val heroLabel = m.featuredInfo[item.url]?.label.orEmpty()
+                                .ifBlank { item.label }
+                                .ifBlank { metadataBadgeLabel(artwork) }
                             if (heroLabel.isNotBlank()) Text(heroLabel, color = Muted)
                         }
                     }

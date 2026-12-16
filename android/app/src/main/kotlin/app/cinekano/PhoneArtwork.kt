@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -253,24 +254,28 @@ internal fun Glyph(name: String, tint: Color, description: String?, modifier: Mo
 
 @Composable
 internal fun HeroTitle(title: String, logo: String) {
-    val bitmap by produceState<Bitmap?>(null, logo) {
-        if (logo.isNotBlank()) value = PhoneArtwork.load(logo, 700)
+    val tv = tvUi
+    // Tie the bitmap to its URL so a previous title cannot leave its logo behind.
+    val image = key(logo) {
+        val bitmap by produceState<Bitmap?>(null) {
+            if (logo.isNotBlank()) value = PhoneArtwork.load(logo, 700)
+        }
+        bitmap
     }
-    val image = bitmap
     if (image != null) {
         Image(
             image.asImageBitmap(),
             title,
-            Modifier.fillMaxWidth(0.82f).height(96.dp),
+            Modifier.fillMaxWidth(if (tv) 0.9f else 0.82f).height(if (tv) 88.dp else 96.dp),
             contentScale = ContentScale.Fit,
-            alignment = Alignment.Center,
+            alignment = if (tv) Alignment.CenterStart else Alignment.Center,
         )
     } else {
         Text(
             title,
-            fontSize = 32.sp,
+            fontSize = if (tv) 34.sp else 32.sp,
             fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
+            textAlign = if (tv) TextAlign.Start else TextAlign.Center,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

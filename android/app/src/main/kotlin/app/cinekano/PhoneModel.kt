@@ -25,7 +25,6 @@ import java.io.IOException
 import java.util.Locale
 
 internal sealed interface PhoneDialog {
-    data class EditTitle(val url: String, val original: String) : PhoneDialog
 
     data class Info(val title: String, val message: String) : PhoneDialog
 
@@ -156,24 +155,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
-    private var titlesRevision by mutableIntStateOf(0)
-
-    fun customTitle(url: String): String {
-        @Suppress("UNUSED_VARIABLE")
-        val revision = titlesRevision
-        return CustomTitles.get(app, url)
-    }
+    fun customTitle(url: String): String = CustomTitles.get(app, url)
 
     fun displayTitle(url: String, original: String): String =
         customTitle(url).ifBlank { original }
 
     fun displayTitle(item: Anime): String = displayTitle(item.url, item.title)
-
-    fun saveCustomTitle(url: String, name: String) {
-        CustomTitles.set(app, url, name)
-        titlesRevision++
-        dialog = null
-    }
 
     fun artworkSource() = source
 

@@ -109,7 +109,14 @@ internal object PhoneMetadata {
 
         synchronized(cache) {
             if (mode != DirectMetadataClient.Mode.DETAIL) {
-                cache[detailKey]?.takeIf { isFresh(it) && it.artwork != null }?.let { return it.artwork }
+                cache[detailKey]?.let { detail ->
+                    val artwork = detail.artwork
+                    if (artwork != null && isFresh(detail) &&
+                        (mode != DirectMetadataClient.Mode.HERO || artwork.logo.isNotBlank())
+                    ) {
+                        return artwork
+                    }
+                }
             }
             cache[key]?.takeIf(::isFresh)?.let { return it.artwork }
         }

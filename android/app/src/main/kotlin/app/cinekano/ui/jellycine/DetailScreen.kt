@@ -174,11 +174,6 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                     )
                 }
             }
-            if (tvUi) {
-                Tile(m.tr("Eigener Titel", "Custom title"), title) {
-                    m.dialog = PhoneDialog.EditTitle(anime.url, anime.title)
-                }
-            }
             if (effectiveDescription.isNotBlank()) {
                 Text(
                     m.tr("Beschreibung", "Description"),

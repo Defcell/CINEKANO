@@ -45,7 +45,7 @@ Die App benötigt Internetzugang. Welche Titel, Streams und Qualitäten verfügb
 
 CINEKANO verwendet die Paketkennungen `app.cinekano` und `app.cinekano.tv`. Mit diesen Kennungen und dem neuen Signierschlüssel werden beide Ausgaben separat von den früheren Builds installiert. Android übernimmt vorhandene lokale Daten dabei nicht automatisch. Die frühere AniWorld-App bleibt eine separate Installation.
 
-Der Quellstand 2.0.2 ergänzt weiche Highlight-Übergänge, ein dreispaltiges Suchraster und kompaktere Player-Titel. Verfügbare Updates werden automatisch geladen und geprüft; die Installation muss am Gerät bestätigt werden. [Änderungen in 2.0.1](docs/RELEASE-NOTES-2.0.1.md)
+Die TV-Ausgabe ab 2.0.2 zeigt Titelgrafiken in den Highlights von Anime, Filmen und Serien. CINEKANO lädt und prüft verfügbare Updates automatisch. Die Installation wird am Gerät bestätigt.
 
 ## Quellcode
 

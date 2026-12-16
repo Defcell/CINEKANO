@@ -22,13 +22,4 @@ internal object CustomTitles {
             prefs.getString(key, null)?.takeIf(String::isNotBlank)
         }.orEmpty()
     }
-
-    fun set(context: Context, url: String, name: String) {
-        val keys = keys(url)
-        val primary = keys.firstOrNull() ?: return
-        val editor = context.getSharedPreferences(STORE, Context.MODE_PRIVATE).edit()
-        keys.forEach { editor.remove(it) }
-        if (name.isNotBlank()) editor.putString(primary, name.trim())
-        editor.apply()
-    }
 }
