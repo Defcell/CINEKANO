@@ -1,5 +1,6 @@
 package app.cinekano
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -105,7 +106,7 @@ private fun CollectionRow(m: PhoneModel, entry: Entry, open: Boolean) {
                 subtitle = subtitle,
                 onClick = if (open) ({ model.open(entry) }) else null,
                 trailing = {
-                    IconToggleButton(selected, { model.toggle(entry) }, Modifier.tvFocus()) {
+                    IconToggleButton(selected, { model.toggle(entry) }, Modifier.tvFocus(CircleShape)) {
                         Icon(
                             if (selected) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             if (selected) m.tr("Aus Favoriten entfernen", "Remove favorite")

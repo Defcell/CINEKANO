@@ -8,8 +8,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import app.cinekano.tvFocus
@@ -20,10 +25,14 @@ import app.cinekano.tvUi
 internal fun SettingsSection(
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (tvUi) {
+        Column(Modifier.fillMaxWidth(), content = content)
+        return
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        border = if (tvUi) null else BorderStroke(
+        border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
         ),
@@ -47,22 +56,32 @@ internal fun SettingsItem(
     trailing: @Composable (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
-    val clickableModifier = if (onClick != null) {
-        if (tvUi) Modifier.tvFocus(RoundedCornerShape(12.dp)).tvFocusAction {
-            if (!isLoading) onClick()
-        } else Modifier.clickable { if (!isLoading) onClick() }
-    } else Modifier
+    val tv = tvUi
+    val shape = RoundedCornerShape(12.dp)
+    var focused by remember { mutableStateOf(false) }
+    val clickableModifier = when {
+        onClick == null || isLoading -> Modifier
+        tv -> Modifier
+            .onFocusChanged { focused = it.isFocused }
+            .then(
+                if (focused) Modifier.background(accentColor.copy(alpha = 0.12f), shape)
+                else Modifier
+            )
+            .tvFocus(shape)
+            .tvFocusAction(onClick)
+        else -> Modifier.clickable(onClick = onClick)
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(clickableModifier)
-            .padding(horizontal = if (tvUi) 10.dp else 16.dp, vertical = if (tvUi) 6.dp else 14.dp),
+            .padding(horizontal = if (tv) 10.dp else 16.dp, vertical = if (tv) 6.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(if (tvUi) 32.dp else 42.dp)
+                .size(if (tv) 32.dp else 42.dp)
                 .background(
                     color = if (isDestructive)
                         MaterialTheme.colorScheme.error.copy(alpha = 0.1f)
@@ -75,7 +94,7 @@ internal fun SettingsItem(
             icon()
         }
 
-        Spacer(modifier = Modifier.width(if (tvUi) 10.dp else 14.dp))
+        Spacer(modifier = Modifier.width(if (tv) 10.dp else 14.dp))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(

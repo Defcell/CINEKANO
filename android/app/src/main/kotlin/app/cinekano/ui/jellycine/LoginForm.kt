@@ -1,6 +1,7 @@
 // Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
 package app.cinekano
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -96,7 +97,10 @@ internal fun LoginForm(m: PhoneModel) {
                         if (isPasswordVisible) VisualTransformation.None
                         else PasswordVisualTransformation(),
                     trailingIcon = {
-                        IconButton(onClick = { isPasswordVisible = !isPasswordVisible }) {
+                        IconButton(
+                            onClick = { isPasswordVisible = !isPasswordVisible },
+                            modifier = Modifier.tvFocus(CircleShape),
+                        ) {
                             Icon(
                                 imageVector =
                                     if (isPasswordVisible) Icons.Rounded.VisibilityOff
@@ -123,7 +127,7 @@ internal fun LoginForm(m: PhoneModel) {
                 Button(
                     onClick = onLogin,
                     enabled = !isBusy && username.isNotBlank() && password.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    modifier = Modifier.fillMaxWidth().height(50.dp).tvFocus(RoundedCornerShape(14.dp)),
                     shape = RoundedCornerShape(14.dp),
                     colors =
                         ButtonDefaults.buttonColors(

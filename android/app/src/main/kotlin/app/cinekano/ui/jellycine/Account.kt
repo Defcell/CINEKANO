@@ -134,6 +134,16 @@ internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
 
 @Composable
 internal fun Settings(m: PhoneModel, updates: () -> Unit) {
+    val maxWidth = if (tvUi) Modifier.widthIn(max = 520.dp) else Modifier
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(maxWidth.fillMaxWidth()) {
+            SettingsContent(m, updates)
+        }
+    }
+}
+
+@Composable
+private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
     Text(
         m.tr("Einstellungen", "Settings"),
         Modifier.fillMaxWidth(),

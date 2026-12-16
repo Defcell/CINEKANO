@@ -89,6 +89,7 @@ internal fun CompactProfileHeader(m: PhoneModel, title: String, insets: Boolean 
                     .then(if (insets) Modifier.statusBarsPadding() else Modifier)
                     .padding(end = 16.dp, top = 15.dp)
                     .size(34.dp)
+                    .tvFocus(CircleShape)
                     .background(Color.White.copy(.14f), CircleShape),
         ) {
             Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"), tint = Color.White)
@@ -115,11 +116,11 @@ internal fun DiscoverFeedPills(m: PhoneModel, feed: String, onFeedChange: (Strin
             .forEach { (tab, label) ->
                 val selected = feed == tab
                 Surface(
-                    shape = RoundedCornerShape(999.dp),
+                    shape = CircleShape,
                     color = if (tvUi) {
                         if (selected) Ocean else Color.Black
                     } else if (selected) Ocean else Panel,
-                    modifier = Modifier.tvFocus().clickable { onFeedChange(tab) },
+                    modifier = Modifier.tvFocus(CircleShape).clickable { onFeedChange(tab) },
                 ) {
                     Text(
                         text = label,

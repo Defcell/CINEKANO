@@ -142,11 +142,11 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                                 title,
                             )
                         },
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp),
                     )
                 }
                 if (m.canEditCollections) {
-                    IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(), enabled = !m.actionBusy) {
+                    IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(CircleShape), enabled = !m.actionBusy) {
                         Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
                     }
                 }
@@ -195,7 +195,7 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                         maxLines = if (expanded) Int.MAX_VALUE else 4,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.tvFocus()) {
+                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.tvFocus(CircleShape)) {
                         Text(
                             if (expanded) m.tr("Weniger lesen", "Read less")
                             else m.tr("Mehr lesen", "Read more"),
@@ -256,7 +256,10 @@ private fun DetailPlayActionButton(
             if (isPartiallyWatched) {
                 LinearProgressIndicator(
                     progress = { resumeProgress.coerceIn(0f, 1f) },
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(.8f).height(2.dp),
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = 6.dp)
+                        .fillMaxWidth(.72f)
+                        .height(2.dp),
                     color = Ocean,
                 )
             }

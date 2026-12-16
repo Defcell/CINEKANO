@@ -205,33 +205,36 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     .padding(start = 48.dp, end = 48.dp, bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                LinearProgressIndicator(
-                    progress = {
-                        if (duration == 0L) 0f else (position.toFloat() / duration).coerceIn(0f, 1f)
-                    },
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .height(4.dp)
-                            .tvFocus()
-                            .onPreviewKeyEvent {
-                                if (duration <= 0L || it.type != KeyEventType.KeyDown) false
-                                else
-                                    when (it.key) {
-                                        Key.DirectionLeft -> {
-                                            seek(-10000)
-                                            true
-                                        }
-                                        Key.DirectionRight -> {
-                                            seek(10000)
-                                            true
-                                        }
-                                        else -> false
-                                    }
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .height(20.dp)
+                        .tvFocus(CircleShape)
+                        .onPreviewKeyEvent {
+                            if (duration <= 0L || it.type != KeyEventType.KeyDown) false
+                            else when (it.key) {
+                                Key.DirectionLeft -> {
+                                    seek(-10000)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    seek(10000)
+                                    true
+                                }
+                                else -> false
                             }
-                            .focusable(),
-                    color = Ocean,
-                    trackColor = Muted,
-                )
+                        }
+                        .focusable(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (duration == 0L) 0f else (position.toFloat() / duration).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(4.dp),
+                        color = Ocean,
+                        trackColor = Muted,
+                    )
+                }
                 Text("${tvTime(position)} / ${tvTime(duration)}", fontSize = 13.sp)
             }
         }

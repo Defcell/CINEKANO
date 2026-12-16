@@ -180,7 +180,7 @@ internal fun SearchBar(
                 }
 
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(24.dp).tvFocus()) {
+                    IconButton(onClick = { onQueryChange("") }, modifier = Modifier.size(24.dp).tvFocus(CircleShape)) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = m.tr("Löschen", "Clear"),

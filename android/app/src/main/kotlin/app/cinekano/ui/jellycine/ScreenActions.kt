@@ -13,12 +13,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,10 +53,22 @@ internal fun Modifier.tvFocus(shape: Shape = RoundedCornerShape(12.dp)): Modifie
     if (!tvUi) return@composed this
     var focused by remember { mutableStateOf(false) }
     onFocusChanged { focused = it.isFocused }
-        .then(
-            if (focused) Modifier.border(2.dp, Color.White, shape).border(4.dp, Color.Black, shape)
-            else Modifier
-        )
+        .drawWithCache {
+            val edge = minOf(5.dp.toPx(), size.minDimension / 3)
+            val inset = edge / 2
+            val outline = shape.createOutline(Size(size.width - edge, size.height - edge), layoutDirection, this)
+            val darkStroke = Stroke(width = edge)
+            val lightStroke = Stroke(width = edge * 0.6f)
+            onDrawWithContent {
+                drawContent()
+                if (focused && edge > 0) {
+                    translate(left = inset, top = inset) {
+                        drawOutline(outline, Color.Black, style = darkStroke)
+                        drawOutline(outline, Color.White, style = lightStroke)
+                    }
+                }
+            }
+        }
 }
 
 @Composable
@@ -155,7 +172,7 @@ internal fun LazyListScope.heading(title: String, more: (() -> Unit)? = null) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(title, Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                if (more != null) TextButton(onClick = more) { Text("→", color = Turquoise) }
+                if (more != null) TextButton(onClick = more, modifier = Modifier.tvFocus(CircleShape)) { Text("→", color = Turquoise) }
             }
         }
     }
@@ -225,7 +242,7 @@ internal fun PhoneDialogs(m: PhoneModel) {
                         Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
                     )
                 },
-                confirmButton = { TextButton(onClick = { m.dialog = null }) { Text("OK") } },
+                confirmButton = { TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text("OK") } },
             )
         is PhoneDialog.Confirm ->
             AlertDialog(
@@ -234,6 +251,7 @@ internal fun PhoneDialogs(m: PhoneModel) {
                 text = { Text(dialog.message) },
                 confirmButton = {
                     TextButton(
+                        modifier = Modifier.tvFocus(CircleShape),
                         onClick = {
                             m.dialog = null
                             dialog.accept()
@@ -243,7 +261,7 @@ internal fun PhoneDialogs(m: PhoneModel) {
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { m.dialog = null }) { Text(m.tr("Abbrechen", "Cancel")) }
+                    TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text(m.tr("Abbrechen", "Cancel")) }
                 },
             )
         is PhoneDialog.Choices ->
@@ -281,7 +299,7 @@ internal fun PhoneDialogs(m: PhoneModel) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { m.dialog = null }) { Text(m.tr("Abbrechen", "Cancel")) }
+                    TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text(m.tr("Abbrechen", "Cancel")) }
                 },
             )
         is PhoneDialog.CollectionPicker ->
@@ -308,7 +326,7 @@ internal fun PhoneDialogs(m: PhoneModel) {
                     }
                 },
                 confirmButton = {
-                    TextButton(onClick = { m.dialog = null }) { Text(m.tr("Fertig", "Done")) }
+                    TextButton(onClick = { m.dialog = null }, modifier = Modifier.tvFocus(CircleShape)) { Text(m.tr("Fertig", "Done")) }
                 },
             )
         is PhoneDialog.EditCollection -> {

@@ -1,6 +1,7 @@
 // Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
 package app.cinekano
 
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -263,7 +264,7 @@ internal fun FavoriteSection(
                 modifier = Modifier.weight(1f, fill = false),
             )
             if (showArrow) {
-                IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp).tvFocus()) {
+                IconButton(onClick = onViewAllClick, modifier = Modifier.size(32.dp).tvFocus(CircleShape)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = m.tr("Alle anzeigen", "View all"),
