@@ -13,7 +13,7 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 </p>
 
 <p align="center">
-  <a href="https://defcell.github.io/CINEKANO/">CINEKANO GitHub Pages</a> ·
+  <a href="https://defcell.github.io/CINEKANO/">Website</a> ·
   <a href="#downloads">Downloads</a> ·
   <a href="#funktionen">Funktionen</a> ·
   <a href="#quellcode">Quellcode</a> ·
