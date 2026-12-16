@@ -21,11 +21,10 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 </p>
 
 ## Downloads
-
 | Ausgabe | Voraussetzung | Paketkennung | Downloader code |
 | --- | --- | --- | --- |
-| Android-Smartphone | Android 14 oder neuer (API 34) | `app.cinekano` | 3211454 |
-| Android TV und Fire TV | Android 7.1 bzw. Fire OS 6 (API 25) | `app.cinekano.tv` | 9222663 |
+| [Android-Smartphone](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-Android.apk) | Android 14 oder neuer (API 34) | `app.cinekano` | 3211454 |
+| [Android TV und Fire TV](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-TV.apk) | Android 7.1 bzw. Fire OS 6 (API 25) | `app.cinekano.tv` | 9222663 |
 
 ## Funktionen
 
