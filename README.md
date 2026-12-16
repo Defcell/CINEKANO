@@ -1,15 +1,3 @@
-<img width="1920" height="1080" alt="CINEKANO-TV-05-Player-Vorschau" src="https://github.com/user-attachments/assets/dc880d32-dbb1-4506-a9e7-7bda3e9939b0" />
-<img width="1920" height="1080" alt="CINEKANO-TV-04-Einstellungen-Vorschau" src="https://github.com/user-attachments/assets/98cbea7c-1e3c-43a9-87a3-d394edc911e4" />
-<img width="1920" height="1080" alt="CINEKANO-TV-03-Details-Vorschau" src="https://github.com/user-attachments/assets/75827587-a346-48c0-8df5-5d924344fb1b" />
-<img width="1920" height="1080" alt="CINEKANO-TV-02-Suche-Vorschau" src="https://github.com/user-attachments/assets/2d2bef22-c269-4e3d-86cb-baae5bf1767a" />
-<img width="1920" height="1080" alt="CINEKANO-TV-01-Startseite-Vorschau" src="https://github.com/user-attachments/assets/ae14ba3a-0dd8-4e29-bc57-d0fa109c3927" />
-<img width="1920" height="1080" alt="CINEKANO-Smartphone-05-Player-Vorschau" src="https://github.com/user-attachments/assets/dd334f65-e276-441d-8e84-267d6b8a1850" />
-<img width="1080" height="1920" alt="CINEKANO-Smartphone-04-Einstellungen-Vorschau" src="https://github.com/user-attachments/assets/471078ce-843b-4f05-bd0d-e457b21ec28b" />
-<img width="1080" height="1920" alt="CINEKANO-Smartphone-03-Details-Vorschau" src="https://github.com/user-attachments/assets/7a74150f-9869-4dd2-ac3f-18e85d258f74" />
-<img width="1080" height="1920" alt="CINEKANO-Smartphone-02-Suche-Vorschau" src="https://github.com/user-attachments/assets/898a23ff-fd24-4a90-b530-af720afa85f2" />
-<img width="1080" height="1920" alt="CINEKANO-Smartphone-01-Startseite-Vorschau" src="https://github.com/user-attachments/assets/feb25e1c-3197-4589-8351-423f9a058f2e" />
-<img width="1920" height="1080" alt="CINEKANO-Intro" src="https://github.com/user-attachments/assets/cfcbdab2-89fc-426c-8a87-7eaf456a22e2" />
-
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
 Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
