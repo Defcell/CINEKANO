@@ -27,10 +27,6 @@ Native App mit getrennten Katalogen, Sammlungen und einem Media3-Player.</p>
 | Android-Smartphone | Android 14 oder neuer (API 34) | `app.cinekano` |
 | Android TV und Fire TV | Android 7.1 bzw. Fire OS 6 (API 25) | `app.cinekano.tv` |
 
-Die TV-Ausgabe enthält ARM32 und ARM64. Start und Fernbedienungsnavigation wurden automatisiert geprüft. Ein Test auf einem echten Fire TV mit Fire OS 6 steht noch aus.
-
-Die bisherigen veröffentlichten APKs stehen in [Releases](https://github.com/Defcell/CINEKANO/releases). CINEKANO 2.0.0 ist als Quellstand verfügbar.
-
 ## Funktionen
 
 - **Kataloge und Suche:** Anime, Filme und Serien mit getrennten Such- und Genre-Filtern. Die Filmsuche nutzt den vollständigen Filmindex mit lokalem Cache.
