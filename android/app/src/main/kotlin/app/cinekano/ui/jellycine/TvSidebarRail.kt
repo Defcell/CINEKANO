@@ -21,6 +21,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -56,6 +58,9 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
     val focusManager = LocalFocusManager.current
     val rail = remember { FocusRequester() }
     val route = LocalPageRoute.current ?: m.route
+    val focusPage = "${m.activeProfileId}:${m.media}:$route" + if (route == "listAll") ":${m.kind}" else ""
+    val page = remember(focusPage) { FocusRequester() }
+    val memory = LocalTvFocusMemory.current
     val current =
         when (route) {
             "movies",
@@ -89,9 +94,27 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
         }
-        Box(Modifier.weight(1f).fillMaxHeight(), content = content)
+        Box(
+            Modifier.weight(1f).fillMaxHeight()
+                .focusProperties {
+                    onExit = {
+                        if (showRail && requestedFocusDirection == FocusDirection.Left && rail.requestFocus()) {
+                            cancelFocusChange()
+                        }
+                    }
+                }
+                .focusRequester(page).focusRestorer().focusGroup(),
+            content = { CompositionLocalProvider(LocalTvFocusPage provides focusPage) { content() } },
+        )
     }
-    LaunchedEffect(showRail) { if (showRail) rail.requestFocus() }
+    LaunchedEffect(current, showRail) {
+        withFrameNanos { }
+        if (m.tvReturnFocus) {
+            memory?.restore(focusPage)
+            if (!runCatching { page.requestFocus() }.getOrDefault(false) && showRail) rail.requestFocus()
+            m.tvReturnFocus = false
+        } else if (showRail) rail.requestFocus()
+    }
 }
 
 @Composable

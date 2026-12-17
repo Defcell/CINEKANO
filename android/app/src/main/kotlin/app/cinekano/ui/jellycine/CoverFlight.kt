@@ -87,6 +87,7 @@ internal fun FlightPages(m: PhoneModel, content: @Composable (String) -> Unit) {
                     LaunchedEffect(anchor) {
                         if (tv) {
                             withFrameNanos { }
+                            m.tvReturnFocus = false
                             runCatching { anchor.focus.requestFocus() }
                         }
                         host.active = null
@@ -119,7 +120,6 @@ private fun DetailFlight(m: PhoneModel, anchor: CoverAnchor, content: @Composabl
     val scope = rememberCoroutineScope()
     var returning by remember { mutableStateOf(false) }
     val height = bannerHeight()
-    val season = m.seasonScreen != null
     val origin = remember { anchor.bounds }
     val sourceImage = remember { anchor.bitmap }
     // Slow network responses still get an entrance, without holding up the cover.
@@ -150,7 +150,7 @@ private fun DetailFlight(m: PhoneModel, anchor: CoverAnchor, content: @Composabl
         Box(Modifier.matchParentSize().pointerInput(Unit) {
             awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
         }.graphicsLayer { alpha = clock.value }.background(Color.Black))
-        if (!season && (clock.value < 1f || m.busy || returning)) {
+        if (clock.value < 1f || m.busy || returning) {
             Box(Modifier.layout { measurable, constraints ->
                 val end = Rect(0f, 0f, constraints.maxWidth.toFloat(), height.toPx())
                 val rect = lerp(if (returning) anchor.bounds else origin, end, flightCurve.transform(clock.value))
@@ -170,7 +170,7 @@ private fun DetailFlight(m: PhoneModel, anchor: CoverAnchor, content: @Composabl
         CompositionLocalProvider(
             LocalPageRoute provides "detail",
             LocalDetailProgress provides progress,
-            LocalDetailList provides if (season) null else list,
+            LocalDetailList provides list,
         ) {
             Box(Modifier.fillMaxSize().graphicsLayer {
                 alpha = ((clock.value - .3f) / .7f).coerceIn(0f, 1f)

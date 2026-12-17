@@ -68,14 +68,19 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     private val source
         get() = gateways.source(media)
 
-    private fun localCollections(): CollectionStore =
-        CollectionStore(app, activeProfileId.ifBlank { "unassigned" })
+    private fun localCollections(catalog: String = media): CollectionStore =
+        CollectionStore(app, activeProfileId.ifBlank { "unassigned" }, catalog)
+
+    private var forceLocalCollections = false
+    val isLocalCollectionView
+        get() = forceLocalCollections || media == "movies" ||
+            (media == "series" && !remoteSeriesCollections) || (media == "anime" && !signedIn)
 
     var remoteSeriesCollections by mutableStateOf(false)
         private set
 
     val canEditCollections
-        get() = (media == "series" && !remoteSeriesCollections) || accountAnime
+        get() = isLocalCollectionView || accountAnime
 
     private val communityModels = mutableMapOf<String, CommunityModel>()
     fun communityFor(catalog: String) =
@@ -105,6 +110,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     )
 
     private var homeCollectionRevision by mutableIntStateOf(0)
+    val collectionListRevision get() = homeCollectionRevision
 
     private fun collectionFlagKey(catalog: String, kind: String): String {
         val scope = if (catalog == "anime" && signedIn) accountSnapshot() else "local"
@@ -126,10 +132,16 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         homeCollectionRevision++
     }
 
-    fun ownCollectionFavorite(id: Long) = "own:$id" in collectionFlags(media, "favorites")
+    private fun collectionKey(id: Long): String = when {
+        remoteSeriesCollections -> "series-account:$id"
+        isLocalCollectionView && media != "series" -> "local:$id"
+        else -> "own:$id"
+    }
+
+    fun ownCollectionFavorite(id: Long) = collectionKey(id) in collectionFlags(media, "favorites")
 
     fun toggleOwnCollectionFavorite(id: Long) {
-        val key = "own:$id"
+        val key = collectionKey(id)
         if (ownCollectionFavorite(id) && key in collectionFlags(media, "home")) {
             toggleCollectionFlag(media, "home", key)
         }
@@ -145,15 +157,20 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         ownFavorites: Set<String>,
     ): List<HomeCollection> =
         withContext(Dispatchers.IO) {
-            val store = localCollections()
-            val own = when {
-                catalog == "series" -> store.all()
-                catalog == "anime" && signedIn && ownFavorites.isNotEmpty() -> site.collections()
+            val store = localCollections(catalog)
+            val localPrefix = if (catalog == "series") "own" else "local"
+            val local = store.all().map { HomeCollection("$localPrefix:${it.id}", it.title, ownId = it.id) }
+            val remote = when {
+                catalog == "anime" && signedIn -> runCatching { site.collections() }.getOrDefault(emptyList())
+                    .map { HomeCollection("own:${it.id}", it.title, ownId = it.id) }
+                catalog == "series" && seriesSignedIn -> runCatching { (app as CinekanoApp).seriesAccount.collections() }
+                    .getOrDefault(emptyList()).map { HomeCollection("series-account:${it.id}", it.title, ownId = it.id) }
                 else -> emptyList()
             }
-            own.filter { "own:${it.id}" in ownFavorites }
-                .map { HomeCollection("own:${it.id}", it.title, ownId = it.id) } +
+            val saved = if (catalog == "movies") emptyList() else
                 store.saved(catalog).map { HomeCollection(it.url, it.title, publicEntry = it) }
+            (local + remote + saved).sortedWith(compareByDescending<HomeCollection> { it.key in ownFavorites }
+                .thenBy { it.title.lowercase() })
         }
 
     fun ownHomeFavorites(catalog: String = media) = collectionFlags(catalog, "favorites")
@@ -163,7 +180,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             when {
                 entry.publicEntry != null -> gateways.publicCollections(catalog).items(entry.publicEntry, "").items
                 entry.ownId == null -> emptyList()
-                catalog == "series" -> localCollections().items(entry.ownId)
+                entry.key.startsWith("series-account:") && seriesSignedIn ->
+                    (app as CinekanoApp).seriesAccount.collectionItems(entry.ownId).items
+                entry.key.startsWith("local:") || catalog == "series" && entry.key.startsWith("own:") ->
+                    localCollections(catalog).items(entry.ownId)
                 catalog == "anime" && signedIn -> site.collectionItems(entry.ownId).items
                 else -> emptyList()
             }
@@ -606,6 +626,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun resetStateForProfile(profileId: String, targetRoute: String = "home") {
+        tvBackPages.clear()
         epoch++
         seasonEpoch++
         searchEpoch++
@@ -857,6 +878,24 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         revision++
     }
 
+    private data class TvBackPage(
+        val route: String, val media: String, val kind: String, val feed: String,
+        val collection: AnimeCollection?, val localCollections: Boolean, val remoteCollections: Boolean,
+    )
+
+    private fun recordTvPage(destination: String?) {
+        if (!isTvDevice(app) || returningToTvPage || route == destination || route == "detail") return
+        val current = TvBackPage(route, media, kind, feed, collection, forceLocalCollections, remoteSeriesCollections)
+        val last = tvBackPages.lastOrNull()
+        if (last == null || last.route != current.route || last.media != current.media) {
+            tvBackPages.addLast(current)
+        }
+        if (tvBackPages.size > 30) tvBackPages.removeFirst()
+    }
+    private val tvBackPages = ArrayDeque<TvBackPage>()
+    private var returningToTvPage = false
+    var tvReturnFocus by mutableStateOf(false)
+
     fun navigate(destination: String?) {
         val dest =
             when (destination) {
@@ -865,6 +904,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 "settings" -> "account"
                 else -> destination
             }
+        recordTvPage(dest)
         epoch++
         seasonEpoch++
         searchEpoch++
@@ -879,6 +919,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         if (dest == "home") media = "anime"
         else if (dest == "movies" || dest == "series") media = dest
         if (previousMedia != media) {
+            forceLocalCollections = false
             remoteSeriesCollections = false
             kind = "watchlist"
             collection = null
@@ -974,6 +1015,31 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             }
             return false
         }
+        if (isTvDevice(app) && route != "detail") {
+            if (route == "community" && community.close()) {
+                tvReturnFocus = true
+                return true
+            }
+            val previous = tvBackPages.removeLastOrNull()
+            if (previous != null) {
+                returningToTvPage = true
+                try {
+                    if (media != previous.media) {
+                        navigate(if (previous.media == "anime") "home" else previous.media)
+                    }
+                    kind = previous.kind
+                    feed = previous.feed
+                    collection = previous.collection
+                    forceLocalCollections = previous.localCollections
+                    remoteSeriesCollections = previous.remoteCollections
+                    navigate(previous.route)
+                    tvReturnFocus = true
+                } finally {
+                    returningToTvPage = false
+                }
+                return true
+            }
+        }
         if (route == "editProfile" || route == "createProfile") {
             editingProfileId = null
             val target = if (profileReturnRoute in listOf("editProfile", "createProfile")) rootRoute else profileReturnRoute
@@ -990,6 +1056,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             return true
         }
         if (route == "detail") {
+            if (isTvDevice(app) && seasonScreen == null) tvReturnFocus = true
             if (seasonScreen != null) {
                 seasonScreen = null
                 pendingSeason = ""
@@ -1021,7 +1088,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             return true
         }
         if (route == "collection") {
-            openLibrary("collections")
+            openLibrary("collections", seriesCollections = remoteSeriesCollections, localCollections = forceLocalCollections)
             return true
         }
         val root = if (media == "anime") "home" else media
@@ -1417,9 +1484,11 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openLibrary(value: String, seriesCollections: Boolean = false) {
+    fun openLibrary(value: String, seriesCollections: Boolean = false, localCollections: Boolean = false) {
+        recordTvPage("listAll")
         kind = value
         remoteSeriesCollections = seriesCollections
+        forceLocalCollections = localCollections
         navigate("listAll")
     }
 
@@ -1465,6 +1534,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openLocalLibrary(value: String? = null) {
+        recordTvPage(if (value == null) "localLibrary" else "localListAll")
         val localScope = localScopeFor(media)
         localWatchlistItems = Library(app, localScope, false).all()
         localFollowedItems = Library(app, localScope, true).all()
@@ -1516,7 +1586,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         nextPage = ""
         val catalog = media
         val selectedKind = kind
-        if (selectedKind == "collections" && catalog == "series") {
+        if (selectedKind == "collections" && isLocalCollectionView) {
+            collections = localCollections().all()
+        } else if (selectedKind == "collections" && catalog == "series") {
             if (remoteSeriesCollections && seriesSignedIn) {
                 val seriesAccount = (app as CinekanoApp).seriesAccount
                 load({ seriesAccount.collections() }) { collections = it }
@@ -1556,10 +1628,11 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openCollection(value: AnimeCollection) {
+        recordTvPage("collection")
         collection = value
         route = "collection"
         nextPage = ""
-        if (media == "series" && !remoteSeriesCollections) {
+        if (isLocalCollectionView) {
             libraryItems = localCollections().items(value.id)
             return
         }
@@ -1866,8 +1939,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 null,
                 (dialog as? PhoneDialog.CollectionPicker)?.anime,
             )
-        } else if (media == "series") {
-            dialog = PhoneDialog.EditCollection(existing, localCollections().details(existing.id))
+        } else if (isLocalCollectionView || existing.id < 0) {
+            dialog = PhoneDialog.EditCollection(existing, localCollections().details(kotlin.math.abs(existing.id)))
         } else {
             mutate(block = { site.collectionDetails(existing.id) }) {
                 dialog = PhoneDialog.EditCollection(existing, it)
@@ -1885,11 +1958,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             notice = tr("Bitte einen Namen eingeben.", "Enter a name.")
             return
         }
-        if (media == "series") {
+        if (isLocalCollectionView || existing?.id?.let { it < 0 } == true || (dialog as? PhoneDialog.EditCollection)?.initial != null) {
             val initial = (dialog as? PhoneDialog.EditCollection)?.initial
-            localCollections().save(existing?.id, title, description, initial)
+            localCollections().save(existing?.id?.let { kotlin.math.abs(it) }, title, description, initial)
+            homeCollectionRevision++
             dialog = null
-            if (initial != null) chooseCollections(initial) else openLibrary("collections")
+            if (initial != null) chooseCollections(initial) else openLibrary("collections", localCollections = true)
             return
         }
         if (!accountAnime) return
@@ -1913,13 +1987,14 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun deleteCollection(existing: AnimeCollection) {
-        if (media == "series") {
+        if (isLocalCollectionView || existing.id < 0) {
             dialog = PhoneDialog.Confirm(
                 tr("Sammlung löschen?", "Delete collection?"),
                 tr("Nur diese lokale Sammlung wird entfernt.", "Only this local collection will be deleted."),
             ) {
-                localCollections().delete(existing.id)
-                openLibrary("collections")
+                localCollections().delete(kotlin.math.abs(existing.id))
+                homeCollectionRevision++
+                openLibrary("collections", localCollections = true)
             }
             return
         }
@@ -1940,33 +2015,24 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun chooseCollections(anime: Anime) {
-        if (media == "series") {
-            val store = localCollections()
-            dialog = PhoneDialog.CollectionPicker(
-                anime,
-                store.all(),
-                store.selected(anime),
-            )
-            return
-        }
+        val store = localCollections()
+        val local = store.all().map { it.copy(id = -it.id) }
+        val checked = store.selected(anime).map { -it }.toSet()
+        dialog = PhoneDialog.CollectionPicker(anime, local, checked)
         if (!accountAnime) return
         mutate(block = { site.collections() to site.collectionsFor(anime.seriesId) }) { (all, selected) ->
-            dialog = if (all.isEmpty()) {
-                PhoneDialog.Info(
-                    tr("Sammlungen", "Collections"),
-                    tr("Du hast noch keine Sammlungen.", "You do not have any collections yet."),
-                )
-            } else {
-                PhoneDialog.CollectionPicker(anime, all, selected)
+            if ((dialog as? PhoneDialog.CollectionPicker)?.anime == anime) {
+                dialog = PhoneDialog.CollectionPicker(anime, local + all, checked + selected)
             }
         }
     }
 
     fun collectionMembership(picker: PhoneDialog.CollectionPicker, id: Long, on: Boolean) {
         detailListsChanged = true
-        if (media == "series") {
-            localCollections().membership(id, picker.anime, on)
-            chooseCollections(picker.anime)
+        if (id < 0) {
+            localCollections().membership(-id, picker.anime, on)
+            homeCollectionRevision++
+            dialog = picker.copy(checked = if (on) picker.checked + id else picker.checked - id)
             return
         }
         if (!accountAnime) return

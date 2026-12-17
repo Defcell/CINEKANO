@@ -167,8 +167,9 @@ internal fun LoginForm(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LoginTextInput(
+internal fun LoginTextInput(
     tag: String,
+    width: Modifier = Modifier.fillMaxWidth(),
     field: @Composable (Modifier, Boolean) -> Unit,
 ) {
     val tv = tvUi
@@ -183,7 +184,7 @@ private fun LoginTextInput(
     // Attach a fresh text input target on OK so the IME has a new input session.
     key(openKeyboard) {
         var focused by remember { mutableStateOf(false) }
-        val modifier = Modifier.fillMaxWidth().testTag(tag)
+        val modifier = width.testTag(tag)
             .bringIntoViewRequester(bringIntoView)
             .focusRequester(requester)
             .onFocusChanged { state ->

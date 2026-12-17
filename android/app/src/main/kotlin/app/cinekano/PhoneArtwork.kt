@@ -185,6 +185,7 @@ internal fun Artwork(
     en: Boolean = false,
     anchor: CoverAnchor? = null,
     placeholder: Bitmap? = null,
+    contentScale: ContentScale = ContentScale.Crop,
 ) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(null, url, fallbackUrl, anime?.url, size, media, en) {
@@ -239,7 +240,7 @@ internal fun Artwork(
         modifier.coverSource(anchor)
     }
     if (image != null) {
-        Image(image.asImageBitmap(), description, frame, contentScale = ContentScale.Crop)
+        Image(image.asImageBitmap(), description, frame, contentScale = contentScale)
     } else {
         Box(frame.background(Panel))
     }

@@ -45,6 +45,7 @@ internal fun LazyListScope.detail(
                 if (tvUi || m.en) external?.title.orEmpty().ifBlank { anime.title }
                 else anime.title
             }
+        val logo = external?.logo.orEmpty()
         val categoryLabel = m.mediaBadgeLabel()
         val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
         val quickStats = buildList {
@@ -91,10 +92,14 @@ internal fun LazyListScope.detail(
                     color = Ocean,
                     fontWeight = FontWeight.SemiBold,
                 )
-                Text(
+                if (logo.isNotBlank()) {
+                    Box(Modifier.detailEntrance(.30f).widthIn(max = if (isTv) 280.dp else 360.dp)) {
+                        HeroTitle(displayTitle, logo)
+                    }
+                } else Text(
                     displayTitle,
                     modifier = Modifier.detailEntrance(.30f),
-                    fontSize = 30.sp,
+                    fontSize = if (isTv) 24.sp else 30.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 32
+    private const val release = 34
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
@@ -76,21 +76,19 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             NewsSection(
-                "Profiles",
-                "Create a profile and choose from 30 avatars. Switch, edit or delete profiles from the profile menu.",
-                "Each profile keeps its own settings, sessions, lists, collections and playback history.",
+                "TV navigation",
+                "Back returns to the previous screen and restores focus to its last control.",
+                "Press OK to open the keyboard in profile and collection fields. TV collection lists show two columns.",
             )
             NewsSection(
-                "Home and calendar",
-                "Watchlist and subscriptions appear between Continue watching and Trending. Press and hold a local item to remove it.",
-                "Available calendar episodes open in the displayed language. Upcoming episodes open the title page.",
-                "Language badges show a flag and identify dubbed, subtitled or original audio.",
+                "Playback and titles",
+                "Pick episodes from a season dialog on the title page.",
+                "Continue watching uses a locally saved video frame when one is available.",
+                "Title pages show matching artwork and title graphics when available.",
             )
             NewsSection(
-                "Navigation and accounts",
-                "Tap the logo to return to the current catalog’s home screen.",
-                "Manage the separate series catalog sign-in in Settings.",
-                "Comment translation runs on the device after the language model downloads.",
+                "Collections",
+                "Create local collections for anime, series and films, and pin them to the relevant home screen.",
             )
         }
     }

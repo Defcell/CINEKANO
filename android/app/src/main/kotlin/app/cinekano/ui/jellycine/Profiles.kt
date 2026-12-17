@@ -278,29 +278,31 @@ internal fun ProfileSetupScreen(
                         )
                     }
 
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { if (it.length <= 32) name = it },
-                        singleLine = true,
-                        label = { Text(m.tr("Profilname", "Profile name")) },
-                        placeholder = { Text(editingProfile?.name ?: initialName) },
-                        shape = RoundedCornerShape(16.dp),
-                        colors =
-                            OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = Ocean,
-                                unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
-                                focusedLabelColor = Ocean,
-                                unfocusedLabelColor = Muted,
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                cursorColor = Ocean,
-                                focusedContainerColor = Color.White.copy(alpha = 0.04f),
-                                unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
-                            ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        modifier = formWidth.testTag("profile_name_input"),
-                    )
+                    LoginTextInput("profile_name_input", formWidth) { field, showKeyboard ->
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = { if (it.length <= 32) name = it },
+                            singleLine = true,
+                            label = { Text(m.tr("Profilname", "Profile name")) },
+                            placeholder = { Text(editingProfile?.name ?: initialName) },
+                            shape = RoundedCornerShape(16.dp),
+                            colors =
+                                OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Ocean,
+                                    unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+                                    focusedLabelColor = Ocean,
+                                    unfocusedLabelColor = Muted,
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    cursorColor = Ocean,
+                                    focusedContainerColor = Color.White.copy(alpha = 0.04f),
+                                    unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+                                ),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, showKeyboardOnFocus = showKeyboard),
+                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                            modifier = field,
+                        )
+                    }
                 }
             }
 

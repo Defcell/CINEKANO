@@ -4,6 +4,7 @@ package app.cinekano
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -17,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
@@ -31,9 +33,9 @@ import app.cinekano.core.Models.Anime
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
+internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocused: () -> Unit) {
     var profile by remember { mutableStateOf(false) }
-    val height = (LocalConfiguration.current.screenHeightDp.dp * .62f).coerceIn(380.dp, 620.dp)
+    val height = (LocalConfiguration.current.screenHeightDp.dp * .63f).coerceIn(240.dp, 520.dp)
     Box(Modifier.fillMaxWidth().height(if (featured.isEmpty()) 72.dp else height)) {
         if (featured.isNotEmpty()) {
             var page by remember(m.media, featured.map { it.url }) { mutableIntStateOf(0) }
@@ -123,7 +125,8 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                             if (heroLabel.isNotBlank()) Text(heroLabel, color = Muted)
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.onFocusChanged { if (it.hasFocus) onControlsFocused() }.focusGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (featured.size > 1) {
                             TvHeroArrow(m.tr("Vorheriger Titel", "Previous title"), "left") {
                                 page = (activeIndex + featured.size - 1) % featured.size
@@ -184,11 +187,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
-                    Modifier.minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .tvFocus(RoundedCornerShape(8.dp))
-                        .tvFocusAction { m.navigate(m.rootRoute) }
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
                         .testTag("tv_top_bar_logo"),
                     contentAlignment = Alignment.Center,
                 ) {

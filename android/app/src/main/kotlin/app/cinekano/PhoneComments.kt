@@ -1,6 +1,7 @@
 package app.cinekano
 
 import android.util.Log
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -126,30 +127,33 @@ internal fun CommentSection(
 
     Column(Modifier.fillMaxWidth().padding(top = 26.dp, bottom = 20.dp)) {
         Text(tr("Kommentare", "Comments"), fontSize = 21.sp)
-        val allowed = model.signedIn && episodeId > 0
-        OutlinedTextField(
-            body,
-            { body = it.take(5000) },
-            Modifier.fillMaxWidth().padding(top = 16.dp),
-            enabled = allowed,
-            minLines = 2,
-            maxLines = 5,
-            placeholder = {
-                Text(
-                    when {
-                        allowed -> tr("Kommentar schreiben …", "Write a comment …")
-                        !model.signedIn -> tr(
-                            "Zugriff nur nach Anmeldung bei AniWorld",
-                            "Sign in to AniWorld to comment",
-                        )
-                        else -> tr("Zum Kommentieren eine Episode öffnen", "Open an episode to comment")
-                    }
-                )
-            },
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
-        if (!model.signedIn) {
-            Action(tr("Mit AniWorld anmelden", "Sign in to AniWorld"), onClick = login)
+        val isTv = tvUi
+        val allowed = !isTv && model.signedIn && episodeId > 0
+        if (!isTv) {
+            OutlinedTextField(
+                body,
+                { body = it.take(5000) },
+                Modifier.fillMaxWidth().padding(top = 16.dp),
+                enabled = allowed,
+                minLines = 2,
+                maxLines = 5,
+                placeholder = {
+                    Text(
+                        when {
+                            allowed -> tr("Kommentar schreiben …", "Write a comment …")
+                            !model.signedIn -> tr(
+                                "Zugriff nur nach Anmeldung bei AniWorld",
+                                "Sign in to AniWorld to comment",
+                            )
+                            else -> tr("Zum Kommentieren eine Episode öffnen", "Open an episode to comment")
+                        }
+                    )
+                },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+            if (!model.signedIn) {
+                Action(tr("Mit AniWorld anmelden", "Sign in to AniWorld"), onClick = login)
+            }
         }
         if (allowed) {
             Row {
@@ -237,7 +241,10 @@ internal fun CommentSection(
             Text(
                 if (revealed) displayBody
                 else tr("Spoiler · Antippen zum Anzeigen", "Spoiler · Tap to reveal"),
-                Modifier.padding(bottom = 14.dp).clickable(enabled = !revealed) { revealed = true },
+                Modifier.padding(bottom = 14.dp).then(
+                    if (isTv && revealed) Modifier.tvFocus().focusable()
+                    else Modifier.clickable(enabled = !revealed) { revealed = true }
+                ),
                 color = Muted,
                 fontSize = 14.sp,
             )

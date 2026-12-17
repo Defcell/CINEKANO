@@ -49,6 +49,8 @@ private fun homeFavoritesState(m: PhoneModel, catalog: String): HomeCollectionLo
             favorites,
             saved,
             m.signedIn,
+            m.seriesSignedIn,
+            m.collectionListRevision,
         ) {
             value = HomeCollectionLoadState.Loading
             value =
@@ -75,6 +77,7 @@ private fun homeFavorites(m: PhoneModel, catalog: String): List<PhoneModel.HomeC
 internal fun HomeCollectionSettings(m: PhoneModel) {
     val animeFavorites = homeFavorites(m, "anime").orEmpty()
     val seriesFavorites = homeFavorites(m, "series").orEmpty()
+    val movieFavorites = homeFavorites(m, "movies").orEmpty()
     val animePinned = animeFavorites.count { m.homeCollectionPinned("anime", it.key) }
     val seriesPinned = seriesFavorites.count { m.homeCollectionPinned("series", it.key) }
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
@@ -101,6 +104,13 @@ internal fun HomeCollectionSettings(m: PhoneModel) {
                 tag = "home_collections_series_button",
                 modifier = Modifier.weight(1f),
                 onClick = { m.dialog = PhoneDialog.HomeCollectionPicker("series") },
+            )
+            HomeCollectionCatalogButton(
+                label = m.tr("Filme", "Movies"),
+                pinnedCount = movieFavorites.count { m.homeCollectionPinned("movies", it.key) },
+                tag = "home_collections_movies_button",
+                modifier = Modifier.weight(1f),
+                onClick = { m.dialog = PhoneDialog.HomeCollectionPicker("movies") },
             )
         }
     }
@@ -232,8 +242,8 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
                         Text(
                             text =
                                 m.tr(
-                                    "Keine favorisierten Sammlungen in diesem Bereich.",
-                                    "No favorite collections in this area yet.",
+                                    "Keine Sammlungen in diesem Bereich.",
+                                    "No collections in this area yet.",
                                 ),
                             color = Color.White.copy(alpha = 0.9f),
                             fontSize = 14.sp,
@@ -350,13 +360,12 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
 
 @Composable
 internal fun HomeCollectionShelves(m: PhoneModel) {
-    if (m.media == "movies") return
     val catalog = m.media
     homeFavorites(m, catalog)
         .orEmpty()
         .filter { m.homeCollectionPinned(catalog, it.key) }
         .forEach { entry ->
-            key(catalog, entry.key) {
+            key(catalog, entry.key, m.collectionListRevision) {
                 val titles by
                     produceState(emptyList(), entry) {
                         value =

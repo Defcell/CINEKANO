@@ -104,6 +104,8 @@ class PlayerActivity : ComponentActivity() {
     private var generation = 0
     private lateinit var site: SiteClient
     private var store: PlaybackStore? = null
+    private var previewScope = ""
+    private var lastPreviewAt = 0L
 
     private var seriesTitle = ""
     private var episodeUrl = ""
@@ -157,6 +159,7 @@ class PlayerActivity : ComponentActivity() {
         val playbackScope = ProfileStore.scope(app.activeProfileIdSnapshot(), rawPlaybackScope)
         accountScope = app.accountScopeSnapshot()
         store = PlaybackStore(this, playbackScope)
+        previewScope = playbackScope
         tv = isTvDevice(this)
         en = intent.getStringExtra("language") == "en"
 
@@ -878,6 +881,15 @@ class PlayerActivity : ComponentActivity() {
         player?.let {
             position = it.currentPosition
             if (it.duration > 0) duration = it.duration
+        }
+        val preview = player
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (preview != null && preview.playbackState == androidx.media3.common.Player.STATE_READY &&
+            preview.videoSize.width > 0 && position > 750 && ::view.isInitialized &&
+            (stopped || now - lastPreviewAt >= 4000)
+        ) {
+            lastPreviewAt = now
+            PlaybackPreviewFrames.capture(applicationContext, previewScope, episodeUrl, view.videoSurfaceView)
         }
         val activeOffer = active
         if (activeOffer != null) {

@@ -193,24 +193,30 @@ internal fun ModernEditCollectionDialog(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it.take(160) },
-                label = { Text(m.tr("Name der Sammlung", "Collection name")) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = description,
-                onValueChange = { description = it.take(500) },
-                label = { Text(m.tr("Beschreibung (optional)", "Description (optional)")) },
-                minLines = 2,
-                maxLines = 4,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (m.accountAnime) {
+            LoginTextInput("collection-name") { field, showKeyboard ->
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(160) },
+                    label = { Text(m.tr("Name der Sammlung", "Collection name")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus = showKeyboard),
+                    modifier = field,
+                )
+            }
+            LoginTextInput("collection-description") { field, showKeyboard ->
+                OutlinedTextField(
+                    value = description,
+                    onValueChange = { description = it.take(500) },
+                    label = { Text(m.tr("Beschreibung (optional)", "Description (optional)")) },
+                    minLines = if (tvUi) 1 else 2,
+                    maxLines = if (tvUi) 2 else 4,
+                    shape = RoundedCornerShape(14.dp),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus = showKeyboard),
+                    modifier = field,
+                )
+            }
+            if (m.accountAnime && !m.isLocalCollectionView && dialog.initial == null) {
                 val toggleShape = RoundedCornerShape(14.dp)
                 val togglePublic = { public = !public }
                 Surface(

@@ -22,7 +22,7 @@ import app.cinekano.ui.jellycine.SettingsItem
 import app.cinekano.ui.jellycine.SettingsSection
 
 /** Reuses the dashboard search and settings rows for provider-specific collections. */
-internal fun LazyListScope.community(m: PhoneModel) {
+internal fun LazyListScope.community(m: PhoneModel, tv: Boolean) {
     val model = m.community
     val current = model.opened
     if (current != null) {
@@ -50,7 +50,18 @@ internal fun LazyListScope.community(m: PhoneModel) {
             }
         }
         val entries = if (model.savedOnly) model.saved else model.entries
-        items(entries, key = { it.url }) { CollectionRow(m, it, true) }
+        if (tv) {
+            items(entries.chunked(2), key = { it.first().url }) { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { entry ->
+                        Box(Modifier.weight(1f)) { CollectionRow(m, entry, true) }
+                    }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        } else {
+            items(entries, key = { it.url }) { CollectionRow(m, it, true) }
+        }
     }
     when {
         model.loading -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }

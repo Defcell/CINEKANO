@@ -602,13 +602,15 @@ internal fun AccountActionRow(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Row(
         modifier =
             modifier
                 .fillMaxWidth()
-                .tvFocus()
-                .clickable(enabled = enabled, onClick = onClick)
-                .padding(horizontal = 4.dp, vertical = 14.dp),
+                .clip(shape)
+                .then(if (tvUi && enabled) Modifier.tvFocus(shape).tvFocusAction(onClick)
+                    else Modifier.clickable(enabled = enabled, onClick = onClick))
+                .padding(horizontal = if (tvUi) 10.dp else 4.dp, vertical = if (tvUi) 9.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
@@ -616,11 +618,11 @@ internal fun AccountActionRow(
             imageVector = icon,
             contentDescription = null,
             tint = if (enabled) tint else Color.White.copy(alpha = 0.34f),
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(if (tvUi) 17.dp else 20.dp),
         )
         Text(
             text = label,
-            style = MaterialTheme.typography.titleMedium,
+            style = if (tvUi) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
             color = if (enabled) Color.White else Color.White.copy(alpha = 0.34f),
             modifier = Modifier.weight(1f),
         )

@@ -53,7 +53,7 @@ internal fun CinekanoDialogShell(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(0.92f).widthIn(max = 440.dp),
+            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f),
             shape = RoundedCornerShape(24.dp),
             color = if (tv) Color.Black else Color(0xFF111318),
             border =
@@ -65,8 +65,8 @@ internal fun CinekanoDialogShell(
             shadowElevation = 18.dp,
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxWidth().padding(if (tv) 14.dp else 20.dp),
+                verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 16.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -90,7 +90,7 @@ internal fun CinekanoDialogShell(
                         Text(
                             text = title,
                             color = Color.White,
-                            fontSize = 19.sp,
+                            fontSize = if (tv) 17.sp else 19.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,

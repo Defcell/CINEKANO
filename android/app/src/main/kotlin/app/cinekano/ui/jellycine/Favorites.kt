@@ -77,9 +77,13 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
                 Tile(m.tr("Gespeicherte Sammlungen", "Saved collections"), icon = "library") {
                     m.browseCommunity(true)
                 }
-                Tile(m.tr("Eigene Sammlungen", "My collections"), icon = "library") {
-                    m.openLibrary("collections")
-                }
+            }
+        }
+    }
+    item {
+        PagePadding {
+            Tile(m.tr("Eigene Sammlungen", "My collections"), icon = "library") {
+                m.openLibrary("collections", localCollections = true)
             }
         }
     }
@@ -182,7 +186,7 @@ internal fun LazyListScope.localListAll(m: PhoneModel) {
     }
 }
 
-internal fun LazyListScope.listAll(m: PhoneModel) {
+internal fun LazyListScope.listAll(m: PhoneModel, tvUiForCollections: Boolean = false) {
     heading(
         when (m.kind) {
             "watchlist" -> "Watchlist"
@@ -202,7 +206,8 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
             if (m.remoteSeriesCollections && m.collections.isEmpty() && !m.busy) {
                 item { PagePadding { Text(m.tr("Keine Sammlungen.", "No collections."), color = Muted) } }
             }
-            items(m.collections.chunked(3)) { chunk ->
+            val columns = if (tvUiForCollections) 2 else 3
+            items(m.collections.chunked(columns)) { chunk ->
                 PagePadding {
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         chunk.forEach { value ->
@@ -223,7 +228,7 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
                                 )
                             }
                         }
-                        repeat(3 - chunk.size) { Spacer(Modifier.weight(1f)) }
+                        repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

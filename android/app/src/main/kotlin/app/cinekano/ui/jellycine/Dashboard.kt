@@ -16,6 +16,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.*
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,6 +70,7 @@ private val plainShelfTitle =
 @Composable
 internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = false) {
     val state = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val data = m.home
     val topPadding =
         if (discover && !tvUi) {
@@ -81,7 +91,11 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
             item { DiscoverFeedPills(m, m.feed, m::selectFeed) }
         } else {
             item {
-                if (tvUi) TvFeatureTab(m, data?.featured.orEmpty())
+                if (tvUi) TvFeatureTab(m, data?.featured.orEmpty()) {
+                    if (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
+                        scope.launch { state.scrollToItem(0) }
+                    }
+                }
                 else {
                     FeatureTab(m, data?.featured.orEmpty()) {
                         state.firstVisibleItemScrollOffset.toFloat()
@@ -280,23 +294,7 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                     motionIndex = index,
                 ) {
                     Box(modifier = Modifier.fillMaxSize()) {
-                        Artwork(
-                            entry.poster,
-                            null,
-                            Modifier.fillMaxSize(),
-                            anime = Anime(
-                                url = entry.series,
-                                title = entry.seriesTitle.ifBlank { entry.title },
-                                poster = entry.poster,
-                                backdrop = entry.poster,
-                                description = "",
-                                label = "",
-                            ),
-                            site = m.site,
-                            source = m.artworkSource(),
-                            media = m.media,
-                            en = m.en,
-                        )
+                        ContinueArtwork(m, entry)
                         if (entry.duration > 0) {
                             val progress =
                                 (entry.position.toFloat() / entry.duration).coerceIn(0f, 1f)
@@ -746,6 +744,38 @@ private fun ShelfImageCard(
             colors = colors,
             elevation = elevation,
             content = content,
+        )
+    }
+}
+
+@Composable
+private fun ContinueArtwork(m: PhoneModel, entry: PlaybackStore.Entry) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val playbackScope = m.playbackScope()
+    val frame by produceState<android.graphics.Bitmap?>(null, playbackScope, entry.episode, entry.updated) {
+        value = withContext(Dispatchers.IO) {
+            PlaybackPreviewFrames.read(context, playbackScope, entry.episode)
+        }
+    }
+    val item = Anime(
+        url = entry.series,
+        title = entry.seriesTitle.ifBlank { entry.title },
+        poster = entry.poster,
+        backdrop = "",
+        description = "",
+        label = "",
+    )
+    val current = frame
+    if (current != null) {
+        Image(current.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    } else {
+        val metadata = heroMetadata(item, m.media, m.en, m.customTitle(entry.series))
+        val backdrop = metadata?.backdrop.orEmpty()
+        Artwork(
+            backdrop.ifBlank { entry.poster }, null, Modifier.fillMaxSize(),
+            fallbackUrl = entry.poster, anime = item, site = m.site,
+            source = m.artworkSource(), media = m.media, en = m.en,
+            contentScale = if (backdrop.isBlank()) ContentScale.Fit else ContentScale.Crop,
         )
     }
 }

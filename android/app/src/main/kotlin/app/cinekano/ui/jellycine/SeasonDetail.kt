@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -68,20 +69,41 @@ internal fun SeasonsSection(model: PhoneModel, anime: Anime, fallbackPoster: Str
     }
 }
 
-internal fun LazyListScope.seasonDetails(model: PhoneModel, season: Link, play: PlayEpisode) {
+@Composable
+internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpisode) {
     val detail = model.detail ?: return
-    val anime = detail.anime
-    item {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("season-heading"),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Text(catalogueDisplayTitle(model, anime), style = MaterialTheme.typography.titleMedium, color = Muted)
-            Text(model.seasonLabel(season), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+    val isTv = tvUi
+    val seriesTitle = catalogueDisplayTitle(model, detail.anime)
+    CinekanoDialogShell(
+        title = model.seasonLabel(season),
+        subtitle = seriesTitle,
+        onDismiss = { model.back() },
+        buttons = { ModernDialogSecondaryButton(model.tr("Schließen", "Close")) { model.back() } },
+    ) {
+        if (model.pendingSeason.isNotEmpty()) {
+            CircularProgressIndicator()
+        } else if (detail.episodes.isEmpty()) {
+            Text(model.tr("Keine Folgen verfügbar.", "No episodes available."), color = Muted)
+        } else {
+            androidx.compose.foundation.lazy.LazyColumn(
+                Modifier.fillMaxWidth().heightIn(max = if (isTv) 220.dp else 420.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                itemsIndexed(detail.episodes, key = { index, episode -> "${episode.url}:$index" }) { _, episode ->
+                    Tile(
+                        episode.title,
+                        if (episode.available) episode.number else model.tr("Demnächst", "Upcoming"),
+                        "play",
+                        enabled = episode.available,
+                    ) {
+                        model.back()
+                        play(episode, detail.anime.url, detail.anime.poster, model.preferredTrack,
+                            seriesTitle)
+                    }
+                }
+            }
         }
     }
-    if (model.pendingSeason.isNotEmpty()) item { PagePadding { CircularProgressIndicator() } }
-    else seasonEpisodes(model, anime, detail.episodes, play)
 }
 
 internal fun LazyListScope.seasonEpisodes(

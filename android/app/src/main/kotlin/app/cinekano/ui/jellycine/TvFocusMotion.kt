@@ -95,7 +95,7 @@ internal fun Modifier.tvTitleFocus(shape: Shape, index: Int): Modifier = compose
         tween(200, easing = FastOutSlowInEasing),
         label = "title-highlight",
     )
-    onFocusChanged { state ->
+    tvRememberFocus().onFocusChanged { state ->
         if (focused != state.isFocused) {
             navigation?.recentMove()?.let { tilt = it to state.isFocused }
             focused = state.isFocused
@@ -157,7 +157,7 @@ private fun Modifier.tvFocusMotion(shape: Shape): Modifier = composed {
         animationSpec = tween(if (pressed) 75 else 155, easing = FastOutSlowInEasing),
         label = "tv-focus-scale",
     )
-    onFocusChanged {
+    tvRememberFocus().onFocusChanged {
         focused = it.isFocused
         if (!focused) pressed = false
     }.onPreviewKeyEvent {

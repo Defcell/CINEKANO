@@ -9,8 +9,12 @@ import app.cinekano.core.PublicCollections.Entry
 import org.json.JSONObject
 
 /** Device-owned lists and bookmarks scoped per profile. Never shares the AniWorld account's storage or identifiers. */
-internal class CollectionStore(context: Context, private val profileId: String) {
-    private val prefs = context.getSharedPreferences("series_collections_v1_p_$profileId", Context.MODE_PRIVATE)
+internal class CollectionStore(
+    context: Context,
+    private val profileId: String,
+    private val catalog: String = "series",
+) {
+    private val prefs = context.getSharedPreferences("${catalog}_collections_v1_p_$profileId", Context.MODE_PRIVATE)
     private val contextApp = context.applicationContext
 
     private fun data(id: Long) = JSONObject(requireNotNull(prefs.getString("list/$id", null)))
@@ -52,7 +56,13 @@ internal class CollectionStore(context: Context, private val profileId: String) 
 
     private fun setTitle(value: JSONObject, item: Anime, add: Boolean) {
         val key = ContentIds.seriesKey(item.url)
-        require(key.startsWith("series:"))
+        val belongs = when (catalog) {
+            "series" -> key.startsWith("series:")
+            "movies" -> key.startsWith("movies:")
+            "anime" -> key.startsWith("https://aniworld.to/anime/")
+            else -> false
+        }
+        require(belongs)
         val items = value.getJSONObject("items")
         if (add) {
             items.put(
