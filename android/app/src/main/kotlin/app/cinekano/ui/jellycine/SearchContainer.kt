@@ -71,7 +71,7 @@ internal fun SearchContainer(m: PhoneModel) {
         ) {
             when {
                 m.busy && m.matches.isEmpty() -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
-                m.failure != null ->
+                m.failure != null && m.route != "detail" ->
                     item {
                         PagePadding {
                             Text(m.failure!!)

@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -38,7 +39,9 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
             var page by remember(m.media, featured.map { it.url }) { mutableIntStateOf(0) }
             val activeIndex = page.mod(featured.size)
             val currentItem = featured[activeIndex]
-            LaunchedEffect(m.media, currentItem.url, featured) {
+            val anchor = rememberCover(currentItem.url)
+            LaunchedEffect(m.media, currentItem.url, featured, m.route) {
+                if (m.route == "detail") return@LaunchedEffect
                 if (featured.size > 1) {
                     delay(10000)
                     page = (activeIndex + 1) % featured.size
@@ -66,7 +69,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         null,
                         Modifier.fillMaxSize(),
                         1920,
-                        anime = item,
+                        anime = item, anchor = anchor.takeIf { item == currentItem },
                         site = m.site,
                         source = m.artworkSource(),
                         fallbackUrl = item.backdrop.ifBlank { item.poster },
@@ -121,12 +124,16 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
-                            onClick = { m.openDetail(currentItem.url) },
+                        androidx.compose.material3.Surface(
                             shape = CircleShape,
-                            modifier = Modifier.tvFocus(CircleShape),
+                            color = Ocean,
+                            contentColor = Color.Black,
+                            modifier = Modifier.focusRequester(anchor.focus).tvFocus(CircleShape)
+                                .testTag("tv-hero-details")
+                                .tvFocusAction { anchor.open(m, currentItem.url) },
                         ) {
-                            Text(m.tr("Details", "Details"))
+                            Text(m.tr("Details", "Details"), Modifier.padding(horizontal = 24.dp, vertical = 10.dp),
+                                style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
                         }
                         if (featured.size > 1) {
                             Button(

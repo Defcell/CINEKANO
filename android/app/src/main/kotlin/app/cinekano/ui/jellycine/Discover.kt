@@ -22,6 +22,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -128,6 +129,7 @@ internal fun DiscoverFeedPills(m: PhoneModel, feed: String, onFeedChange: (Strin
             "anime" -> m.tr("Anime Kalender", "Anime Calendar")
             else -> m.tr("Empfehlungen", "Recommendations")
         }
+    val randomAnchor = rememberCover(m.media)
     val randomLabel =
         when (m.media) {
             "movies" -> m.tr("Zufall Film", "Random Movie")
@@ -163,7 +165,8 @@ internal fun DiscoverFeedPills(m: PhoneModel, feed: String, onFeedChange: (Strin
             label = randomLabel,
             busy = m.randomBusy,
             testTag = "discover_random_button",
-            onClick = { m.openRandomTitle() },
+            anchor = randomAnchor,
+            onClick = { m.openRandomTitle { randomAnchor.open(m, it) } },
         )
     }
 }
@@ -211,6 +214,7 @@ private fun DiscoverPillChip(
 
 @Composable
 private fun DiscoverActionPillChip(
+    anchor: CoverAnchor,
     label: String,
     busy: Boolean,
     testTag: String,
@@ -228,7 +232,7 @@ private fun DiscoverActionPillChip(
         shape = CircleShape,
         color = if (tvUi) Color.Black else Ocean.copy(alpha = 0.14f),
         border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
-        modifier = interactionModifier.testTag(testTag),
+        modifier = Modifier.focusRequester(anchor.focus).coverSource(anchor).then(interactionModifier).testTag(testTag),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -460,6 +464,7 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
                 label = "",
             )
         }
+    val anchor = rememberCover(seriesUrl)
     val custom = m.customTitle(seriesUrl)
     val cardMeta = cardMetadata(calendarAnime, m.media, m.en, custom)
     val fallbackTitle = localizeCalendarText(episode.title, m.en)
@@ -478,11 +483,11 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
 
     AnimatedCard(
         onClick = {
-            if (seriesUrl.isNotBlank()) m.openDetail(seriesUrl)
+            if (seriesUrl.isNotBlank()) anchor.open(m, seriesUrl)
         },
         enabled = seriesUrl.isNotBlank(),
         modifier =
-            Modifier.fillMaxWidth()
+            Modifier.fillMaxWidth().focusRequester(anchor.focus)
                 .padding(horizontal = 16.dp, vertical = 5.dp)
                 .testTag("calendar_episode_card"),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF13161B)),
@@ -510,7 +515,7 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
                     else episode.poster,
                 description = displayTitle,
                 modifier = Modifier.width(52.dp).height(74.dp).clip(RoundedCornerShape(10.dp)),
-                anime = calendarAnime,
+                anime = calendarAnime, anchor = anchor,
                 site = m.site,
                 source = m.artworkSource(),
                 fallbackUrl = cardMeta?.poster.orEmpty(),

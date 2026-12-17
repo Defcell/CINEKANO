@@ -113,7 +113,8 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                         snapshotFlow { pagerState.currentPage }
                             .collect { m.heroIndex = it % list.size }
                     }
-                    LaunchedEffect(pagerState.isScrollInProgress, list) {
+                    LaunchedEffect(pagerState.isScrollInProgress, list, m.route) {
+                        if (m.route == "detail") return@LaunchedEffect
                         while (!pagerState.isScrollInProgress && list.size > 1) {
                             delay(10000)
                             pagerState.animateScrollToPage(
@@ -133,6 +134,7 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                     val rightIdx = Math.floorMod(rightPage, list.size)
                     val preloadIdx = Math.floorMod(rightPage + 1, list.size)
 
+                    val anchor = rememberCover(list[pagerState.currentPage % list.size].url)
                     val slots = buildList {
                         add(
                             HeroCrossfadeSlot(
@@ -195,7 +197,7 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                             scaleY = heroSizing.backdropScale
                                         },
                                         1920,
-                                        anime = item,
+                                        anime = item, anchor = anchor.takeIf { slot.index == pagerState.currentPage % list.size },
                                         site = m.site,
                                         source = m.artworkSource(),
                                         fallbackUrl = item.portraitBackdrop.ifBlank { item.backdrop.ifBlank { item.poster } },
@@ -335,7 +337,7 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                             val item = list[page % list.size]
                             Box(
                                 Modifier.fillMaxSize().clickable {
-                                    m.openDetail(item.url)
+                                    anchor.open(m, item.url)
                                 }
                             )
                         }

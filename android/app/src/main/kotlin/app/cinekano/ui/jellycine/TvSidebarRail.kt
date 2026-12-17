@@ -55,11 +55,12 @@ internal data class TvDestination(
 internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.() -> Unit) {
     val focusManager = LocalFocusManager.current
     val rail = remember { FocusRequester() }
+    val route = LocalPageRoute.current ?: m.route
     val current =
-        when (m.route) {
+        when (route) {
             "movies",
             "series" -> "home"
-            else -> m.route
+            else -> route
         }
     val destinations =
         listOf(

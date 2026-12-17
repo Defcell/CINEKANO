@@ -646,6 +646,23 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var detailListsChanged = false
+    internal var closeFlight: (() -> Unit)? = null
+
+    // Returning to a retained grid must not restart pagination from the first page.
+    internal fun finishFlight() {
+        if (route != "detail") return
+        if (detailListsChanged && origin in setOf("collection", "listAll", "localListAll", "library", "localLibrary")) {
+            back()
+        } else {
+            epoch++
+            seasonEpoch++
+            busy = false
+            failure = null
+            route = origin
+        }
+    }
+
     fun back(): Boolean {
         if (dialog != null) {
             dialog = null
@@ -662,6 +679,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 seasonEpoch++
                 return true
             }
+            closeFlight?.let { it(); return true }
             if (origin == "collection" && collection != null) {
                 openCollection(collection!!)
                 return true
@@ -796,7 +814,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun openRandomTitle() {
+    fun openRandomTitle(open: (String) -> Unit = ::openDetail) {
         if (randomBusy) return
         val sourceId = media
         val current = source
@@ -827,7 +845,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 }
                 val picked = candidates.randomOrNull()
                 if (picked != null && picked.url.isNotBlank()) {
-                    openDetail(picked.url)
+                    open(picked.url)
                 } else {
                     notice = tr("Gerade kein Zufallstitel gefunden.", "No random title found right now.")
                 }
@@ -1196,7 +1214,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun openDetail(requested: String) {
         if (requested.isBlank() || source.url(requested).isBlank()) return
-        if (route != "detail") origin = route
+        if (route != "detail") {
+            origin = route
+            detailListsChanged = false
+        }
         route = "detail"
         seasonScreen = null
         detail = null
@@ -1313,6 +1334,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun toggle(follow: Boolean) {
         val anime = detail?.anime ?: return
+        detailListsChanged = true
         if (accountActive) {
             mutate(block = { site.toggleSeries(anime, follow) }) { on ->
                 if (follow) {
@@ -1506,6 +1528,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun collectionMembership(picker: PhoneDialog.CollectionPicker, id: Long, on: Boolean) {
+        detailListsChanged = true
         if (media == "series") {
             localCollections.membership(id, picker.anime, on)
             chooseCollections(picker.anime)

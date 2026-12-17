@@ -12,7 +12,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModelProvider
 import app.cinekano.core.Models.Episode
 
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
         }
 
     private lateinit var model: PhoneModel
-    private var startup: StartupSplash? = null
+    private var startup by mutableStateOf<StartupSplash?>(null)
     private var updates: UpdateManager? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,18 +63,24 @@ class MainActivity : ComponentActivity() {
         }
         if (intent.getBooleanExtra("showAccount", false)) model.navigate("account")
         updates = UpdateManager(this)
+        val playIntro = savedInstanceState == null && model.route == "home"
         setContent {
+            var showNews by remember { mutableStateOf(ReleaseNews.check(this)) }
             CinekanoPhone(
                 m = model,
                 play = ::playEpisode,
                 updates = { updates?.check(true) },
-                updateDialog = { updates?.DialogContent(model.en) },
+                updateDialog = {
+                    if (showNews && (!playIntro || startup?.closed == true) && model.dialog == null) {
+                        WhatsNew(model) { showNews = false }
+                    } else if (!showNews) updates?.DialogContent(model.en)
+                },
             )
-            LaunchedEffect(model.busy, model.home, model.failure) {
+            LaunchedEffect(startup, model.busy, model.home, model.failure) {
                 if (!model.busy && (model.home != null || model.failure != null)) startup?.ready()
             }
         }
-        if (savedInstanceState == null && model.route == "home") startup = StartupSplash(this)
+        if (playIntro) startup = StartupSplash(this)
         onBackPressedDispatcher.addCallback(
             this,
             object : OnBackPressedCallback(true) {

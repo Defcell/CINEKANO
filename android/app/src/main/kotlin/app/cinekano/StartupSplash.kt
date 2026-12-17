@@ -14,6 +14,8 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -47,7 +49,8 @@ internal class StartupSplash(activity: Activity) {
     private var fading = false
     private var videoPlayer: ExoPlayer? = null
     private var videoContainer: AspectRatioFrameLayout? = null
-    private var closed = false
+    var closed by androidx.compose.runtime.mutableStateOf(false)
+        private set
 
     init {
         overlay.setBackgroundColor(Color.BLACK)

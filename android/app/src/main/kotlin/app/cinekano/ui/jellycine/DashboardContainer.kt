@@ -59,7 +59,7 @@ private data class DashboardDestination(
 
 @Composable
 internal fun DashboardContainer(m: PhoneModel, content: @Composable BoxScope.() -> Unit) {
-    val currentRoute = m.route
+    val currentRoute = LocalPageRoute.current ?: m.route
     val sideDestinations =
         listOf(
             DashboardDestination(

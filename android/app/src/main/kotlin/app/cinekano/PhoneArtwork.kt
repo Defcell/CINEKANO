@@ -183,6 +183,8 @@ internal fun Artwork(
     fallbackUrl: String = "",
     media: String = source?.id().orEmpty(),
     en: Boolean = false,
+    anchor: CoverAnchor? = null,
+    placeholder: Bitmap? = null,
 ) {
     val context = LocalContext.current
     val bitmap by produceState<Bitmap?>(null, url, fallbackUrl, anime?.url, size, media, en) {
@@ -231,11 +233,15 @@ internal fun Artwork(
 
         value = loaded
     }
-    val image = bitmap
+    val image = bitmap ?: placeholder
+    val frame = if (anchor == null) modifier else {
+        androidx.compose.runtime.SideEffect { anchor.bitmap = image }
+        modifier.coverSource(anchor)
+    }
     if (image != null) {
-        Image(image.asImageBitmap(), description, modifier, contentScale = ContentScale.Crop)
+        Image(image.asImageBitmap(), description, frame, contentScale = ContentScale.Crop)
     } else {
-        Box(modifier.background(Panel))
+        Box(frame.background(Panel))
     }
 }
 

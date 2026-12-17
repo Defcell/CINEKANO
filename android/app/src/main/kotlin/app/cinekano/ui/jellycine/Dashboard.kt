@@ -4,6 +4,7 @@ package app.cinekano
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,12 +19,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,8 +81,8 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
             }
         }
         when {
-            m.busy && data == null -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
-            m.failure != null ->
+            m.busy && m.route != "detail" && data == null -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+            m.failure != null && m.route != "detail" ->
                 item {
                     PagePadding {
                         Text(m.failure!!)
@@ -344,7 +352,143 @@ internal fun TrendingSection(
             }
         }
 
-        TitelReihe(m, items, title, ranked = true)
+        if (tvUi) {
+            TitelReihe(m, items, title, ranked = true)
+        } else LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            itemsIndexed(items, key = { index, item -> "${item.url}#$index" }) { index, item ->
+                TrendingRankCard(m = m, item = item, rank = index + 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TrendingRankCard(m: PhoneModel, item: Anime, rank: Int) {
+    val cardMeta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
+    val displayName = catalogueDisplayTitle(m, item)
+    val metadataText = metadataBadgeLabel(cardMeta).ifBlank { item.label }
+    val anchor = rememberCover(item.url)
+    val rankText = rank.toString()
+    val rankFontSize = if (rank >= 10) 42.sp else 48.sp
+    val rankBrush =
+        if (rank <= 3) {
+            Brush.verticalGradient(listOf(Color.White, Ocean))
+        } else {
+            Brush.verticalGradient(listOf(Color.White, Color(0xFFB3BECB)))
+        }
+
+    Column(modifier = Modifier.width(134.dp).height(222.dp)) {
+        Box(modifier = Modifier.width(134.dp).height(172.dp)) {
+            ShelfImageCard(
+                modifier =
+                    Modifier.align(Alignment.TopEnd)
+                        .width(116.dp)
+                        .height(168.dp)
+                        .testTag("trending_card_$rank"),
+                shape = RoundedCornerShape(13.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                onClick = { anchor.open(m, item.url) },
+                motionIndex = rank - 1,
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Artwork(
+                        if (m.media == "series" && item.poster.contains("/backdrop/")) ""
+                        else item.poster,
+                        null,
+                        Modifier.fillMaxSize(),
+                        anime = item, anchor = anchor,
+                        site = m.site,
+                        source = m.artworkSource(),
+                        fallbackUrl = cardMeta?.poster.orEmpty(),
+                        media = m.media,
+                        en = m.en,
+                    )
+                    Box(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(72.dp)
+                                .align(Alignment.BottomStart)
+                                .background(
+                                    Brush.verticalGradient(
+                                        colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                                    )
+                                )
+                    )
+                }
+            }
+
+            Box(
+                modifier =
+                    Modifier.align(Alignment.BottomStart)
+                        .padding(start = 1.dp, bottom = 0.dp)
+                        .zIndex(if (tvUi) 2f else 0f),
+            ) {
+                Text(
+                    text = rankText,
+                    style =
+                        TextStyle(
+                            color = Color.Black.copy(alpha = 0.94f),
+                            fontSize = rankFontSize,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-2.5).sp,
+                            drawStyle = Stroke(width = 9f, join = StrokeJoin.Round),
+                        ),
+                )
+                Text(
+                    text = rankText,
+                    style =
+                        TextStyle(
+                            brush = rankBrush,
+                            fontSize = rankFontSize,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = (-2.5).sp,
+                            shadow =
+                                Shadow(
+                                    color = Color.Black.copy(alpha = 0.75f),
+                                    offset = Offset(0f, 3f),
+                                    blurRadius = 8f,
+                                ),
+                        ),
+                )
+            }
+        }
+
+        Column(
+            modifier =
+                Modifier.fillMaxWidth()
+                    .height(48.dp)
+                    .padding(start = 18.dp, top = 4.dp, end = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = displayName,
+                color = Color.White,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                lineHeight = 15.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (metadataText.isNotEmpty()) {
+                Text(
+                    text = metadataText,
+                    color = Color.White.copy(alpha = 0.7f),
+                    fontSize = 12.sp,
+                    lineHeight = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
 }
 
@@ -382,7 +526,117 @@ internal fun FavoriteSection(
             }
         }
 
-        TitelReihe(m, items, title, ranked = false)
+        if (tvUi) {
+            TitelReihe(m, items, title, ranked = false)
+        } else LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        ) {
+            itemsIndexed(items) { index, item -> LibraryItemCard(m, item, motionIndex = index) }
+        }
+    }
+}
+
+@Composable
+private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = null, motionIndex: Int = 0) {
+    val modifier = Modifier
+    val landscapeLayout = category != null
+    val cardMeta =
+        if (item != null) {
+            cardMetadata(item, m.media, m.en, m.customTitle(item.url))
+        } else {
+            null
+        }
+    val displayName = item?.let { catalogueDisplayTitle(m, it) } ?: m.categoryTitle(category!!)
+    val anchor = rememberCover(item?.url)
+    val onClick = { if (item != null) anchor.open(m, item.url) else m.navigate(category) }
+    val cardWidth = if (landscapeLayout) 200.dp else 112.dp
+    val cardHeight = if (landscapeLayout) 182.dp else 214.dp
+    val imageHeight = if (landscapeLayout) 120.dp else 166.dp
+    val titleAreaHeight = if (landscapeLayout) 64.dp else 46.dp
+    val titleTopPadding = if (landscapeLayout) 6.dp else 4.dp
+    val titleFontSize = 13.sp
+    val titleLineHeight = 15.sp
+    val titleMaxLines = if (landscapeLayout) 2 else 1
+    val metadataFontSize = 12.sp
+    val metadataLineHeight = 13.sp
+
+    Column(modifier = modifier.width(cardWidth).height(cardHeight)) {
+        ShelfImageCard(
+            modifier = Modifier.width(cardWidth).height(imageHeight).testTag("shelf-cover-$motionIndex"),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            onClick = onClick,
+            motionIndex = motionIndex,
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (item != null) {
+                    Artwork(
+                        if (m.media == "series" && item.poster.contains("/backdrop/")) ""
+                        else item.poster,
+                        null,
+                        Modifier.fillMaxSize(),
+                        anime = item, anchor = anchor,
+                        site = m.site,
+                        source = m.artworkSource(),
+                        fallbackUrl = cardMeta?.poster.orEmpty(),
+                        media = m.media,
+                        en = m.en,
+                    )
+                } else {
+                    val cover = m.categoryArtwork[category]
+                    if (cover != null) Artwork(cover, null, Modifier.fillMaxSize())
+                    Box(
+                        Modifier.fillMaxSize().background(if (tvUi) Color.Black else Color.White.copy(.08f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(displayName, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
+        if (item != null) {
+            Box(
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .height(titleAreaHeight)
+                        .padding(top = titleTopPadding, start = 4.dp, end = 4.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = displayName,
+                        color = Color.White,
+                        fontSize = titleFontSize,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = titleMaxLines,
+                        overflow = TextOverflow.Ellipsis,
+                        lineHeight = titleLineHeight,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    val metadataText = metadataBadgeLabel(cardMeta).ifBlank { item.label }
+                    if (metadataText.isNotEmpty()) {
+                        Text(
+                            text = metadataText,
+                            color = Color.White.copy(alpha = 0.7f),
+                            fontSize = metadataFontSize,
+                            lineHeight = metadataLineHeight,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 

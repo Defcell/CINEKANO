@@ -124,11 +124,13 @@ internal fun SuggestionsStoriesView(m: PhoneModel, suggestions: List<Anime>) {
             val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
             val itemIndex = ((page % itemCount) + itemCount) % itemCount
 
+            val anchor = rememberCover(suggestions[itemIndex].url)
             SuggestionsCard(
+                anchor = anchor,
                 item = suggestions[itemIndex],
                 isActive = itemIndex == currentItemIndex,
                 pageOffset = pageOffset,
-                onItemClick = { m.openDetail(suggestions[itemIndex].url) },
+                onItemClick = { anchor.open(m, suggestions[itemIndex].url) },
                 m = m,
             )
         }
@@ -219,6 +221,7 @@ internal fun SuggestionsStoriesView(m: PhoneModel, suggestions: List<Anime>) {
 
 @Composable
 private fun SuggestionsCard(
+    anchor: CoverAnchor,
     item: Anime,
     isActive: Boolean,
     pageOffset: Float,
@@ -299,7 +302,7 @@ private fun SuggestionsCard(
                     else item.poster,
                     null,
                     Modifier.fillMaxSize(),
-                    anime = item,
+                    anime = item, anchor = anchor,
                     site = m.site,
                     source = m.artworkSource(),
                     fallbackUrl = cardMeta?.poster.orEmpty(),

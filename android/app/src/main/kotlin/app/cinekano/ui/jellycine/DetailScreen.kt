@@ -64,8 +64,7 @@ internal fun LazyListScope.detail(
 
         val isTv = tvUi
         app.cinekano.ui.jellycine.DetailHeader(
-            height = if (isTv) (LocalConfiguration.current.screenHeightDp * .48f).dp.coerceIn(220.dp, 290.dp)
-                else 330.dp,
+            height = bannerHeight(),
             overlay = if (back == null) null else {
                 { Box(Modifier.align(Alignment.TopStart).padding(16.dp)) { back() } }
             },
@@ -76,6 +75,7 @@ internal fun LazyListScope.detail(
                     Modifier.fillMaxSize().testTag("detail-banner"),
                     if (isTv) 1920 else 1200,
                     anime = anime,
+                    placeholder = LocalFlight.current?.active?.bitmap,
                     site = m.site,
                     source = m.artworkSource(),
                     fallbackUrl = if (isTv) catalogImage else external?.poster.orEmpty().ifBlank { catalogImage },
@@ -86,12 +86,14 @@ internal fun LazyListScope.detail(
             content = {
                 Text(
                     quickStats,
+                    modifier = Modifier.detailEntrance(.35f),
                     fontSize = 11.sp,
                     color = Ocean,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
                     displayTitle,
+                    modifier = Modifier.detailEntrance(.30f),
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 3,
@@ -100,7 +102,7 @@ internal fun LazyListScope.detail(
                 if (mergedGenres.isNotEmpty()) {
                     app.cinekano.ui.jellycine.GenreLabels(
                         mergedGenres,
-                        Modifier.padding(top = 10.dp),
+                        Modifier.detailEntrance(.4f).padding(top = 10.dp),
                         maxGenres = 6,
                     )
                 }
@@ -118,112 +120,114 @@ internal fun LazyListScope.detail(
         val effectivePoster = external?.poster.orEmpty().ifBlank { anime.poster }
         val effectiveDescription = anime.description.ifBlank { external?.overview.orEmpty() }
 
-        PagePadding {
-            @Suppress("UNUSED_VARIABLE")
-            val revision = m.revision
-            val last = m.lastEpisode()
-            val first = data.episodes.firstOrNull { it.available }
+        Box(Modifier.detailEntrance(.44f)) {
+            PagePadding {
+                @Suppress("UNUSED_VARIABLE")
+                val revision = m.revision
+                val last = m.lastEpisode()
+                val first = data.episodes.firstOrNull { it.available }
 
-            Row(
-                Modifier.fillMaxWidth().padding(top = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (last != null || first != null) {
-                    DetailPlayActionButton(
-                        text =
-                            if (last != null) m.tr("Fortsetzen", "Resume")
-                            else m.tr("Abspielen", "Play"),
-                        isPartiallyWatched = last != null && last.duration > 0,
-                        resumeProgress =
-                            if (last != null && last.duration > 0)
-                                last.position.toFloat() / last.duration
-                            else 0f,
-                        onClick = {
-                            val ep =
-                                if (last != null) Episode(last.title, last.episode, "", "")
-                                else first!!
-                            play(
-                                ep,
-                                anime.url,
-                                effectivePoster,
-                                m.preferredTrack,
-                                title,
-                            )
-                        },
-                        modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp),
-                    )
-                }
-                if (m.canEditCollections) {
-                    IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(CircleShape), enabled = !m.actionBusy) {
-                        Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (last != null || first != null) {
+                        DetailPlayActionButton(
+                            text =
+                                if (last != null) m.tr("Fortsetzen", "Resume")
+                                else m.tr("Abspielen", "Play"),
+                            isPartiallyWatched = last != null && last.duration > 0,
+                            resumeProgress =
+                                if (last != null && last.duration > 0)
+                                    last.position.toFloat() / last.duration
+                                else 0f,
+                            onClick = {
+                                val ep =
+                                    if (last != null) Episode(last.title, last.episode, "", "")
+                                    else first!!
+                                play(
+                                    ep,
+                                    anime.url,
+                                    effectivePoster,
+                                    m.preferredTrack,
+                                    title,
+                                )
+                            },
+                            modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp),
+                        )
                     }
-                }
-                IconButton(
-                    { m.toggle(true) },
-                    Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
-                    enabled = !m.actionBusy,
-                ) {
-                    Icon(
-                        if (m.following) Icons.Filled.Notifications
-                        else Icons.Outlined.Notifications,
-                        if (m.following) m.tr("Abonniert", "Following")
-                        else m.tr("Abonnieren", "Follow"),
-                    )
-                }
-                IconButton(
-                    { m.toggle(false) },
-                    Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
-                    enabled = !m.actionBusy,
-                ) {
-                    Icon(
-                        if (m.watchlisted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                        if (m.watchlisted) m.tr("Gemerkt", "Saved") else "Watchlist",
-                        tint = if (m.watchlisted) Ocean else Color.White,
-                    )
-                }
-            }
-            if (effectiveDescription.isNotBlank()) {
-                Text(
-                    m.tr("Beschreibung", "Description"),
-                    Modifier.padding(top = 24.dp, bottom = 12.dp),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 20.sp,
-                )
-                Column(
-                    Modifier.fillMaxWidth()
-                        .background(Panel, RoundedCornerShape(16.dp))
-                        .padding(16.dp)
-                ) {
-                    var expanded by rememberSaveable(anime.url) { mutableStateOf(false) }
-                    Text(
-                        effectiveDescription,
-                        Modifier,
-                        color = Muted,
-                        fontSize = 14.sp,
-                        maxLines = if (expanded) Int.MAX_VALUE else 4,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    TextButton(onClick = { expanded = !expanded }, modifier = Modifier.tvFocus(CircleShape)) {
-                        Text(
-                            if (expanded) m.tr("Weniger lesen", "Read less")
-                            else m.tr("Mehr lesen", "Read more"),
-                            color = Turquoise,
+                    if (m.canEditCollections) {
+                        IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(CircleShape), enabled = !m.actionBusy) {
+                            Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
+                        }
+                    }
+                    IconButton(
+                        { m.toggle(true) },
+                        Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
+                        enabled = !m.actionBusy,
+                    ) {
+                        Icon(
+                            if (m.following) Icons.Filled.Notifications
+                            else Icons.Outlined.Notifications,
+                            if (m.following) m.tr("Abonniert", "Following")
+                            else m.tr("Abonnieren", "Follow"),
+                        )
+                    }
+                    IconButton(
+                        { m.toggle(false) },
+                        Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
+                        enabled = !m.actionBusy,
+                    ) {
+                        Icon(
+                            if (m.watchlisted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                            if (m.watchlisted) m.tr("Gemerkt", "Saved") else "Watchlist",
+                            tint = if (m.watchlisted) Ocean else Color.White,
                         )
                     }
                 }
-            }
-            if (external != null && external.sources.isNotEmpty()) {
-                Text(
-                    m.tr("Verfügbar bei", "Available on"),
-                    Modifier.padding(top = 20.dp, bottom = 10.dp),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                )
-                app.cinekano.ui.jellycine.GenreLabels(
-                    external.sources,
-                    maxGenres = 6,
-                )
+                if (effectiveDescription.isNotBlank()) {
+                    Text(
+                        m.tr("Beschreibung", "Description"),
+                        Modifier.padding(top = 24.dp, bottom = 12.dp),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 20.sp,
+                    )
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .background(Panel, RoundedCornerShape(16.dp))
+                            .padding(16.dp)
+                    ) {
+                        var expanded by rememberSaveable(anime.url) { mutableStateOf(false) }
+                        Text(
+                            effectiveDescription,
+                            Modifier,
+                            color = Muted,
+                            fontSize = 14.sp,
+                            maxLines = if (expanded) Int.MAX_VALUE else 4,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.tvFocus(CircleShape)) {
+                            Text(
+                                if (expanded) m.tr("Weniger lesen", "Read less")
+                                else m.tr("Mehr lesen", "Read more"),
+                                color = Turquoise,
+                            )
+                        }
+                    }
+                }
+                if (external != null && external.sources.isNotEmpty()) {
+                    Text(
+                        m.tr("Verfügbar bei", "Available on"),
+                        Modifier.padding(top = 20.dp, bottom = 10.dp),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                    )
+                    app.cinekano.ui.jellycine.GenreLabels(
+                        external.sources,
+                        maxGenres = 6,
+                    )
+                }
             }
         }
     }

@@ -329,6 +329,7 @@ internal fun TitelEintrag(
 ) {
     val tv = tvUi
     val scope = rememberCoroutineScope()
+    val anchor = rememberCover(item.url)
     val meta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
     val name = catalogueDisplayTitle(m, item)
     val active = !tv || selection.focusedIndex >= 0 || selection.opening != null
@@ -351,22 +352,22 @@ internal fun TitelEintrag(
         onOeffnen = {
             if (selection.opening == null) {
                 selection.index = i
-                scope.launch { selection.open(item.url, tv) { m.openDetail(item.url) } }
+                scope.launch { selection.open(item.url, tv) { anchor.open(m, item.url) } }
             }
         },
-        modifier = if (rank == null) Modifier else Modifier.testTag("trending_card_$rank"),
+        modifier = (if (rank == null) Modifier else Modifier.testTag("trending_card_$rank")).focusRequester(anchor.focus),
         rang = rank,
         breite = width,
         angeklickt = selection.opening == item.url,
         neigung = tilt,
         stoss = { selection.stoss.value },
         welle = { selection.welle.value },
-        restore = selection.restore && selected == i,
+        restore = selection.restore && selected == i && m.route != "detail",
         onRestored = { selection.restore = false },
     ) { bildModifier ->
         Artwork(
             if (m.media == "series" && item.poster.contains("/backdrop/")) "" else item.poster,
-            null, bildModifier, anime = item, site = m.site, source = m.artworkSource(),
+            null, bildModifier, anchor = anchor, anime = item, site = m.site, source = m.artworkSource(),
             fallbackUrl = meta?.poster.orEmpty(), media = m.media, en = m.en,
         )
     }
