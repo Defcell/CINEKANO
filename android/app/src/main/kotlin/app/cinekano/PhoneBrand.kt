@@ -19,7 +19,7 @@ internal enum class PhoneBrand(
     RED("Red", 0xff2b040b.toInt(), 0xff120003.toInt(), 0xff38000a.toInt(), 0xff9b1313.toInt(), 0xffcd1c18.toInt(), 0xffffa896.toInt());
 
     fun save(context: Context) {
-        context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+        ProfileStore.preferences(context)
             .edit()
             .putString("phone_brand", name)
             .apply()
@@ -27,7 +27,7 @@ internal enum class PhoneBrand(
 
     companion object {
         fun read(context: Context): PhoneBrand {
-            val saved = context.getSharedPreferences("preferences", Context.MODE_PRIVATE)
+            val saved = ProfileStore.preferences(context)
                 .getString("phone_brand", BLUE.name)
             return try {
                 if (saved != null) valueOf(saved) else BLUE

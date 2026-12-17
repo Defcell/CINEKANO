@@ -1,10 +1,13 @@
 package app.cinekano
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
-import androidx.compose.foundation.clickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -21,9 +24,13 @@ import app.cinekano.core.Models.Anime
 private const val SPALTEN = 5
 
 // Use the page's vertical lazy list so filters, headings and pagination scroll together.
-internal fun LazyListScope.TitelRaster(eintraege: List<Anime>, m: PhoneModel) {
+internal fun LazyListScope.TitelRaster(
+    eintraege: List<Anime>,
+    m: PhoneModel,
+    onItemLongClick: ((Anime) -> Unit)? = null,
+) {
     if (!isTvDevice(m.app)) {
-        phoneGrid(eintraege, m)
+        phoneGrid(eintraege, m, onItemLongClick)
         return
     }
     val selection = m.titleSelection("grid")
@@ -42,13 +49,25 @@ internal fun LazyListScope.TitelRaster(eintraege: List<Anime>, m: PhoneModel) {
             ) {
                 val start = row * columns
                 for (i in start until minOf(start + columns, eintraege.size)) {
-                    TitelEintrag(m, eintraege[i], selection, i, selected, breite, columns, null)
+                    val item = eintraege[i]
+                    TitelEintrag(
+                        m = m,
+                        item = item,
+                        selection = selection,
+                        i = i,
+                        selected = selected,
+                        width = breite,
+                        columns = columns,
+                        rank = null,
+                        onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                    )
                 }
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhoneCover(
     anime: Anime,
@@ -56,14 +75,24 @@ private fun PhoneCover(
     columns: Int,
     m: PhoneModel,
     modifier: Modifier = Modifier,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val anchor = rememberCover(anime.url)
     val motion = LocalGridMotion.current ?: remember { GridMotion() }
     val scope = rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
     val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
-    Column(modifier.clickable {
-        motion.choose(scope, index) { anchor.open(m, anime.url) }
-    }) {
+    Column(
+        modifier.combinedClickable(
+            onClick = { motion.choose(scope, index) { anchor.open(m, anime.url) } },
+            onLongClick = onLongClick?.let { callback ->
+                {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    callback()
+                }
+            },
+        )
+    ) {
         Artwork(
             if (m.media == "series" && anime.poster.contains("/backdrop/")) ""
             else anime.poster,
@@ -90,7 +119,11 @@ private fun PhoneCover(
     }
 }
 
-private fun LazyListScope.phoneGrid(list: List<Anime>, m: PhoneModel) {
+private fun LazyListScope.phoneGrid(
+    list: List<Anime>,
+    m: PhoneModel,
+    onItemLongClick: ((Anime) -> Unit)? = null,
+) {
     val columns = 3
     itemsIndexed(list.chunked(columns)) { row, chunk ->
         PagePadding {
@@ -99,7 +132,14 @@ private fun LazyListScope.phoneGrid(list: List<Anime>, m: PhoneModel) {
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
                 chunk.forEachIndexed { column, title ->
-                    PhoneCover(title, row * columns + column, columns, m, Modifier.weight(1f))
+                    PhoneCover(
+                        anime = title,
+                        index = row * columns + column,
+                        columns = columns,
+                        m = m,
+                        modifier = Modifier.weight(1f),
+                        onLongClick = onItemLongClick?.let { callback -> { callback(title) } },
+                    )
                 }
                 repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
             }

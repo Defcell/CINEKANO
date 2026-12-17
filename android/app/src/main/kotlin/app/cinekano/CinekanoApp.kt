@@ -4,6 +4,7 @@ import android.app.Application
 import app.cinekano.core.CatalogConfig
 import app.cinekano.core.CatalogGateway
 import app.cinekano.core.SiteClient
+import app.cinekano.core.SeriesAccount
 import org.json.JSONObject
 import java.nio.charset.StandardCharsets
 
@@ -11,9 +12,23 @@ class CinekanoApp : Application() {
     @JvmField
     val site: SiteClient = SiteClient()
 
+    internal var seriesAccount = SeriesAccount()
+        private set
+    internal var hasSeriesSession = false
+        private set
+    private lateinit var seriesSessions: SessionStore
+
+    internal fun saveSeriesSession(connected: Boolean) {
+        hasSeriesSession = connected
+        seriesSessions.save(activeProfileId, seriesAccount.exportSession())
+    }
+
     private lateinit var sessions: SessionStore
     private var gateway: CatalogGateway? = null
     private var gatewaySite: SiteClient? = null
+
+    @Volatile
+    private var activeProfileId: String = ""
 
     @Volatile
     private var currentScope: String = "guest"
@@ -46,17 +61,35 @@ class CinekanoApp : Application() {
         }
     }
 
+    fun activeProfileIdSnapshot(): String = activeProfileId
+
     fun accountScopeSnapshot(): String = currentScope
+
+    @Synchronized
+    fun switchProfile(profileId: String) {
+        ProfileStore.importLegacyData(this, profileId, sessions)
+        activeProfileId = profileId
+        site.resetSession()
+        seriesAccount = SeriesAccount()
+        hasSeriesSession = seriesAccount.restoreSession(seriesSessions.load(profileId))
+        if (profileId.isNotBlank()) {
+            site.restoreSession(sessions.load(profileId))
+        }
+        currentScope = site.accountScope()
+    }
 
     override fun onCreate() {
         super.onCreate()
         PhoneMetadata.init(this)
         sessions = SessionStore(this)
-        site.restoreSession(sessions.load())
-        currentScope = site.accountScope()
+        seriesSessions = SessionStore(this, "series")
+        switchProfile(ProfileStore.activeId(this))
         site.onSessionChanged {
             currentScope = site.accountScope()
-            sessions.save(site)
+            val id = activeProfileId
+            if (id.isNotBlank()) {
+                sessions.save(id, site.exportSession())
+            }
         }
     }
 }

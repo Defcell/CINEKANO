@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shuffle
@@ -38,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import app.cinekano.core.ContentIds
 import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.CalendarEpisode
-import app.cinekano.core.SiteParser
+import app.cinekano.core.Models.Episode
 import app.cinekano.ui.jellycine.AnimatedCard
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -103,18 +102,15 @@ internal fun CompactProfileHeader(m: PhoneModel, title: String, insets: Boolean 
     var profile by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxWidth()) {
         CompactPageHeader(title = title, includeStatusBarsPadding = insets)
-        IconButton(
-            { profile = true },
+        HeaderProfileAndNotificationButtons(
+            m = m,
+            onOpenProfileMenu = { profile = true },
+            pillStyle = false,
             modifier =
                 Modifier.align(Alignment.TopEnd)
                     .then(if (insets) Modifier.statusBarsPadding() else Modifier)
-                    .padding(end = 16.dp, top = 15.dp)
-                    .minimumInteractiveComponentSize()
-                    .tvFocus(CircleShape)
-                    .background(Color.White.copy(.14f), CircleShape),
-        ) {
-            Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"), tint = Color.White)
-        }
+                    .padding(end = 10.dp, top = 8.dp),
+        )
     }
     if (profile) AccountOverview(m) { profile = false }
 }
@@ -265,7 +261,7 @@ private fun DiscoverActionPillChip(
     }
 }
 
-internal fun LazyListScope.discoverCalendar(m: PhoneModel) {
+internal fun LazyListScope.discoverCalendar(m: PhoneModel, play: PlayEpisode) {
     val todayDate = LocalDate.now()
     val today = todayDate.toString()
     val tomorrow = todayDate.plusDays(1).toString()
@@ -333,7 +329,7 @@ internal fun LazyListScope.discoverCalendar(m: PhoneModel) {
                 items = visibleEpisodes,
                 key = { ep -> "$day#${ep.url}#${ep.time}#${ep.language}#${ep.title}" },
             ) { episode ->
-                CalendarEpisodeCard(m, episode)
+                CalendarEpisodeCard(m, episode, play)
             }
         }
     }
@@ -445,14 +441,25 @@ private fun CalendarFilterChip(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
+private fun CalendarEpisodeCard(
+    m: PhoneModel,
+    episode: CalendarEpisode,
+    play: PlayEpisode,
+) {
     val resolvedUrl = m.artworkSource().url(episode.url)
     val seriesUrl =
         ContentIds.rootUrl(resolvedUrl)
-            .ifBlank { SiteParser.seriesKey(episode.url) }
+            .ifBlank { ContentIds.seriesKey(episode.url) }
             .ifBlank { episode.url }
+    val isPlayableEpisode =
+        episode.released && resolvedUrl.isNotBlank() && calendarEpisodeRegex.containsMatchIn(resolvedUrl)
     val shape = RoundedCornerShape(14.dp)
-    val badges = Languages.calendarBadges(episode.language, m.en)
+    val badges =
+        Languages.calendarBadges(
+            raw = episode.language,
+            en = m.en,
+            defaultJapaneseOrigin = m.media == "anime",
+        )
     val calendarAnime =
         remember(seriesUrl, episode.title, episode.poster) {
             Anime(
@@ -472,7 +479,9 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
         custom.ifBlank {
             m.displayTitle(seriesUrl, cardMeta?.title.orEmpty().ifBlank { fallbackTitle })
         }
-    val episodeInfo = formatCalendarEpisodeLabel(episode.url, m.en)
+    val episodeInfo = formatCalendarEpisodeLabel(resolvedUrl.ifBlank { episode.url }, m.en)
+    val playEpisodeTitle = episodeInfo.ifBlank { displayTitle }
+    val effectivePoster = cardMeta?.poster.orEmpty().ifBlank { episode.poster }
     val metaInfo = metadataBadgeLabel(cardMeta)
     val infoLine = listOf(episodeInfo, metaInfo).filter { it.isNotBlank() }.joinToString(" · ")
     val localizedTime = localizeCalendarTime(episode.time, m.en)
@@ -480,12 +489,30 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
         if (episode.released) m.tr("Verfügbar", "Available") else m.tr("Geplant", "Upcoming")
     val timePillText =
         if (localizedTime.isNotBlank()) "$localizedTime · $statusLabel" else statusLabel
+    val defaultTrack =
+        badges.firstOrNull { it.trackKey == m.preferredTrack }?.trackKey
+            ?: badges.firstOrNull {
+                it.trackKey.startsWith("${m.preferredTrack}+") ||
+                    it.trackKey.endsWith("+${m.preferredTrack}")
+            }?.trackKey
+            ?: badges.firstOrNull { it.trackKey.isNotBlank() }?.trackKey
+            ?: Languages.trackKeyForLanguage(episode.language, m.preferredTrack)
 
     AnimatedCard(
         onClick = {
-            if (seriesUrl.isNotBlank()) anchor.open(m, seriesUrl)
+            if (isPlayableEpisode) {
+                play(
+                    Episode(playEpisodeTitle, resolvedUrl, "", episode.language, available = true),
+                    seriesUrl,
+                    effectivePoster,
+                    defaultTrack,
+                    displayTitle,
+                )
+            } else {
+                m.openCalendarSeries(seriesUrl, episode.title)
+            }
         },
-        enabled = seriesUrl.isNotBlank(),
+        enabled = isPlayableEpisode || seriesUrl.isNotBlank() || episode.title.isNotBlank(),
         modifier =
             Modifier.fillMaxWidth().focusRequester(anchor.focus)
                 .padding(horizontal = 16.dp, vertical = 5.dp)
@@ -525,7 +552,7 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
                     text = displayTitle,
@@ -547,24 +574,24 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
                 }
 
                 FlowRow(
-                    modifier = Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(6.dp),
                         color =
                             if (episode.released) Ocean.copy(alpha = 0.16f)
                             else Color.White.copy(alpha = 0.08f),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Box(
                                 modifier =
-                                    Modifier.size(6.dp)
+                                    Modifier.size(5.dp)
                                         .clip(CircleShape)
                                         .background(if (episode.released) Ocean else Muted)
                             )
@@ -573,7 +600,8 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
                                 color =
                                     if (episode.released) Ocean
                                     else Color.White.copy(alpha = 0.85f),
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                             )
@@ -582,18 +610,18 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
 
                     badges.forEach { badge ->
                         Surface(
-                            shape = RoundedCornerShape(8.dp),
+                            shape = RoundedCornerShape(6.dp),
                             color = Color.White.copy(alpha = 0.08f),
-                            modifier =
-                                Modifier.semantics { contentDescription = badge.description },
+                            modifier = Modifier.semantics { contentDescription = badge.description },
                         ) {
                             Text(
                                 text = badge.text,
                                 color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 12.sp,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                             )
                         }
                     }

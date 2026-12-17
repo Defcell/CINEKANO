@@ -9,16 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -183,14 +181,26 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Image(
-                    painterResource(R.drawable.brand_wordmark),
-                    "CINEKANO",
-                    Modifier.width(116.dp).height(28.dp),
-                )
-                IconButton(onClick = { profile = true }, modifier = Modifier.tvFocus(CircleShape)) {
-                    Icon(Icons.Rounded.Person, m.tr("Profil", "Profile"))
+                Box(
+                    Modifier.minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(8.dp))
+                        .tvFocus(RoundedCornerShape(8.dp))
+                        .tvFocusAction { m.navigate(m.rootRoute) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .testTag("tv_top_bar_logo"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painterResource(R.drawable.brand_wordmark),
+                        "CINEKANO",
+                        Modifier.width(116.dp).height(28.dp),
+                    )
                 }
+                HeaderProfileAndNotificationButtons(
+                    m = m,
+                    onOpenProfileMenu = { profile = true },
+                    pillStyle = false,
+                )
             }
         }
     }

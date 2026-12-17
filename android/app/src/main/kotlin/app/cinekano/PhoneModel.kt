@@ -18,6 +18,7 @@ import app.cinekano.core.Models.Home
 import app.cinekano.core.Models.Link
 import app.cinekano.core.PublicCollections
 import app.cinekano.core.SiteClient
+import app.cinekano.core.SeriesAccount
 import app.cinekano.core.SiteParser
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -67,7 +68,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     private val source
         get() = gateways.source(media)
 
-    private val localCollections = CollectionStore(app)
+    private fun localCollections(): CollectionStore =
+        CollectionStore(app, activeProfileId.ifBlank { "unassigned" })
+
     val canEditCollections
         get() = media == "series" || accountAnime
 
@@ -76,7 +79,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         communityModels.getOrPut(catalog) {
             CommunityModel(
                 catalog,
-                localCollections,
+                localCollections(),
                 gateways.publicCollections(catalog),
                 viewModelScope,
             )
@@ -108,12 +111,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     private fun collectionFlags(catalog: String, kind: String): Set<String> {
         @Suppress("UNUSED_VARIABLE")
         val revision = homeCollectionRevision
-        return prefs.getStringSet(collectionFlagKey(catalog, kind), emptySet()).orEmpty()
+        return prefs().getStringSet(collectionFlagKey(catalog, kind), emptySet()).orEmpty()
     }
 
     private fun toggleCollectionFlag(catalog: String, kind: String, key: String) {
         val flags = collectionFlags(catalog, kind)
-        prefs.edit().putStringSet(
+        prefs().edit().putStringSet(
             collectionFlagKey(catalog, kind),
             if (key in flags) flags - key else flags + key,
         ).apply()
@@ -139,14 +142,15 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         ownFavorites: Set<String>,
     ): List<HomeCollection> =
         withContext(Dispatchers.IO) {
+            val store = localCollections()
             val own = when {
-                catalog == "series" -> localCollections.all()
+                catalog == "series" -> store.all()
                 catalog == "anime" && signedIn && ownFavorites.isNotEmpty() -> site.collections()
                 else -> emptyList()
             }
             own.filter { "own:${it.id}" in ownFavorites }
                 .map { HomeCollection("own:${it.id}", it.title, ownId = it.id) } +
-                localCollections.saved(catalog).map { HomeCollection(it.url, it.title, publicEntry = it) }
+                store.saved(catalog).map { HomeCollection(it.url, it.title, publicEntry = it) }
         }
 
     fun ownHomeFavorites(catalog: String = media) = collectionFlags(catalog, "favorites")
@@ -156,7 +160,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             when {
                 entry.publicEntry != null -> gateways.publicCollections(catalog).items(entry.publicEntry, "").items
                 entry.ownId == null -> emptyList()
-                catalog == "series" -> localCollections.items(entry.ownId)
+                catalog == "series" -> localCollections().items(entry.ownId)
                 catalog == "anime" && signedIn -> site.collectionItems(entry.ownId).items
                 else -> emptyList()
             }
@@ -179,6 +183,29 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     val rootRoute
         get() = if (media == "anime") "home" else media
 
+    var profiles by mutableStateOf(ProfileStore.all(app))
+        private set
+
+    var activeProfile by mutableStateOf(ProfileStore.active(app))
+        private set
+
+    val activeProfileId: String
+        get() = activeProfile?.id.orEmpty()
+
+    var editingProfileId by mutableStateOf<String?>(null)
+        private set
+
+    var profileReturnRoute by mutableStateOf("home")
+        private set
+
+    var onboardingProfileChooser by mutableStateOf(false)
+        private set
+
+    private fun prefs(profileId: String = activeProfileId) = ProfileStore.preferences(app, profileId)
+
+    private fun readEn(profileId: String = activeProfileId): Boolean =
+        prefs(profileId).getString("language", "en") == "en"
+
     var phoneBrand by mutableStateOf(PhoneBrand.read(app))
         private set
 
@@ -187,13 +214,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         phoneBrand = brand
     }
 
-    private val prefs = app.getSharedPreferences("preferences", Context.MODE_PRIVATE)
-    var en by mutableStateOf(
-        prefs.getString(
-            "language",
-            if (Locale.getDefault().language == "de") "de" else "en",
-        ) == "en"
-    )
+    var en by mutableStateOf(readEn())
         private set
 
     var route by mutableStateOf("home")
@@ -202,15 +223,15 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var media by mutableStateOf("anime")
         private set
 
-    var preferredTrack by mutableStateOf(prefs.getString("videoLanguage", "de") ?: "de")
+    var preferredTrack by mutableStateOf(prefs().getString("videoLanguage", "de") ?: "de")
         private set
-    var videoQuality by mutableIntStateOf(prefs.getInt("videoHeight", 0))
+    var videoQuality by mutableIntStateOf(prefs().getInt("videoHeight", 0))
         private set
 
     fun setVideoDefaults(language: String = preferredTrack, height: Int = videoQuality) {
         preferredTrack = language
         videoQuality = height
-        prefs.edit().putString("videoLanguage", language).putInt("videoHeight", height).apply()
+        prefs().edit().putString("videoLanguage", language).putInt("videoHeight", height).apply()
     }
 
     var origin = "home"
@@ -347,6 +368,68 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var following by mutableStateOf(false)
         private set
 
+    var seriesSignedIn by mutableStateOf((app as CinekanoApp).hasSeriesSession)
+        private set
+
+    fun openSeriesAccount() {
+        seriesSignedIn = (app as CinekanoApp).hasSeriesSession
+        navigate("seriesAccount")
+        if (!seriesSignedIn) return
+        val cinekano = app as CinekanoApp
+        mutate(block = {
+            cinekano.seriesAccount.verify().also { connected ->
+                if (!connected) cinekano.saveSeriesSession(false)
+            }
+        }) { seriesSignedIn = it }
+    }
+
+    fun loginSeries(email: String, password: CharArray) {
+        if (actionBusy) {
+            password.fill('\u0000')
+            return
+        }
+        val cinekano = app as CinekanoApp
+        loginFailure = null
+        mutate(
+            allowRealmChange = true,
+            onFailure = {
+                loginFailure = if (it is SeriesAccount.InvalidCredentials) {
+                    tr("E-Mail-Adresse oder Passwort ist falsch.", "Email address or password is incorrect.")
+                } else {
+                    tr("Die Anmeldung konnte nicht bestätigt werden.", "Sign-in could not be confirmed.")
+                }
+            },
+            block = {
+                cinekano.seriesAccount.login(email.trim(), password)
+                cinekano.saveSeriesSession(true)
+            },
+        ) {
+            seriesSignedIn = true
+            navigate("account")
+        }
+    }
+
+    fun logoutSeries() {
+        val cinekano = app as CinekanoApp
+        dialog = PhoneDialog.Confirm(
+            tr("Abmelden?", "Sign out?"),
+            tr("Die Serien-Sitzung wird von diesem Gerät entfernt.", "This removes the series session from this device."),
+        ) {
+            mutate(allowRealmChange = true, block = {
+                try {
+                    cinekano.seriesAccount.logout()
+                } catch (_: IOException) {
+                    // The client clears the local session even if the server is unavailable.
+                } finally {
+                    cinekano.saveSeriesSession(false)
+                }
+            }) {
+                seriesSignedIn = false
+                navigate("account")
+            }
+        }
+    }
+
     var loginFailure by mutableStateOf<String?>(null)
         private set
     var actionBusy by mutableStateOf(false)
@@ -387,7 +470,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         get() = (app as CinekanoApp).accountScopeSnapshot() != "guest"
 
     fun localScopeFor(catalog: String = media): String =
-        if (catalog == "anime") "guest" else "local_$catalog"
+        ProfileStore.scope(activeProfileId, if (catalog == "anime") "guest" else "local_$catalog")
+
+    fun playbackScope(catalog: String = media): String = localScopeFor(catalog)
+
+    private fun notificationScope(profileId: String = activeProfileId): String =
+        ProfileStore.scope(profileId, "inbox")
 
     fun accountSignedInFor(catalog: String = media): Boolean =
         when (catalog) {
@@ -404,8 +492,219 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     val scope
         get() =
-            if (media == "anime" && accountSignedInFor("anime")) (app as CinekanoApp).accountScopeSnapshot()
-            else localScopeFor(media)
+            if (media == "anime" && accountSignedInFor("anime")) {
+                ProfileStore.scope(activeProfileId, (app as CinekanoApp).accountScopeSnapshot())
+            } else {
+                localScopeFor(media)
+            }
+
+    fun unreadNotificationCount(): Int {
+        @Suppress("UNUSED_VARIABLE")
+        val observed = revision
+        return if (activeProfileId.isBlank()) 0 else SubscriptionFeed(app, notificationScope()).unread()
+    }
+
+    fun nextDefaultProfileName(): String = ProfileStore.nextDefaultName(app)
+
+    fun nextDefaultProfileAvatar(): ProfileAvatar = ProfileStore.nextDefaultAvatar(app)
+
+    fun openProfiles(returnRoute: String = route) {
+        profileReturnRoute = if (returnRoute in listOf("profiles", "editProfile", "createProfile")) rootRoute else returnRoute
+        navigate("profiles")
+    }
+
+    fun openEditProfile(profileId: String = activeProfileId, returnRoute: String = route) {
+        if (profileId.isBlank()) return
+        if (returnRoute !in listOf("editProfile", "createProfile")) {
+            profileReturnRoute = returnRoute
+        }
+        editingProfileId = profileId
+        navigate("editProfile")
+    }
+
+    fun openCreateProfile(returnRoute: String = route) {
+        if (returnRoute !in listOf("editProfile", "createProfile")) {
+            profileReturnRoute = returnRoute
+        }
+        editingProfileId = null
+        navigate("createProfile")
+    }
+
+    fun finishOnboardingWithProfile(id: String) {
+        if (actionBusy) return
+        onboardingProfileChooser = false
+        if (id == activeProfileId) {
+            navigate(rootRoute)
+            checkFeed(true)
+        } else {
+            val selected = ProfileStore.select(app, id) ?: return
+            resetStateForProfile(selected.id, targetRoute = "home")
+        }
+    }
+
+    fun createProfile(name: String, avatarId: String) {
+        if (actionBusy) return
+        val wasEmpty = profiles.isEmpty()
+        val stayInChooser = wasEmpty || onboardingProfileChooser
+        val created = ProfileStore.create(app, name, avatarId)
+        if (stayInChooser) {
+            onboardingProfileChooser = true
+            profileReturnRoute = "profiles"
+            resetStateForProfile(created.id, targetRoute = "profiles")
+        } else {
+            resetStateForProfile(created.id, targetRoute = "home")
+        }
+    }
+
+    fun createProfileAndAddAnother(name: String, avatarId: String) {
+        if (actionBusy) return
+        val created = ProfileStore.create(app, name, avatarId)
+        onboardingProfileChooser = true
+        profileReturnRoute = "profiles"
+        resetStateForProfile(created.id, targetRoute = "createProfile")
+    }
+
+    fun updateProfile(id: String, name: String, avatarId: String) {
+        ProfileStore.update(app, id, name, avatarId)
+        profiles = ProfileStore.all(app)
+        activeProfile = ProfileStore.active(app)
+        revision++
+        back()
+    }
+
+    fun switchProfile(id: String) {
+        if (actionBusy) return
+        if (onboardingProfileChooser) {
+            finishOnboardingWithProfile(id)
+            return
+        }
+        if (id == activeProfileId) {
+            navigate(rootRoute)
+            return
+        }
+        val selected = ProfileStore.select(app, id) ?: return
+        resetStateForProfile(selected.id)
+    }
+
+    fun deleteProfile(id: String) {
+        if (actionBusy) return
+        val target = ProfileStore.byId(app, id) ?: return
+        dialog = PhoneDialog.Confirm(
+            tr("Profil löschen?", "Delete profile?"),
+            tr(
+                "„${target.name}“ und alle zugehörigen Einstellungen, Logins, Sammlungen und Verläufe werden entfernt.",
+                "\"${target.name}\" and all of its settings, logins, collections, and watch history will be removed.",
+            ),
+        ) {
+            val deletingActive = id == activeProfileId
+            val next = ProfileStore.delete(app, id)
+            if (deletingActive) {
+                if (next == null) {
+                    onboardingProfileChooser = false
+                }
+                resetStateForProfile(
+                    next?.id.orEmpty(),
+                    targetRoute = if (onboardingProfileChooser && next != null) "profiles" else "home",
+                )
+            } else {
+                profiles = ProfileStore.all(app)
+                activeProfile = ProfileStore.active(app)
+                revision++
+                if (route == "editProfile" && editingProfileId == id) {
+                    editingProfileId = null
+                    navigate("profiles")
+                }
+            }
+        }
+    }
+
+    private fun resetStateForProfile(profileId: String, targetRoute: String = "home") {
+        epoch++
+        seasonEpoch++
+        searchEpoch++
+        searchJob?.cancel()
+        movieIndexJob?.cancel()
+        movieIndexEpoch++
+        feedAt = 0L
+        feedBusy = false
+        busy = false
+        failure = null
+        loginFailure = null
+        dialog = null
+
+        (app as CinekanoApp).switchProfile(profileId)
+        seriesSignedIn = (app as CinekanoApp).hasSeriesSession
+        profiles = ProfileStore.all(app)
+        activeProfile = ProfileStore.active(app)
+        if (profileId.isBlank()) {
+            onboardingProfileChooser = false
+        }
+
+        phoneBrand = PhoneBrand.read(app)
+        en = readEn(profileId)
+        site.language(if (en) "en" else "de")
+        preferredTrack = prefs(profileId).getString("videoLanguage", "de") ?: "de"
+        videoQuality = prefs(profileId).getInt("videoHeight", 0)
+        homeCollectionRevision++
+
+        communityModels.clear()
+        selections.clear()
+        renderedRealm = (app as CinekanoApp).accountScopeSnapshot()
+        media = "anime"
+        origin = "home"
+        feed = "calendar"
+        kind = "watchlist"
+        query = ""
+        searchTerm = ""
+        selectedGenre = ""
+        savedGenres.clear()
+        savedQueries.clear()
+        home = null
+        catalog = emptyList()
+        genres = emptyList()
+        catalogNext = ""
+        history = emptyList()
+        historyLoading = false
+        historyError = false
+        followedItems = emptyList()
+        libraryItems = emptyList()
+        homeWatchlist = emptyList()
+        homeSubscriptions = emptyList()
+        localWatchlistItems = emptyList()
+        localFollowedItems = emptyList()
+        collections = emptyList()
+        collection = null
+        nextPage = ""
+        detail = null
+        detailUrl = ""
+        seasons = emptyList()
+        seasonScreen = null
+        pendingSeason = ""
+        watchlisted = false
+        following = false
+        calendar = emptyMap()
+        calendarAt = 0L
+        calendarSelectedDay = ""
+        calendarCache.clear()
+        notifications = emptyList()
+        detailCache.clear()
+        featuredInfo.clear()
+        featuredRequests.clear()
+        movieIndexes.clear()
+        shown = 48
+        heroIndex = 0
+        editingProfileId = null
+        revision++
+
+        if (profileId.isNotBlank()) {
+            navigate(targetRoute)
+            if (!onboardingProfileChooser && targetRoute == "home") {
+                checkFeed(true)
+            }
+        } else {
+            route = "home"
+        }
+    }
 
     val app: Application
         get() = getApplication()
@@ -417,6 +716,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun restore(state: Bundle?) {
+        if (activeProfile == null) {
+            route = "home"
+            return
+        }
         if (state == null) {
             navigate("home")
             return
@@ -554,7 +857,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         homeWatchlist = emptyList()
         homeSubscriptions = emptyList()
         collections = emptyList()
-        notifications = emptyList()
+        notifications =
+            if (activeProfileId.isBlank()) emptyList()
+            else SubscriptionFeed(app, notificationScope()).notices()
         collection = null
         nextPage = ""
         watchlisted = false
@@ -639,8 +944,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             "collection" -> collection?.let { openCollection(it) }
             "calendar" -> loadCalendar(true)
             "notifications" -> {
-                notifications = SubscriptionFeed(app, scope).notices()
-                SubscriptionFeed(app, scope).read()
+                val inbox = SubscriptionFeed(app, notificationScope())
+                notifications = inbox.notices()
+                inbox.read()
                 revision++
             }
         }
@@ -668,6 +974,28 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             dialog = null
             return true
         }
+        if (activeProfile == null) {
+            return false
+        }
+        if (onboardingProfileChooser) {
+            if (route == "editProfile" || route == "createProfile") {
+                editingProfileId = null
+                navigate("profiles")
+                return true
+            }
+            return false
+        }
+        if (route == "editProfile" || route == "createProfile") {
+            editingProfileId = null
+            val target = if (profileReturnRoute in listOf("editProfile", "createProfile")) rootRoute else profileReturnRoute
+            navigate(target)
+            return true
+        }
+        if (route == "profiles") {
+            val target = if (profileReturnRoute in listOf("profiles", "editProfile", "createProfile")) rootRoute else profileReturnRoute
+            navigate(target)
+            return true
+        }
         if (route == "community") {
             if (!community.close()) navigate("library")
             return true
@@ -687,7 +1015,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             navigate(if (origin == "detail") "home" else origin)
             return true
         }
-        if (route == "login" || route == "aniworld") {
+        if (route == "login" || route == "aniworld" || route == "seriesAccount") {
             navigate("account")
             return true
         }
@@ -885,7 +1213,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         if (!accountSignedInFor(sourceId)) {
             val localScope = localScopeFor(sourceId)
             homeWatchlist = Library(app, localScope, false).all()
-            homeSubscriptions = Library(app, localScope, true).all()
+            homeSubscriptions = if (sourceId == "movies") emptyList() else Library(app, localScope, true).all()
             return
         }
         val page = epoch
@@ -1170,7 +1498,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         collections = emptyList()
         nextPage = ""
         if (media == "series" && kind == "collections") {
-            collections = localCollections.all()
+            collections = localCollections().all()
         } else if (accountAnime) {
             if (kind == "collections") {
                 load({ site.collections() }) { collections = it }
@@ -1198,7 +1526,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         collection = value
         route = "collection"
         if (media == "series") {
-            libraryItems = localCollections.items(value.id)
+            libraryItems = localCollections().items(value.id)
             nextPage = ""
             return
         }
@@ -1211,6 +1539,66 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             nextPage = it.nextUrl
         }
     }
+
+    fun openCalendarSeries(requestedUrl: String, title: String) {
+        val direct = requestedUrl.takeIf { it.isNotBlank() && source.url(it).isNotBlank() }
+        if (direct != null) {
+            openDetail(direct)
+            return
+        }
+        val cleanTitle = normalizeCalendarLookupTitle(title)
+        if (cleanTitle.isBlank()) return
+        val sourceId = media
+        val current = source
+        val cachedPool = home?.shelves?.flatMap { it.items }.orEmpty() + catalog
+        findCalendarSeriesMatch(cachedPool, cleanTitle)?.let { match ->
+            openDetail(match.url)
+            return
+        }
+        val page = epoch
+        busy = true
+        viewModelScope.launch {
+            try {
+                val pool =
+                    withContext(Dispatchers.IO) {
+                        when (sourceId) {
+                            "anime" -> site.catalog(false)
+                            else -> current.browse(title.trim(), "").items
+                        }
+                    }
+                if (sourceId != media || page != epoch) return@launch
+                busy = false
+                val match = findCalendarSeriesMatch(pool, cleanTitle)
+                if (match != null && match.url.isNotBlank()) {
+                    openDetail(match.url)
+                } else {
+                    notice = tr("Titel wird bald verfügbar sein.", "This title will be available soon.")
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                if (sourceId == media && page == epoch) {
+                    busy = false
+                    notice = message(error)
+                }
+            }
+        }
+    }
+
+    private fun findCalendarSeriesMatch(pool: List<Anime>, normalizedQuery: String): Anime? {
+        if (normalizedQuery.isBlank()) return null
+        return pool.firstOrNull { normalizeCalendarLookupTitle(it.title) == normalizedQuery }
+            ?: pool.firstOrNull {
+                val candidate = normalizeCalendarLookupTitle(it.title)
+                candidate.isNotBlank() && (candidate.contains(normalizedQuery) || normalizedQuery.contains(candidate))
+            }
+    }
+
+    private fun normalizeCalendarLookupTitle(raw: String): String =
+        raw.replace(Regex("\\b(?:Staffel|Season|Folge|Episode)\\s*\\d+.*", RegexOption.IGNORE_CASE), "")
+            .lowercase(Locale.ROOT)
+            .replace(Regex("[^a-z0-9äöüß]+"), " ")
+            .trim()
 
     fun openDetail(requested: String) {
         if (requested.isBlank() || source.url(requested).isBlank()) return
@@ -1225,13 +1613,13 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         seasonEpoch++
         pendingSeason = ""
         val selected = source
-        val namespace = scope
+        val playbackNamespace = playbackScope(media)
         val movie = media == "movies"
         load({
             val root = ContentIds.rootUrl(selected.url(requested))
             var target = if (movie) root else PlaybackStore.seasonUrl(selected.url(requested))
             if (target.isBlank()) {
-                target = PlaybackStore(app, namespace).selectedSeason(root).ifBlank {
+                target = PlaybackStore(app, playbackNamespace).selectedSeason(root).ifBlank {
                     if (movie) root else "$root/staffel-1"
                 }
             }
@@ -1239,7 +1627,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             val result = try {
                 selected.detail(target)
             } catch (error: IOException) {
-                if (!target.endsWith("/staffel-1")) throw error
+                if (target == root) throw error
                 val fallback = selected.detail(root)
                 target = fallback.seasons.firstOrNull()?.url ?: root
                 fallback
@@ -1255,7 +1643,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         detailUrl = url
         detail = data
         detailCache[url] = data
-        PlaybackStore(app, scope).selectSeason(data.anime.url, url)
+        PlaybackStore(app, playbackScope(media)).selectSeason(data.anime.url, url)
         seasons =
             (seasons +
                 data.seasons +
@@ -1333,14 +1721,15 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggle(follow: Boolean) {
+        if (follow && media == "movies") return
         val anime = detail?.anime ?: return
         detailListsChanged = true
         if (accountActive) {
+            val inboxRealm = notificationScope()
             mutate(block = { site.toggleSeries(anime, follow) }) { on ->
                 if (follow) {
                     following = on
-                    Library(app, (app as CinekanoApp).accountScopeSnapshot(), true).set(anime, on)
-                    SubscriptionFeed(app, (app as CinekanoApp).accountScopeSnapshot()).reset(anime.url)
+                    SubscriptionFeed(app, inboxRealm).reset(anime.url)
                     checkFeed(true)
                 } else {
                     watchlisted = on
@@ -1352,8 +1741,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             local.toggle(anime)
             if (follow) {
                 following = local.contains(anime.url)
-                SubscriptionFeed(app, localScopeFor(media)).reset(anime.url)
-                if (media == "anime") checkFeed(true)
+                SubscriptionFeed(app, notificationScope()).reset(anime.url)
+                if (media == "anime" || media == "series") checkFeed(true)
             } else {
                 watchlisted = local.contains(anime.url)
             }
@@ -1413,7 +1802,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun changeLanguage(index: Int) {
         en = index == 1
-        prefs.edit().putString("language", if (en) "en" else "de").apply()
+        prefs().edit().putString("language", if (en) "en" else "de").apply()
         site.language(if (en) "en" else "de")
         catalog = emptyList()
         home = null
@@ -1433,7 +1822,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 (dialog as? PhoneDialog.CollectionPicker)?.anime,
             )
         } else if (media == "series") {
-            dialog = PhoneDialog.EditCollection(existing, localCollections.details(existing.id))
+            dialog = PhoneDialog.EditCollection(existing, localCollections().details(existing.id))
         } else {
             mutate(block = { site.collectionDetails(existing.id) }) {
                 dialog = PhoneDialog.EditCollection(existing, it)
@@ -1453,7 +1842,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
         if (media == "series") {
             val initial = (dialog as? PhoneDialog.EditCollection)?.initial
-            localCollections.save(existing?.id, title, description, initial)
+            localCollections().save(existing?.id, title, description, initial)
             dialog = null
             if (initial != null) chooseCollections(initial) else openLibrary("collections")
             return
@@ -1484,7 +1873,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 tr("Sammlung löschen?", "Delete collection?"),
                 tr("Nur diese lokale Sammlung wird entfernt.", "Only this local collection will be deleted."),
             ) {
-                localCollections.delete(existing.id)
+                localCollections().delete(existing.id)
                 openLibrary("collections")
             }
             return
@@ -1507,10 +1896,11 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun chooseCollections(anime: Anime) {
         if (media == "series") {
+            val store = localCollections()
             dialog = PhoneDialog.CollectionPicker(
                 anime,
-                localCollections.all(),
-                localCollections.selected(anime),
+                store.all(),
+                store.selected(anime),
             )
             return
         }
@@ -1530,7 +1920,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     fun collectionMembership(picker: PhoneDialog.CollectionPicker, id: Long, on: Boolean) {
         detailListsChanged = true
         if (media == "series") {
-            localCollections.membership(id, picker.anime, on)
+            localCollections().membership(id, picker.anime, on)
             chooseCollections(picker.anime)
             return
         }
@@ -1546,6 +1936,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun resume() {
+        if (activeProfile == null) return
         if (renderedRealm != (app as CinekanoApp).accountScopeSnapshot()) {
             if (media != "anime") {
                 renderedRealm = (app as CinekanoApp).accountScopeSnapshot()
@@ -1568,15 +1959,20 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun checkFeed(force: Boolean) {
+        if (activeProfile == null) return
         if (feedBusy || (!force && feedAt > 0 && SystemClock.elapsedRealtime() - feedAt < 600000)) {
             return
         }
         feedBusy = true
-        val realm = (app as CinekanoApp).accountScopeSnapshot()
+        val profileSnapshot = activeProfileId
+        val accountSnapshot = (app as CinekanoApp).accountScopeSnapshot()
+        val inboxScope = notificationScope(profileSnapshot)
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val follows =
+                    val localAnimeFollows =
+                        Library(app, ProfileStore.scope(profileSnapshot, "guest"), true).all()
+                    val accountAnimeFollows =
                         if (site.signedIn()) {
                             val all = mutableListOf<Anime>()
                             var next = ""
@@ -1589,14 +1985,45 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                             } while (
                                 next.isNotBlank() &&
                                 count < 20 &&
-                                realm == (app as CinekanoApp).accountScopeSnapshot()
+                                profileSnapshot == activeProfileId &&
+                                accountSnapshot == (app as CinekanoApp).accountScopeSnapshot()
                             )
                             all
                         } else {
-                            Library(app, realm, true).all()
+                            emptyList()
                         }
-                    if (follows.isNotEmpty() && realm == (app as CinekanoApp).accountScopeSnapshot()) {
-                        SubscriptionFeed(app, realm).scan(follows, site.calendar())
+                    val animeFollows =
+                        (accountAnimeFollows + localAnimeFollows).distinctBy {
+                            ContentIds.seriesKey(it.url)
+                        }
+                    val seriesFollows =
+                        Library(app, ProfileStore.scope(profileSnapshot, "local_series"), true).all()
+
+                    if (profileSnapshot != activeProfileId) return@withContext
+                    val feed = SubscriptionFeed(app, inboxScope)
+
+                    if (animeFollows.isNotEmpty()) {
+                        try {
+                            val animeCalendar = site.calendar()
+                            if (profileSnapshot == activeProfileId) {
+                                feed.scan(animeFollows, animeCalendar)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
+                    }
+
+                    if (seriesFollows.isNotEmpty()) {
+                        try {
+                            val seriesCalendar = gateways.source("series").calendar()
+                            if (profileSnapshot == activeProfileId) {
+                                feed.scan(seriesFollows, seriesCalendar)
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                        }
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1606,9 +2033,13 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 feedBusy = false
                 feedAt = SystemClock.elapsedRealtime()
                 revision++
-                if (route == "notifications" && realm == (app as CinekanoApp).accountScopeSnapshot()) {
-                    notifications = SubscriptionFeed(app, scope).notices()
-                    SubscriptionFeed(app, scope).read()
+                if (
+                    route == "notifications" &&
+                    profileSnapshot == activeProfileId
+                ) {
+                    val inbox = SubscriptionFeed(app, inboxScope)
+                    notifications = inbox.notices()
+                    inbox.read()
                 }
             }
         }
@@ -1622,11 +2053,21 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     suspend fun comment(episodeId: Long, text: String, hide: Boolean, realm: String) =
         withContext(Dispatchers.IO) { site.postComment(episodeId, text, hide, realm) }
 
-    fun continueEntries() = PlaybackStore(app, scope).latestBySeries().take(12)
+    fun cachedTranslatedComments(
+        comments: List<app.cinekano.core.Models.Comment>,
+        targetEnglish: Boolean,
+    ): Map<Long, String> = CommentTranslator.cachedFor(comments, targetEnglish)
+
+    suspend fun translateComments(
+        comments: List<app.cinekano.core.Models.Comment>,
+        targetEnglish: Boolean,
+    ): Map<Long, String> = CommentTranslator.translateMissing(comments, targetEnglish)
+
+    fun continueEntries() = PlaybackStore(app, playbackScope()).latestBySeries().take(12)
 
     fun removeContinueEntry(entry: PlaybackStore.Entry) {
         val label = displayTitle(entry.series, entry.seriesTitle.ifBlank { entry.title })
-        val realm = scope
+        val realm = playbackScope()
         dialog = PhoneDialog.Confirm(
             tr("Aus Weiterschauen entfernen?", "Remove from Continue watching?"),
             tr(
@@ -1639,9 +2080,66 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun removeLibraryItemWithConfirm(
+        item: Anime,
+        follow: Boolean,
+        afterRemove: (() -> Unit)? = null,
+    ) {
+        if (follow && media == "movies") return
+        val label = displayTitle(item)
+        val localScope = localScopeFor(media)
+        val title =
+            if (follow) tr("Aus Abos entfernen?", "Remove from subscriptions?")
+            else tr("Aus Watchlist entfernen?", "Remove from watchlist?")
+        val body =
+            if (follow) {
+                tr(
+                    "„$label“ wird aus deinen lokalen Abos entfernt.",
+                    "\"$label\" will be removed from your local subscriptions.",
+                )
+            } else {
+                tr(
+                    "„$label“ wird aus deiner lokalen Watchlist entfernt.",
+                    "\"$label\" will be removed from your local watchlist.",
+                )
+            }
+        dialog = PhoneDialog.Confirm(title, body) {
+            val local = Library(app, localScope, follow)
+            if (local.contains(item.url)) {
+                local.toggle(item)
+            }
+            val key = ContentIds.seriesKey(item.url)
+            localWatchlistItems = Library(app, localScope, false).all()
+            localFollowedItems =
+                if (media == "movies") emptyList() else Library(app, localScope, true).all()
+            if (!accountActive) {
+                if (follow) {
+                    followedItems = localFollowedItems
+                    homeSubscriptions = localFollowedItems
+                } else {
+                    libraryItems = localWatchlistItems
+                    homeWatchlist = localWatchlistItems
+                }
+            }
+            if (route == "localListAll" || (route == "listAll" && !accountActive)) {
+                libraryItems = if (kind == "subscribed") localFollowedItems else localWatchlistItems
+            }
+            if (follow) {
+                SubscriptionFeed(app, notificationScope()).reset(item.url)
+                if (detailUrl.isNotBlank() && ContentIds.seriesKey(detailUrl) == key) {
+                    following = local.contains(item.url)
+                }
+            } else if (detailUrl.isNotBlank() && ContentIds.seriesKey(detailUrl) == key) {
+                watchlisted = local.contains(item.url)
+            }
+            revision++
+            afterRemove?.invoke()
+        }
+    }
+
     fun lastEpisode() =
         detail?.let { data ->
-            PlaybackStore(app, scope).last(data.anime.url)?.takeUnless { last ->
+            PlaybackStore(app, playbackScope()).last(data.anime.url)?.takeUnless { last ->
                 data.episodes.any {
                     it.url.isNotBlank() &&
                         ContentIds.episodeKey(it.url) == ContentIds.episodeKey(last.episode) &&
@@ -1653,7 +2151,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     fun episodeStatus(episode: Episode): String {
         @Suppress("UNUSED_VARIABLE")
         val observed = revision
-        val store = PlaybackStore(app, scope)
+        val store = PlaybackStore(app, playbackScope())
         return when {
             !episode.available -> tr("Noch nicht verfügbar", "Not available yet")
             episode.seen || store.seen(episode.url) -> tr("✓ Gesehen", "✓ Watched")

@@ -115,7 +115,18 @@ class SeriesCatalog(
             val entries = element.asJsonArray.mapNotNull { value ->
                 if (!value.isJsonObject) return@mapNotNull null
                 val e = value.asJsonObject
-                val targetUrl = url(jsonString(e, "url"))
+                val rawUrl = jsonString(e, "url")
+                    .ifBlank { jsonString(e, "episode_url") }
+                    .ifBlank { jsonString(e, "episodeUrl") }
+                    .ifBlank { jsonString(e, "series_url") }
+                    .ifBlank { jsonString(e, "seriesUrl") }
+                    .ifBlank { jsonString(e, "link") }
+                    .ifBlank { jsonString(e, "href") }
+                    .ifBlank {
+                        val slug = jsonString(e, "series_slug").ifBlank { jsonString(e, "slug") }
+                        if (slug.isNotBlank()) "/serie/$slug" else ""
+                    }
+                val targetUrl = url(rawUrl)
                 val title = jsonString(e, "title")
                 if (title.isBlank() && targetUrl.isBlank()) return@mapNotNull null
                 val posterRaw = jsonString(e, "cover_url").ifBlank { jsonString(e, "poster") }
@@ -161,14 +172,8 @@ class SeriesCatalog(
                 val time = CatalogMarkup.text(card, "time,.time,.calendar-time")
                     .ifBlank { timeRegex.find(card.text())?.groupValues?.get(1).orEmpty() }
                 val langText = card.attr("data-language")
+                    .ifBlank { CatalogMarkup.episodeLanguages(card, animeCatalog = false) }
                     .ifBlank { CatalogMarkup.text(card, ".language,.lang,.badge") }
-                    .ifBlank {
-                        when {
-                            card.select(".svg-flag-german").isNotEmpty() -> "GerDub"
-                            card.select(".svg-flag-english").isNotEmpty() -> "EngDub"
-                            else -> ""
-                        }
-                    }
                 val poster = CatalogMarkup.image(card)
                 val released = !card.hasClass("upcoming") &&
                     !card.hasClass("is-unreleased") &&
@@ -300,14 +305,12 @@ class SeriesCatalog(
                 !row.hasClass("disabled") &&
                 !row.hasClass("unavailable") &&
                 !row.hasAttr("data-unavailable")
-            var lang = if (row.select(".svg-flag-german").isEmpty()) "" else "🇩🇪"
-            if (!row.select(".svg-flag-english").isEmpty()) lang += " 🇬🇧"
             episodes.add(
                 Episode(
                     title = epTitle.ifBlank { "Episode $epNum" },
                     url = target,
                     number = epNum,
-                    languages = lang.trim(),
+                    languages = CatalogMarkup.episodeLanguages(row, animeCatalog = false),
                     available = available,
                     seen = false,
                     releasedAt = CatalogMarkup.releasedAt(row)

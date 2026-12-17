@@ -39,14 +39,18 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
-internal fun LoginForm(m: PhoneModel) {
+internal fun LoginForm(
+    m: PhoneModel,
+    provider: String = "AniWorld",
+    submit: (String, CharArray) -> Unit = m::login,
+) {
     val username = remember { TextFieldState() }
     val password = remember { TextFieldState() }
     val isBusy = m.actionBusy
     val onLogin = {
         val secret = CharArray(password.text.length) { password.text[it] }
         password.clearText()
-        m.login(username.text.toString(), secret)
+        submit(username.text.toString(), secret)
     }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
@@ -55,7 +59,7 @@ internal fun LoginForm(m: PhoneModel) {
     ) {
         if (tvUi) Image(painterResource(R.drawable.brand_emblem), "CINEKANO", Modifier.size(132.dp))
         else PhoneBrandLogo(wide = false, modifier = Modifier.size(132.dp))
-        Text("AniWorld", style = MaterialTheme.typography.headlineSmall)
+        Text(provider, style = MaterialTheme.typography.headlineSmall)
         var isPasswordVisible by remember { mutableStateOf(false) }
         Card(
             modifier = Modifier.fillMaxWidth(),

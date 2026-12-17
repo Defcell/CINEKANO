@@ -52,8 +52,8 @@ android {
         applicationId = "app.cinekano"
         minSdk = 33
         targetSdk = 37
-        versionCode = 31
-        versionName = "2.1.0"
+        versionCode = 32
+        versionName = "2.2.0"
         ndk.abiFilters += setOf("armeabi-v7a", "arm64-v8a")
         manifestPlaceholders["appLabel"] = "CINEKANO"
         buildConfigField("boolean", "STUDIO", "false")
@@ -118,4 +118,6 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
     implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
     implementation("androidx.media3:media3-ui:1.11.1")
+    implementation("com.google.mlkit:translate:17.0.3")
+    implementation("com.google.mlkit:language-id:17.0.6")
 }

@@ -52,7 +52,15 @@ internal fun SearchContainer(m: PhoneModel) {
             listState.scrollToItem(0)
         }
     }
-    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    Column(
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .then(
+                if (tvUi) Modifier.statusBarsPadding()
+                else Modifier.padding(top = statusTop + 64.dp)
+            )
+    ) {
         SearchBar(
             m,
             m.query,

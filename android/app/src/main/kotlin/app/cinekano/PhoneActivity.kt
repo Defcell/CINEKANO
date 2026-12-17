@@ -71,13 +71,13 @@ class MainActivity : ComponentActivity() {
                 play = ::playEpisode,
                 updates = { updates?.check(true) },
                 updateDialog = {
-                    if (showNews && (!playIntro || startup?.closed == true) && model.dialog == null) {
+                    if (model.activeProfile != null && !model.onboardingProfileChooser && showNews && (!playIntro || startup?.closed == true) && model.dialog == null) {
                         WhatsNew(model) { showNews = false }
-                    } else if (!showNews) updates?.DialogContent(model.en)
+                    } else if (model.activeProfile != null && !model.onboardingProfileChooser && !showNews) updates?.DialogContent(model.en)
                 },
             )
-            LaunchedEffect(startup, model.busy, model.home, model.failure) {
-                if (!model.busy && (model.home != null || model.failure != null)) startup?.ready()
+            LaunchedEffect(startup, model.busy, model.home, model.failure, model.activeProfile, model.onboardingProfileChooser) {
+                if (model.activeProfile == null || model.onboardingProfileChooser || (!model.busy && (model.home != null || model.failure != null))) startup?.ready()
             }
         }
         if (playIntro) startup = StartupSplash(this)
@@ -99,12 +99,18 @@ class MainActivity : ComponentActivity() {
         track: String,
         seriesTitle: String,
     ) {
-        if (!episode.available || (application as CinekanoApp).catalogs().source(model.media).url(episode.url).isBlank()) {
+        if (!episode.available || episode.url.isBlank()) {
             return
         }
+        val catalogs = (application as CinekanoApp).catalogs()
+        val resolvedSource =
+            listOf(model.media, "anime", "series", "movies")
+                .distinct()
+                .firstOrNull { catalogs.source(it).url(episode.url).isNotBlank() }
+                ?: return
         playerResult.launch(
             Intent(this, PlayerActivity::class.java)
-                .putExtra("source", model.media)
+                .putExtra("source", resolvedSource)
                 .putExtra("episode", episode.url)
                 .putExtra("title", episode.title)
                 .putExtra("series", series)

@@ -1,9 +1,9 @@
 package app.cinekano
 
 import android.content.Context
+import app.cinekano.core.ContentIds
 import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.CalendarEpisode
-import app.cinekano.core.SiteParser
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -56,7 +56,7 @@ internal class SubscriptionFeed(c: Context, scope: String) {
     }
 
     fun reset(series: String) {
-        prefs.edit().remove("known/${SiteParser.seriesKey(series)}").apply()
+        prefs.edit().remove("known/${ContentIds.seriesKey(series)}").apply()
     }
 
     fun scan(following: List<Anime>, calendar: Map<String, List<CalendarEpisode>>) {
@@ -66,14 +66,14 @@ internal class SubscriptionFeed(c: Context, scope: String) {
         val edit = prefs.edit()
         val today = LocalDate.now().toString()
         for (anime in following) {
-            val root = SiteParser.seriesKey(anime.url)
+            val root = ContentIds.seriesKey(anime.url)
             val key = "known/$root"
             val initialized = prefs.contains(key)
             val known = HashSet<String>(prefs.getStringSet(key, emptySet()).orEmpty())
             for ((dayKey, episodes) in calendar) {
                 if (dayKey <= today) {
                     for (episode in episodes) {
-                        if (episode.released && root == SiteParser.seriesKey(episode.url)) {
+                        if (episode.released && root == ContentIds.seriesKey(episode.url)) {
                             val id = episode.url
                             if (id !in known && initialized) {
                                 inbox[id] = Notice(id, anime.title, episode.url, anime.poster, true)

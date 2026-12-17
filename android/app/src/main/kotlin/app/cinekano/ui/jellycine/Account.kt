@@ -18,13 +18,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.cinekano.core.ContentIds
 import app.cinekano.core.Models.Episode
-import app.cinekano.core.SiteParser
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-internal fun LazyListScope.calendar(m: PhoneModel) {
+internal fun LazyListScope.calendar(m: PhoneModel, play: PlayEpisode) {
     item {
         PagePadding {
             Title(
@@ -34,7 +34,7 @@ internal fun LazyListScope.calendar(m: PhoneModel) {
             )
         }
     }
-    discoverCalendar(m)
+    discoverCalendar(m, play)
 }
 
 internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
@@ -42,12 +42,10 @@ internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
         PagePadding {
             Title(
                 m.tr("Neue Folgen", "New episodes"),
-                if (m.media == "anime")
-                    m.tr(
-                        "Updates zu deinen abonnierten Anime.",
-                        "Updates from the anime you follow.",
-                    )
-                else "Coming soon",
+                m.tr(
+                    "Updates zu deinen abonnierten Anime und Serien.",
+                    "Updates from the anime and series you follow.",
+                ),
             )
         }
     }
@@ -73,7 +71,7 @@ internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
             ) {
                 play(
                     Episode(notice.title, notice.episode, "", ""),
-                    SiteParser.seriesKey(notice.episode),
+                    ContentIds.rootUrl(notice.episode),
                     notice.poster,
                     m.preferredTrack,
                     notice.title,
@@ -243,24 +241,12 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
             }
             Tile(
                 "SerienStream",
-                m.tr("Login · Coming soon", "Login · Coming soon"),
+                if (m.seriesSignedIn) m.tr("Verbunden · Konto verwalten", "Connected · Manage account")
+                else m.tr("Konto anmelden & verwalten", "Sign in & manage account"),
                 "series",
-                enabled = false,
                 modifier = Modifier.testTag("settings_serienstream_button"),
-                trailing = {
-                    Surface(
-                        color = Color.White.copy(alpha = 0.08f),
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text(
-                            text = "Coming soon",
-                            fontSize = 11.sp,
-                            color = Muted,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                        )
-                    }
-                },
-            ) {}
+                onClick = m::openSeriesAccount,
+            )
         }
     }
 
@@ -361,5 +347,21 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
     ) {
         val text = m.app.assets.open("NOTICE.txt").bufferedReader().use { it.readText() }
         m.dialog = PhoneDialog.Info(m.tr("Lizenzen", "Licenses"), text)
+    }
+}
+
+@Composable
+internal fun SeriesAccountScreen(m: PhoneModel) {
+    if (!m.seriesSignedIn) {
+        LoginForm(m, "SerienStream", m::loginSeries)
+        return
+    }
+    PagePadding {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Title("SerienStream", m.tr("Konto verbunden", "Account connected"))
+            Tile(m.tr("Abmelden", "Sign out"), "", "account", enabled = !m.actionBusy) {
+                m.logoutSeries()
+            }
+        }
     }
 }

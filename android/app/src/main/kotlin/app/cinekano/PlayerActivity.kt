@@ -153,8 +153,10 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         navigator = EpisodeNavigator(source)
-        accountScope = if (sourceId == "anime") app.accountScopeSnapshot() else "local_$sourceId"
-        store = PlaybackStore(this, accountScope)
+        val rawPlaybackScope = if (sourceId == "anime") "guest" else "local_$sourceId"
+        val playbackScope = ProfileStore.scope(app.activeProfileIdSnapshot(), rawPlaybackScope)
+        accountScope = app.accountScopeSnapshot()
+        store = PlaybackStore(this, playbackScope)
         tv = isTvDevice(this)
         en = intent.getStringExtra("language") == "en"
 
@@ -165,10 +167,11 @@ class PlayerActivity : ComponentActivity() {
         series = intent.getStringExtra("series").orEmpty()
         preferredProvider = ""
         preferredTrack = intent.getStringExtra("track") ?: "de"
+        val profilePrefs = ProfileStore.preferences(this)
         requestedHeight = saved?.getInt("videoHeight")
-            ?: getSharedPreferences("preferences", MODE_PRIVATE).getInt("videoHeight", 0)
+            ?: profilePrefs.getInt("videoHeight", 0)
         zoomToFill = saved?.getBoolean("zoomToFill", false)
-            ?: getSharedPreferences("preferences", MODE_PRIVATE).getBoolean("playerZoomToFill", false)
+            ?: profilePrefs.getBoolean("playerZoomToFill", false)
 
         if (saved != null) {
             episodeUrl = saved.getString("episodeUrl", episodeUrl)
@@ -386,7 +389,7 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun toggleResize() {
         zoomToFill = !zoomToFill
-        getSharedPreferences("preferences", MODE_PRIVATE).edit().putBoolean("playerZoomToFill", zoomToFill).apply()
+        ProfileStore.preferences(this).edit().putBoolean("playerZoomToFill", zoomToFill).apply()
         layoutVideo(fullscreen)
     }
 

@@ -162,17 +162,19 @@ internal fun LazyListScope.detail(
                             Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
                         }
                     }
-                    IconButton(
-                        { m.toggle(true) },
-                        Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
-                        enabled = !m.actionBusy,
-                    ) {
-                        Icon(
-                            if (m.following) Icons.Filled.Notifications
-                            else Icons.Outlined.Notifications,
-                            if (m.following) m.tr("Abonniert", "Following")
-                            else m.tr("Abonnieren", "Follow"),
-                        )
+                    if (m.media != "movies") {
+                        IconButton(
+                            { m.toggle(true) },
+                            Modifier.tvFocus(CircleShape).background(Panel, CircleShape),
+                            enabled = !m.actionBusy,
+                        ) {
+                            Icon(
+                                if (m.following) Icons.Filled.Notifications
+                                else Icons.Outlined.Notifications,
+                                if (m.following) m.tr("Abonniert", "Following")
+                                else m.tr("Abonnieren", "Follow"),
+                            )
+                        }
                     }
                     IconButton(
                         { m.toggle(false) },

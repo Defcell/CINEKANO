@@ -8,9 +8,9 @@ import app.cinekano.core.Models.CollectionDetails
 import app.cinekano.core.PublicCollections.Entry
 import org.json.JSONObject
 
-/** Device-owned lists and bookmarks. Never shares the AniWorld account's storage or identifiers. */
-internal class CollectionStore(context: Context) {
-    private val prefs = context.getSharedPreferences("series_collections_v1", Context.MODE_PRIVATE)
+/** Device-owned lists and bookmarks scoped per profile. Never shares the AniWorld account's storage or identifiers. */
+internal class CollectionStore(context: Context, private val profileId: String) {
+    private val prefs = context.getSharedPreferences("series_collections_v1_p_$profileId", Context.MODE_PRIVATE)
     private val contextApp = context.applicationContext
 
     private fun data(id: Long) = JSONObject(requireNotNull(prefs.getString("list/$id", null)))
@@ -109,7 +109,7 @@ internal class CollectionStore(context: Context) {
 
     private fun bookmarks(media: String): android.content.SharedPreferences {
         require(media == "series" || media == "anime")
-        return contextApp.getSharedPreferences("community_favorites_$media", Context.MODE_PRIVATE)
+        return contextApp.getSharedPreferences("community_favorites_p_${profileId}_$media", Context.MODE_PRIVATE)
     }
 
     fun favorite(media: String, entry: Entry, add: Boolean) {

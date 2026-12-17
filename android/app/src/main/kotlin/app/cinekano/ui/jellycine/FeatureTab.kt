@@ -98,10 +98,9 @@ private data class HeroCrossfadeSlot(
 
 @Composable
 internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> Float) {
-    var profile by remember { mutableStateOf(false) }
     val heroSizing = largeHero(LocalConfiguration.current.screenHeightDp.dp)
     Column {
-        Box(Modifier.fillMaxWidth().height(if (list.isEmpty()) 100.dp else heroSizing.height)) {
+        Box(Modifier.fillMaxWidth().height(if (list.isEmpty()) 124.dp else heroSizing.height)) {
             if (list.isNotEmpty()) {
                 key(m.media, list.map { it.url }) {
                     val start = if (list.size <= 1) 0 else 1000000 - 1000000 % list.size
@@ -345,47 +344,68 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                 }
             }
 
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .align(Alignment.TopStart),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CategoryChipMenu(m, m.media, m::navigate)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PhoneBrandLogo(wide = true, modifier = Modifier.width(96.dp).height(24.dp))
-                    IconButton(
-                        { profile = true },
-                        Modifier.size(48.dp).testTag("profile_button"),
-                    ) {
-                        Box(
-                            Modifier.size(34.dp).background(Color.White.copy(.14f), CircleShape),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Person,
-                                m.tr("Profil", "Profile"),
-                                tint = Turquoise,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
-                }
-            }
         }
         Spacer(Modifier.height(6.dp))
     }
-    if (profile) AccountOverview(m) { profile = false }
 }
 
 @Composable
-private fun CategoryChipMenu(
+internal fun PinnedTopBar(
+    m: PhoneModel,
+    onOpenProfileMenu: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(
+        modifier =
+            modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.verticalGradient(
+                        colorStops =
+                            arrayOf(
+                                0.0f to Color.Black.copy(alpha = 0.92f),
+                                0.65f to Color.Black.copy(alpha = 0.68f),
+                                0.88f to Color.Black.copy(alpha = 0.25f),
+                                1.0f to Color.Transparent,
+                            )
+                    )
+                )
+                .windowInsetsPadding(WindowInsets.statusBars)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            CategoryChipMenu(m, m.media, m::navigate)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier =
+                        Modifier.minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { m.navigate(m.rootRoute) }
+                            .padding(horizontal = 4.dp, vertical = 6.dp)
+                            .testTag("top_bar_logo"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PhoneBrandLogo(wide = true, modifier = Modifier.width(86.dp).height(24.dp))
+                }
+                HeaderProfileAndNotificationButtons(
+                    m = m,
+                    onOpenProfileMenu = onOpenProfileMenu,
+                    pillStyle = true,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CategoryChipMenu(
     m: PhoneModel,
     selectedCategory: String,
     onCategorySelected: (String) -> Unit,
@@ -490,6 +510,7 @@ internal fun PhoneModel.categoryTitle(id: String) =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
+    val active = m.activeProfile
     fun open(route: String) {
         onDismiss()
         m.navigate(route)
@@ -503,41 +524,53 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
                     .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(
-                "CINEKANO · " + m.categoryTitle(m.media),
-                style = MaterialTheme.typography.titleLarge,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+            ) {
+                ProfileAvatarImage(
+                    avatar = active?.avatar,
+                    en = m.en,
+                    modifier =
+                        Modifier.size(42.dp)
+                            .border(1.5.dp, Ocean.copy(alpha = 0.65f), CircleShape),
+                    shape = CircleShape,
+                )
+                Text(
+                    text = active?.name ?: "CINEKANO",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f).testTag("profile_menu_title"),
+                )
+            }
             HorizontalDivider(color = Color.White.copy(.1f))
-            AccountActionRow(Icons.Rounded.Person, m.tr("Konto", "Account"), Ocean) {
+            AccountActionRow(
+                icon = Icons.Rounded.Edit,
+                label = m.tr("Mein Profil bearbeiten", "Edit profile"),
+                tint = Ocean,
+                modifier = Modifier.testTag("menu_edit_profile_button"),
+            ) {
+                onDismiss()
+                m.openEditProfile()
+            }
+            AccountActionRow(
+                icon = Icons.Rounded.Group,
+                label = m.tr("Profile", "Profiles"),
+                tint = Ocean,
+                modifier = Modifier.testTag("menu_profiles_button"),
+            ) {
+                onDismiss()
+                m.openProfiles()
+            }
+            AccountActionRow(
+                icon = Icons.Rounded.Settings,
+                label = m.tr("Einstellungen", "Settings"),
+                tint = Ocean,
+                modifier = Modifier.testTag("menu_settings_button"),
+            ) {
                 open("account")
-            }
-            AccountActionRow(Icons.Rounded.Subscriptions, m.tr("Meine Liste", "My list"), Ocean) {
-                open("library")
-            }
-            if (m.media != "movies") {
-                AccountActionRow(
-                    Icons.Rounded.CollectionsBookmark,
-                    m.tr("Öffentliche Sammlungen", "Public collections"),
-                    Ocean,
-                ) {
-                    onDismiss()
-                    m.browseCommunity()
-                }
-            }
-            if (m.media == "anime") {
-                AccountActionRow(
-                    Icons.Rounded.Notifications,
-                    m.tr("Benachrichtigungen", "Notifications"),
-                    Ocean,
-                ) {
-                    open("notifications")
-                }
-                if (m.signedIn) {
-                    AccountActionRow(Icons.Rounded.ExitToApp, m.tr("Abmelden", "Sign out"), Ocean) {
-                        onDismiss()
-                        m.logout()
-                    }
-                }
             }
         }
     }
@@ -566,11 +599,13 @@ internal fun AccountActionRow(
     label: String,
     tint: Color,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     Row(
         modifier =
-            Modifier.fillMaxWidth()
+            modifier
+                .fillMaxWidth()
                 .tvFocus()
                 .clickable(enabled = enabled, onClick = onClick)
                 .padding(horizontal = 4.dp, vertical = 14.dp),

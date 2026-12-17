@@ -494,7 +494,18 @@ class SiteClient(
             for ((dayKey, element) in data.entrySet()) {
                 val entries = element.asJsonArray.map { value ->
                     val e = value.asJsonObject
-                    val url = SiteParser.siteUrl(string(e, "url"))
+                    val rawUrl = string(e, "url")
+                        .ifBlank { string(e, "episode_url") }
+                        .ifBlank { string(e, "episodeUrl") }
+                        .ifBlank { string(e, "series_url") }
+                        .ifBlank { string(e, "seriesUrl") }
+                        .ifBlank { string(e, "link") }
+                        .ifBlank { string(e, "href") }
+                        .ifBlank {
+                            val slug = string(e, "series_slug").ifBlank { string(e, "slug") }
+                            if (slug.isNotBlank()) "${SiteParser.BASE}/anime/stream/$slug" else ""
+                        }
+                    val url = SiteParser.siteUrl(rawUrl)
                     val posterRaw = if (e.has("cover_url")) string(e, "cover_url") else string(e, "poster")
                     CalendarEpisode(
                         date = dayKey,
@@ -754,6 +765,17 @@ class SiteClient(
         }
         state.add("cookies", list)
         return if (list.isEmpty) "" else state.toString()
+    }
+
+    @Synchronized
+    fun resetSession() {
+        cookies = CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER)
+        signedIn = false
+        profile = ""
+        csrf = ""
+        sessionIssuedAt = 0L
+        home = null
+        homeAt = 0L
     }
 
     @Synchronized

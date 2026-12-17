@@ -79,6 +79,7 @@ internal fun AnimierteTitelKarte(
     welle: () -> Float = { 0f }, // Fortschritt von Blitz und Welle
     restore: Boolean = false,
     onRestored: () -> Unit = {},
+    onLongClick: (() -> Unit)? = null,
     bild: @Composable (Modifier) -> Unit
 ) {
     // Einblenden nur einmal, nicht bei jedem Zurückscrollen
@@ -122,11 +123,12 @@ internal fun AnimierteTitelKarte(
             onRestored()
         }
     }
-    val action = if (tv) Modifier.tvFocusAction(onOeffnen)
+    val action = if (tv) Modifier.tvFocusAction(onOeffnen, onLongClick)
         else Modifier.combinedClickable(
             interactionSource = remember { MutableInteractionSource() },
             indication = null,
             onClick = onOeffnen,
+            onLongClick = onLongClick,
         )
     Column(
         modifier = modifier
@@ -290,7 +292,13 @@ internal class TitelAuswahl {
 }
 
 @Composable
-internal fun TitelReihe(m: PhoneModel, items: List<Anime>, title: String, ranked: Boolean) {
+internal fun TitelReihe(
+    m: PhoneModel,
+    items: List<Anime>,
+    title: String,
+    ranked: Boolean,
+    onItemLongClick: ((Anime) -> Unit)? = null,
+) {
     val tv = tvUi
     val breite = if (tv) 130.dp else 108.dp
     val liste = rememberLazyListState()
@@ -311,7 +319,17 @@ internal fun TitelReihe(m: PhoneModel, items: List<Anime>, title: String, ranked
         horizontalArrangement = Arrangement.spacedBy(if (ranked) 32.dp else 20.dp),
     ) {
         itemsIndexed(items, key = { i, item -> "${item.url}#$i" }) { i, item ->
-            TitelEintrag(m, item, selection, i, selected, breite, 0, if (ranked) i + 1 else null)
+            TitelEintrag(
+                m = m,
+                item = item,
+                selection = selection,
+                i = i,
+                selected = selected,
+                width = breite,
+                columns = 0,
+                rank = if (ranked) i + 1 else null,
+                onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+            )
         }
     }
 }
@@ -326,6 +344,7 @@ internal fun TitelEintrag(
     width: Dp,
     columns: Int,
     rank: Int?,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val tv = tvUi
     val scope = rememberCoroutineScope()
@@ -364,6 +383,7 @@ internal fun TitelEintrag(
         welle = { selection.welle.value },
         restore = selection.restore && selected == i && m.route != "detail",
         onRestored = { selection.restore = false },
+        onLongClick = onLongClick,
     ) { bildModifier ->
         Artwork(
             if (m.media == "series" && item.poster.contains("/backdrop/")) "" else item.poster,

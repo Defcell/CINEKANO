@@ -17,7 +17,9 @@ internal object CustomTitles {
     }
 
     fun get(context: Context, url: String): String {
-        val prefs = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
+        val profileId = ProfileStore.activeId(context)
+        val storeName = if (profileId.isBlank()) STORE else "${STORE}_p_$profileId"
+        val prefs = context.getSharedPreferences(storeName, Context.MODE_PRIVATE)
         return keys(url).firstNotNullOfOrNull { key ->
             prefs.getString(key, null)?.takeIf(String::isNotBlank)
         }.orEmpty()

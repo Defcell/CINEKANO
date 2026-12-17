@@ -159,10 +159,21 @@ internal fun LazyListScope.seasonEpisodes(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        val formattedLanguages =
+                            Languages.formatEpisodeLanguages(
+                                episode.languages,
+                                model.en,
+                                defaultJapaneseOrigin = model.media == "anime",
+                            )
+                        val statusText = model.episodeStatus(episode)
+                        val displayStatus =
+                            if (statusText == episode.languages) formattedLanguages else statusText
                         val metadata =
-                            listOf(model.episodeStatus(episode), episode.releasedAt)
-                                .filter { it.isNotBlank() }
-                                .joinToString(" · ")
+                            listOfNotNull(
+                                displayStatus.takeIf { it.isNotBlank() },
+                                formattedLanguages.takeIf { it.isNotBlank() && it != displayStatus },
+                                episode.releasedAt.takeIf { it.isNotBlank() },
+                            ).joinToString(" · ")
                         if (metadata.isNotBlank()) Text(metadata, fontSize = 14.sp, color = Muted)
                     }
                 }

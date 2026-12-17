@@ -297,7 +297,7 @@ object SiteParser {
                     title = name.ifEmpty { "Episode $number" },
                     url = link,
                     number = number,
-                    languages = text(row, ".episode-language-cell"),
+                    languages = CatalogMarkup.episodeLanguages(row, animeCatalog = true),
                     available = available,
                     seen = watched,
                     releasedAt = CatalogMarkup.releasedAt(row)

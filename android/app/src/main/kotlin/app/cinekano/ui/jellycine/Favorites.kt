@@ -17,7 +17,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
-    if (header) item { CompactProfileHeader(m, m.tr("Meine Liste", "My list"), false) }
+    if (header) {
+        item {
+            if (tvUi) CompactProfileHeader(m, m.tr("Meine Liste", "My list"), false)
+            else CompactPageHeader(title = m.tr("Meine Liste", "My list"), includeStatusBarsPadding = false)
+        }
+    }
     if (header && m.media != "movies" && m.accountActive) {
         item {
             PagePadding {
@@ -35,10 +40,32 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
             }
         }
     }
-    item { FavoriteSection(m, "Watchlist", m.libraryItems) { m.openLibrary("watchlist") } }
+    val isLocal = !m.accountActive
+    val holdHint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null
     item {
-        FavoriteSection(m, m.tr("Abos", "Following"), m.followedItems) {
-            m.openLibrary("subscribed")
+        FavoriteSection(
+            m = m,
+            title = "Watchlist",
+            items = m.libraryItems,
+            hint = holdHint,
+            onItemLongClick = if (isLocal) {
+                { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) }
+            } else null,
+        ) { m.openLibrary("watchlist") }
+    }
+    if (m.media != "movies") {
+        item {
+            FavoriteSection(
+                m = m,
+                title = m.tr("Abos", "Following"),
+                items = m.followedItems,
+                hint = holdHint,
+                onItemLongClick = if (isLocal) {
+                    { anime -> m.removeLibraryItemWithConfirm(anime, follow = true) }
+                } else null,
+            ) {
+                m.openLibrary("subscribed")
+            }
         }
     }
     if (m.media != "movies") {
@@ -56,7 +83,7 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
             }
         }
     }
-    if (m.libraryItems.isEmpty() && m.followedItems.isEmpty()) {
+    if (m.libraryItems.isEmpty() && (m.media == "movies" || m.followedItems.isEmpty())) {
         item {
             Text(
                 m.tr("Noch keine gespeicherten Titel", "No saved titles yet"),
@@ -82,21 +109,34 @@ internal fun LazyListScope.localLibrary(m: PhoneModel) {
             )
         }
     }
+    val holdHint = m.tr("Gedrückt halten zum Entfernen", "Hold to remove")
     if (m.localWatchlistItems.isNotEmpty()) {
         item {
-            FavoriteSection(m, "Watchlist", m.localWatchlistItems) {
+            FavoriteSection(
+                m = m,
+                title = "Watchlist",
+                items = m.localWatchlistItems,
+                hint = holdHint,
+                onItemLongClick = { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) },
+            ) {
                 m.openLocalLibrary("watchlist")
             }
         }
     }
-    if (m.localFollowedItems.isNotEmpty()) {
+    if (m.media != "movies" && m.localFollowedItems.isNotEmpty()) {
         item {
-            FavoriteSection(m, m.tr("Abos", "Subscriptions"), m.localFollowedItems) {
+            FavoriteSection(
+                m = m,
+                title = m.tr("Abos", "Subscriptions"),
+                items = m.localFollowedItems,
+                hint = holdHint,
+                onItemLongClick = { anime -> m.removeLibraryItemWithConfirm(anime, follow = true) },
+            ) {
                 m.openLocalLibrary("subscribed")
             }
         }
     }
-    if (m.localWatchlistItems.isEmpty() && m.localFollowedItems.isEmpty()) {
+    if (m.localWatchlistItems.isEmpty() && (m.media == "movies" || m.localFollowedItems.isEmpty())) {
         item {
             Text(
                 m.tr("Keine lokal gespeicherten Titel", "No locally saved titles"),
@@ -125,7 +165,20 @@ internal fun LazyListScope.localListAll(m: PhoneModel) {
             }
         }
     } else {
-        TitelRaster(m.libraryItems, m)
+        item {
+            PagePadding {
+                Text(
+                    m.tr("Gedrückt halten zum Entfernen", "Hold to remove"),
+                    color = Muted,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
+        }
+        val isSubscribed = m.kind == "subscribed"
+        TitelRaster(m.libraryItems, m) { anime ->
+            m.removeLibraryItemWithConfirm(anime, follow = isSubscribed)
+        }
     }
 }
 
@@ -200,7 +253,26 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
                 }
             }
         }
-        TitelRaster(m.libraryItems, m)
+        val isLocal = !m.accountActive
+        if (isLocal && m.libraryItems.isNotEmpty()) {
+            item {
+                PagePadding {
+                    Text(
+                        m.tr("Gedrückt halten zum Entfernen", "Hold to remove"),
+                        color = Muted,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+            }
+        }
+        TitelRaster(
+            m.libraryItems,
+            m,
+            onItemLongClick = if (isLocal) {
+                { anime -> m.removeLibraryItemWithConfirm(anime, follow = m.kind == "subscribed") }
+            } else null,
+        )
         if (m.nextPage.isNotBlank()) {
             item {
                 PagePadding {

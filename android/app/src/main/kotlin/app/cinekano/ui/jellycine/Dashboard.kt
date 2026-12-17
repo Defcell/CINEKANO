@@ -62,13 +62,22 @@ private val plainShelfTitle =
 internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = false) {
     val state = rememberLazyListState()
     val data = m.home
+    val topPadding =
+        if (discover && !tvUi) {
+            WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
+        } else {
+            0.dp
+        }
     LazyColumn(
         Modifier.fillMaxSize().testTag("phone-content"),
         state = state,
-        contentPadding = PaddingValues(bottom = if (tvUi) 24.dp else 116.dp),
+        contentPadding = PaddingValues(top = topPadding, bottom = if (tvUi) 24.dp else 116.dp),
     ) {
         if (discover) {
-            item { CompactProfileHeader(m, m.tr("Entdecken", "Discover")) }
+            item {
+                if (tvUi) CompactProfileHeader(m, m.tr("Entdecken", "Discover"))
+                else CompactPageHeader(title = m.tr("Entdecken", "Discover"), includeStatusBarsPadding = false)
+            }
             item { DiscoverFeedPills(m, m.feed, m::selectFeed) }
         } else {
             item {
@@ -90,7 +99,10 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                     }
                 }
             discover && m.feed == "watched" -> {
-                item { PagePadding { ContinueCards(m, play) } }
+                val localEntries = m.continueEntries()
+                if (localEntries.isNotEmpty()) {
+                    item { PagePadding { ContinueCards(m, play) } }
+                }
                 if (m.historyLoading) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
                 else if (m.historyError)
                     item {
@@ -98,14 +110,14 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                             Text(m.tr("Verlauf gerade nicht erreichbar.", "History unavailable."))
                         }
                     }
-                else if (m.accountAnime) TitelRaster(m.history, m)
-                else if (m.continueEntries().isEmpty())
+                else if (m.accountAnime && m.history.isNotEmpty()) TitelRaster(m.history, m)
+                else if (localEntries.isEmpty())
                     item {
                         PagePadding { Text(m.tr("Noch keine Wiedergaben", "No playback history")) }
                     }
             }
             discover && (m.media == "anime" || m.media == "series") -> {
-                discoverCalendar(m)
+                discoverCalendar(m, play)
             }
             data != null -> {
                 if (m.media == "anime" && m.site.homeStale()) {
@@ -124,22 +136,38 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                 }
 
                 if (!discover) {
+                    item { PagePadding { ContinueCards(m, play) } }
                     if (m.homeWatchlist.isNotEmpty()) {
+                        val isLocal = !m.accountSignedInFor(m.media)
                         item {
-                            FavoriteSection(m, "Watchlist", m.homeWatchlist) {
+                            FavoriteSection(
+                                m = m,
+                                title = "Watchlist",
+                                items = m.homeWatchlist,
+                                hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
+                                onItemLongClick = if (isLocal) {
+                                    { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) }
+                                } else null,
+                            ) {
                                 m.openLibrary("watchlist")
                             }
                         }
                     }
-                    if (m.homeSubscriptions.isNotEmpty()) {
+                    if (m.media != "movies" && m.homeSubscriptions.isNotEmpty()) {
+                        val isLocal = !m.accountSignedInFor(m.media)
                         item {
-                            FavoriteSection(m, m.tr("Abos", "Subscriptions"), m.homeSubscriptions) {
+                            FavoriteSection(
+                                m = m,
+                                title = m.tr("Abos", "Subscriptions"),
+                                items = m.homeSubscriptions,
+                                hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
+                                onItemLongClick = if (isLocal) {
+                                    { anime -> m.removeLibraryItemWithConfirm(anime, follow = true) }
+                                } else null,
+                            ) {
                                 m.openLibrary("subscribed")
                             }
                         }
-                    }
-                    if (isTvDevice(m.app) || !m.accountActive) {
-                        item { PagePadding { ContinueCards(m, play) } }
                     }
                     item { HomeCollectionShelves(m) }
                 }
@@ -218,7 +246,7 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                     Episode(entry.title, entry.episode, "", ""),
                     entry.series,
                     entry.poster,
-                    m.preferredTrack,
+                    entry.track.ifBlank { m.preferredTrack },
                     entry.seriesTitle,
                 )
             }
@@ -498,8 +526,11 @@ internal fun FavoriteSection(
     title: String,
     items: List<Anime>,
     showArrow: Boolean = !tvUi,
+    hint: String? = null,
+    onItemLongClick: ((Anime) -> Unit)? = null,
     onViewAllClick: () -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
@@ -512,8 +543,16 @@ internal fun FavoriteSection(
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.weight(1f),
             )
+            if (!hint.isNullOrBlank() && items.isNotEmpty()) {
+                Text(
+                    text = hint,
+                    color = Muted,
+                    fontSize = 11.sp,
+                    modifier = Modifier.padding(end = if (showArrow) 4.dp else 8.dp),
+                )
+            }
             if (showArrow) {
                 IconButton(onClick = onViewAllClick, modifier = Modifier.size(48.dp).tvFocus(CircleShape)) {
                     Icon(
@@ -527,18 +566,36 @@ internal fun FavoriteSection(
         }
 
         if (tvUi) {
-            TitelReihe(m, items, title, ranked = false)
+            TitelReihe(m, items, title, ranked = false, onItemLongClick = onItemLongClick)
         } else LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            itemsIndexed(items) { index, item -> LibraryItemCard(m, item, motionIndex = index) }
+            itemsIndexed(items) { index, item ->
+                LibraryItemCard(
+                    m = m,
+                    item = item,
+                    motionIndex = index,
+                    onLongClick = onItemLongClick?.let { callback ->
+                        {
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            callback(item)
+                        }
+                    },
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = null, motionIndex: Int = 0) {
+private fun LibraryItemCard(
+    m: PhoneModel,
+    item: Anime?,
+    category: String? = null,
+    motionIndex: Int = 0,
+    onLongClick: (() -> Unit)? = null,
+) {
     val modifier = Modifier
     val landscapeLayout = category != null
     val cardMeta =
@@ -568,6 +625,7 @@ private fun LibraryItemCard(m: PhoneModel, item: Anime?, category: String? = nul
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             onClick = onClick,
+            onLongClick = onLongClick,
             motionIndex = motionIndex,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
