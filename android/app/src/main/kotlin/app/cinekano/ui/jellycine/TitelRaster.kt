@@ -4,13 +4,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -62,29 +61,17 @@ private fun PhoneCover(
     val motion = LocalGridMotion.current ?: remember { GridMotion() }
     val scope = rememberCoroutineScope()
     val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
-    Card(
-        modifier = modifier,
-        onClick = {
-            if (motion.tap?.isActive != true) {
-                motion.tap = scope.launch {
-                    motion.selected = index
-                    try {
-                        delay(145)
-                        anchor.open(m, anime.url)
-                    } finally {
-                        motion.selected = -1
-                    }
-                }
-            }
-        },
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(16.dp),
-    ) {
+    Column(modifier.clickable {
+        motion.choose(scope, index) { anchor.open(m, anime.url) }
+    }) {
         Artwork(
             if (m.media == "series" && anime.poster.contains("/backdrop/")) ""
             else anime.poster,
             null,
-            Modifier.fillMaxWidth().gridPose(motion, index, columns).aspectRatio(1f / 1.42f).clip(RoundedCornerShape(12.dp)),
+            with(motion) {
+                Modifier.fillMaxWidth().aspectRatio(1f / 1.42f).pose(index, columns)
+                    .testTag("grid-poster-$index").clip(RoundedCornerShape(12.dp))
+            },
             anime = anime, anchor = anchor,
             site = m.site,
             source = m.artworkSource(),
