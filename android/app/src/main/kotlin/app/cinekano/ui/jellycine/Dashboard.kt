@@ -19,6 +19,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -418,7 +419,8 @@ private fun TrendingRankCard(m: PhoneModel, item: Anime, rank: Int) {
             Box(
                 modifier =
                     Modifier.align(Alignment.BottomStart)
-                        .padding(start = 1.dp, bottom = 0.dp),
+                        .padding(start = 1.dp, bottom = 0.dp)
+                        .zIndex(if (tvUi) 2f else 0f),
             ) {
                 Text(
                     text = rankText,
@@ -644,7 +646,7 @@ private fun ShelfImageCard(
 ) {
     if (tvUi) {
         Card(
-            modifier.tvTitleFocus(shape, motionIndex).tvFocusAction(onClick, onLongClick),
+            modifier.tvTitleFocus(shape, motionIndex).tvFocusAction(onClick, onLongClick, confirmationDelay = 100L),
             shape,
             colors,
             elevation,

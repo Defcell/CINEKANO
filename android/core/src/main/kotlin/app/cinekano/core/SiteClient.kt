@@ -40,6 +40,8 @@ class SiteClient(
     private val transport: HttpTransport = HttpTransport(),
     private val clock: () -> Long = System::currentTimeMillis
 ) {
+    class InvalidCredentials : IOException()
+
     data class Response(
         val url: String,
         val html: String,
@@ -233,14 +235,11 @@ class SiteClient(
         try {
             val form = SiteParser.loginForm(get("${SiteParser.BASE}/login").html)
             val body = "_token=${enc(form.token)}&email=${enc(email)}&password=${enc(String(password))}"
-            var result = siteRequest(form.action, body, ajax = false, write = false, referer = "${SiteParser.BASE}/login")
-            if (result.status >= 400 || !SiteParser.authenticated(result.html)) {
-                val check = get("${SiteParser.BASE}/account")
-                if (!SiteParser.authenticated(check.html)) {
-                    throw IOException(SiteParser.loginError(result.html))
-                }
-                result = check
-            }
+            val result = siteRequest(
+                form.action, body, ajax = false, write = false,
+                referer = "${SiteParser.BASE}/login", loginSubmission = true,
+            )
+            if (SiteParser.loginRejectedCredentials(result.html)) throw InvalidCredentials()
             val account = get("${SiteParser.BASE}/account")
             if (!SiteParser.authenticated(account.html) || account.url.contains("/login")) {
                 throw IOException("Die Anmeldung wurde nicht bestätigt.")
@@ -584,7 +583,8 @@ class SiteClient(
         initialBody: String?,
         ajax: Boolean,
         write: Boolean,
-        referer: String
+        referer: String,
+        loginSubmission: Boolean = false,
     ): Response {
         var current = initial
         var body = initialBody
@@ -628,6 +628,9 @@ class SiteClient(
                 body = null
                 continue
             }
+            if (loginSubmission && body != null && response.status == 401 &&
+                !StreamResolver.challenge(response.body)
+            ) throw InvalidCredentials()
             if (response.status == 401 || response.status == 419) {
                 signedIn = false
                 throw IOException("Die Sitzung ist abgelaufen. Bitte erneut anmelden.")

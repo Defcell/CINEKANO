@@ -376,11 +376,15 @@ object SiteParser {
         ) != null
     }
 
-    fun loginError(html: String): String {
-        val error = text(doc(html, BASE), ".invalid-feedback,.alert-danger,[role=alert]")
-        return error.ifBlank {
-            "Anmeldung nicht bestätigt. Bitte Zugangsdaten prüfen; möglicherweise verlangt die Website eine zusätzliche Prüfung."
-        }
+    internal fun loginRejectedCredentials(html: String): Boolean {
+        val document = doc(html, BASE)
+        val form = document.selectFirst("form:has(input[name=email]):has(input[name=password])") ?: return false
+        if (form.selectFirst("input[name=email].is-invalid,input[name=password].is-invalid") != null) return true
+        val error = text(document, ".invalid-feedback,.alert-danger,[role=alert]").lowercase()
+        return listOf(
+            "credentials do not match", "incorrect password", "invalid credentials",
+            "falsches passwort", "ungültige zugangsdaten", "zugangsdaten stimmen",
+        ).any(error::contains)
     }
 
     fun csrf(html: String): String {

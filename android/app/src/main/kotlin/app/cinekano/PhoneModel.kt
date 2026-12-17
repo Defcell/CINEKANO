@@ -17,6 +17,7 @@ import app.cinekano.core.Models.Episode
 import app.cinekano.core.Models.Home
 import app.cinekano.core.Models.Link
 import app.cinekano.core.PublicCollections
+import app.cinekano.core.SiteClient
 import app.cinekano.core.SiteParser
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
@@ -333,6 +334,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var following by mutableStateOf(false)
         private set
 
+    var loginFailure by mutableStateOf<String?>(null)
+        private set
     var actionBusy by mutableStateOf(false)
         private set
 
@@ -486,7 +489,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun <T> mutate(allowRealmChange: Boolean = false, block: () -> T, done: (T) -> Unit) {
+    fun <T> mutate(
+        allowRealmChange: Boolean = false,
+        onFailure: (Exception) -> Unit = { notice = message(it) },
+        block: () -> T,
+        done: (T) -> Unit,
+    ) {
         if (actionBusy) return
         actionBusy = true
         val page = epoch
@@ -517,7 +525,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                if (page == epoch) notice = message(error)
+                if (page == epoch) onFailure(error)
             } finally {
                 actionBusy = false
             }
@@ -557,6 +565,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         pendingSeason = ""
         busy = false
         failure = null
+        loginFailure = null
         dialog = null
         savedQueries[media] = query
         val previousMedia = media
@@ -1318,15 +1327,26 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun login(email: String, password: CharArray) {
+        if (actionBusy) {
+            password.fill('\u0000')
+            return
+        }
+        loginFailure = null
         mutate(
             allowRealmChange = true,
-            block = {
-                site.login(email.trim(), password)
-                true
+            onFailure = { error ->
+                loginFailure = if (error is SiteClient.InvalidCredentials) {
+                    tr("E-Mail-Adresse oder Passwort ist falsch.", "Email address or password is incorrect.")
+                } else {
+                    tr(
+                        "AniWorld konnte die Anmeldung nicht bestätigen. Bitte versuche es erneut.",
+                        "AniWorld could not confirm the sign-in. Please try again.",
+                    )
+                }
             },
+            block = { site.login(email.trim(), password) },
         ) {
-            clearPrivate()
-            navigate("aniworld")
+            navigate("account")
             checkFeed(true)
         }
     }

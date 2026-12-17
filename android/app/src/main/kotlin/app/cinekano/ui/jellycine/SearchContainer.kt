@@ -34,6 +34,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -43,9 +44,20 @@ internal fun SearchContainer(m: PhoneModel) {
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
     LaunchedEffect(m.query, m.selectedGenre, m.media) { listState.scrollToItem(0) }
-    Box(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
+        SearchBar(
+            m,
+            m.query,
+            m::changeQuery,
+            { m.navigate(m.rootRoute) },
+            { keyboard?.hide() },
+            requester,
+            keyboard,
+            Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            actions = { GenrePicker(m) },
+        )
         LazyColumn(
-            Modifier.fillMaxSize().padding(top = 120.dp).testTag("phone-content"),
+            Modifier.fillMaxSize().testTag("phone-content"),
             state = listState,
             contentPadding = PaddingValues(bottom = 120.dp),
         ) {
@@ -61,19 +73,6 @@ internal fun SearchContainer(m: PhoneModel) {
                 else -> searchResults(m)
             }
         }
-        Box(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 72.dp, end = 16.dp)) {
-            GenrePicker(m)
-        }
-        SearchBar(
-            m,
-            m.query,
-            m::changeQuery,
-            { m.navigate(m.rootRoute) },
-            { keyboard?.hide() },
-            requester,
-            keyboard,
-            Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp, vertical = 8.dp),
-        )
     }
 }
 
@@ -88,6 +87,7 @@ internal fun SearchBar(
     keyboardController: SoftwareKeyboardController?,
     modifier: Modifier = Modifier,
     hint: String = m.tr("Titel suchen …", "Search titles …"),
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val tv = tvUi
     var editing by remember { mutableStateOf(false) }
@@ -141,7 +141,7 @@ internal fun SearchBar(
                     modifier = Modifier.size(20.dp),
                 )
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(if (actions == null) 12.dp else 6.dp))
 
                 Box(modifier = Modifier.weight(1f)) {
                     if (tv && !editing) {
@@ -175,7 +175,7 @@ internal fun SearchBar(
                     )
 
                     if (query.isEmpty() && (!tv || editing)) {
-                        Text(text = hint, color = Color.Gray, fontSize = 16.sp)
+                        Text(text = hint, color = Color.Gray, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
 
@@ -192,51 +192,46 @@ internal fun SearchBar(
             }
         }
 
-        Spacer(modifier = Modifier.width(16.dp))
+        Spacer(modifier = Modifier.width(if (actions == null) 16.dp else 4.dp))
+        actions?.invoke(this)
+        SearchAction(m.tr("Abbrechen", "Cancel"), onClick = onCancel)
+    }
+}
 
-        TextButton(
-            onClick = onCancel,
-            modifier = Modifier.tvFocus(CircleShape),
-            colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
-        ) {
-            Text(
-                text = m.tr("Abbrechen", "Cancel"),
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
+@Composable
+private fun SearchAction(
+    label: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.tvFocus(CircleShape),
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+    ) {
+        Text(label, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun GenrePicker(m: PhoneModel) {
-    Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val genres = m.genres.toList()
+    SearchAction(
+        genres.firstOrNull { it.url == m.selectedGenre }?.title ?: m.tr("Alle Genres", "All genres"),
+        modifier = Modifier.widthIn(max = if (tvUi) 210.dp else 120.dp).testTag("search-genres"),
+        enabled = genres.isNotEmpty(),
     ) {
-        TextButton(
-            onClick = {
-                val labels = listOf(m.tr("Alle Genres", "All genres")) + m.genres.map { it.title }
-                m.dialog =
-                    PhoneDialog.Choices(
-                        m.tr("Genre auswählen", "Choose genre"),
-                        labels,
-                        (m.genres.indexOfFirst { it.url == m.selectedGenre } + 1).coerceAtLeast(0),
-                    ) { index ->
-                        m.chooseGenre(if (index == 0) "" else m.genres[index - 1].url)
-                    }
-            },
-            modifier = Modifier.tvFocus(CircleShape),
-            enabled = m.genres.isNotEmpty(),
-        ) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                m.genres.firstOrNull { it.url == m.selectedGenre }?.title
-                    ?: m.tr("Alle Genres", "All genres"),
-                color = Ocean,
-            )
+        val labels = listOf(m.tr("Alle Genres", "All genres")) + genres.map { it.title }
+        m.dialog = PhoneDialog.Choices(
+            m.tr("Genre auswählen", "Choose genre"),
+            labels,
+            genres.indexOfFirst { it.url == m.selectedGenre } + 1,
+        ) { index ->
+            m.chooseGenre(if (index == 0) "" else genres[index - 1].url)
         }
-        if (m.genresLoading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
     }
 }
 

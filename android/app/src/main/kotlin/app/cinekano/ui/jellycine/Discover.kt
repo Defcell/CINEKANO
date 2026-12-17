@@ -487,6 +487,7 @@ private fun CalendarEpisodeCard(m: PhoneModel, episode: CalendarEpisode) {
                 .testTag("calendar_episode_card"),
         colors = CardDefaults.cardColors(containerColor = Color(0xFF13161B)),
         shape = shape,
+        tvTitleIndex = 0,
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Row(

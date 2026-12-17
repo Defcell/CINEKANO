@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -22,7 +23,6 @@ import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.Episode
 import app.cinekano.core.Models.Link
 import app.cinekano.ui.jellycine.AnimatedCard
-import app.cinekano.ui.jellycine.DetailHeader
 
 private fun PhoneModel.seasonLabel(season: Link): String =
     if (en)
@@ -72,29 +72,13 @@ internal fun LazyListScope.seasonDetails(model: PhoneModel, season: Link, play: 
     val detail = model.detail ?: return
     val anime = detail.anime
     item {
-        val external = detailMetadata(anime, model.media, model.en, model.customTitle(anime.url))
-        val catalogImage = anime.backdrop.ifBlank { anime.poster }
-        DetailHeader(
-            height = 380.dp,
-            image = {
-                Artwork(
-                    external?.backdrop.orEmpty().ifBlank { catalogImage },
-                    null,
-                    Modifier.fillMaxSize(),
-                    1200,
-                    anime = anime,
-                    site = model.site,
-                    source = model.artworkSource(),
-                    fallbackUrl = catalogImage,
-                    media = model.media,
-                    en = model.en,
-                )
-            },
-            content = {
-                Text(catalogueDisplayTitle(model, anime), fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(model.seasonLabel(season), color = Muted)
-            },
-        )
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp).testTag("season-heading"),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(catalogueDisplayTitle(model, anime), style = MaterialTheme.typography.titleMedium, color = Muted)
+            Text(model.seasonLabel(season), fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        }
     }
     if (model.pendingSeason.isNotEmpty()) item { PagePadding { CircularProgressIndicator() } }
     else seasonEpisodes(model, anime, detail.episodes, play)

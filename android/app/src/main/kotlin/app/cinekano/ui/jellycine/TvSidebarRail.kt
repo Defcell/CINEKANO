@@ -40,6 +40,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 internal data class TvDestination(
     val route: String,
@@ -240,13 +243,17 @@ internal fun Modifier.tvFocusAction(action: () -> Unit): Modifier =
 internal fun Modifier.tvFocusAction(
     action: () -> Unit,
     onLongClick: (() -> Unit)?,
+    confirmationDelay: Long = 0L,
 ): Modifier = composed {
     val latestAction by rememberUpdatedState(action)
     val latestLongClick by rememberUpdatedState(onLongClick)
+    val scope = rememberCoroutineScope()
+    var pendingAction by remember { mutableStateOf<Job?>(null) }
     var confirmedDown by remember { mutableStateOf(false) }
     var longPressTriggered by remember { mutableStateOf(false) }
     this.onFocusChanged {
         if (!it.isFocused) {
+            pendingAction?.cancel()
             confirmedDown = false
             longPressTriggered = false
         }
@@ -279,7 +286,13 @@ internal fun Modifier.tvFocusAction(
                         val activate = confirmedDown && !longPressTriggered && !native.isCanceled
                         confirmedDown = false
                         longPressTriggered = false
-                        if (activate) latestAction()
+                        if (activate && confirmationDelay == 0L) latestAction()
+                        else if (activate && pendingAction?.isActive != true) {
+                            pendingAction = scope.launch {
+                                delay(confirmationDelay)
+                                latestAction()
+                            }
+                        }
                         true
                     }
                     else -> false

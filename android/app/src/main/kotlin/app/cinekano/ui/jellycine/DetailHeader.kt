@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 internal fun DetailHeader(
     height: Dp = 330.dp,
     image: @Composable BoxScope.() -> Unit,
+    overlay: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Box(Modifier.fillMaxWidth().height(height)) {
@@ -55,5 +56,6 @@ internal fun DetailHeader(
             Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 8.dp),
             content = content,
         )
+        overlay?.invoke(this)
     }
 }

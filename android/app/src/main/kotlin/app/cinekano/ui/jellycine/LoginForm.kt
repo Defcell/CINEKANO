@@ -9,6 +9,10 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Person
@@ -18,28 +22,31 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusEvent
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class)
 @Composable
 internal fun LoginForm(m: PhoneModel) {
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    val isLoading = m.actionBusy
-    val isBusy = isLoading
+    val username = remember { TextFieldState() }
+    val password = remember { TextFieldState() }
+    val isBusy = m.actionBusy
     val onLogin = {
-        val secret = password.toCharArray()
-        password = ""
-        m.login(username, secret)
+        val secret = CharArray(password.text.length) { password.text[it] }
+        password.clearText()
+        m.login(username.text.toString(), secret)
     }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
@@ -49,10 +56,7 @@ internal fun LoginForm(m: PhoneModel) {
         if (tvUi) Image(painterResource(R.drawable.brand_emblem), "CINEKANO", Modifier.size(132.dp))
         else PhoneBrandLogo(wide = false, modifier = Modifier.size(132.dp))
         Text("AniWorld", style = MaterialTheme.typography.headlineSmall)
-        val usernameBringIntoView = remember { BringIntoViewRequester() }
-        val passwordBringIntoView = remember { BringIntoViewRequester() }
         var isPasswordVisible by remember { mutableStateOf(false) }
-        val scope = rememberCoroutineScope()
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(24.dp),
@@ -63,70 +67,66 @@ internal fun LoginForm(m: PhoneModel) {
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = { username = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                    label = { Text(m.tr("E-Mail-Adresse", "Email address")) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.Person, contentDescription = null)
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                        .testTag("login-email")
-                        .bringIntoViewRequester(usernameBringIntoView)
-                        .onFocusEvent { state ->
-                            if (state.isFocused) {
-                                scope.launch { usernameBringIntoView.bringIntoView() }
-                            }
+                LoginTextInput("login-email") { fieldModifier, showKeyboard ->
+                    OutlinedTextField(
+                        state = username,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Email,
+                            showKeyboardOnFocus = showKeyboard,
+                        ),
+                        label = { Text(m.tr("E-Mail-Adresse", "Email address")) },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Rounded.Person, contentDescription = null)
                         },
-                    enabled = !isBusy,
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(),
-                )
+                        modifier = fieldModifier,
+                        enabled = !isBusy,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(),
+                    )
+                }
 
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    label = { Text(m.tr("Passwort", "Password")) },
-                    leadingIcon = {
-                        Icon(imageVector = Icons.Rounded.Lock, contentDescription = null)
-                    },
-                    visualTransformation =
-                        if (isPasswordVisible) VisualTransformation.None
-                        else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { isPasswordVisible = !isPasswordVisible },
-                            modifier = Modifier.tvFocus(CircleShape),
-                        ) {
-                            Icon(
-                                imageVector =
-                                    if (isPasswordVisible) Icons.Rounded.VisibilityOff
-                                    else Icons.Rounded.Visibility,
-                                contentDescription =
-                                    if (isPasswordVisible) m.tr("Passwort verbergen", "Hide password")
-                                    else m.tr("Passwort zeigen", "Show password"),
-                            )
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                        .testTag("login-password")
-                        .bringIntoViewRequester(passwordBringIntoView)
-                        .onFocusEvent { state ->
-                            if (state.isFocused) {
-                                scope.launch { passwordBringIntoView.bringIntoView() }
+                LoginTextInput("login-password") { fieldModifier, showKeyboard ->
+                    OutlinedSecureTextField(
+                        state = password,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            showKeyboardOnFocus = showKeyboard,
+                        ),
+                        label = { Text(m.tr("Passwort", "Password")) },
+                        leadingIcon = {
+                            Icon(imageVector = Icons.Rounded.Lock, contentDescription = null)
+                        },
+                        textObfuscationMode =
+                            if (isPasswordVisible) TextObfuscationMode.Visible
+                            else TextObfuscationMode.Hidden,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { isPasswordVisible = !isPasswordVisible },
+                                modifier = Modifier.tvFocus(CircleShape),
+                            ) {
+                                Icon(
+                                    imageVector =
+                                        if (isPasswordVisible) Icons.Rounded.VisibilityOff
+                                        else Icons.Rounded.Visibility,
+                                    contentDescription =
+                                        if (isPasswordVisible) m.tr("Passwort verbergen", "Hide password")
+                                        else m.tr("Passwort zeigen", "Show password"),
+                                )
                             }
                         },
-                    enabled = !isBusy,
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(),
-                )
+                        modifier = fieldModifier,
+                        enabled = !isBusy,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(),
+                    )
+                }
+                m.loginFailure?.let { message ->
+                    Text(message, Modifier.testTag("login-error"), color = MaterialTheme.colorScheme.error)
+                }
                 Button(
                     onClick = onLogin,
-                    enabled = !isBusy && username.isNotBlank() && password.isNotEmpty(),
+                    enabled = !isBusy && username.text.isNotBlank() && password.text.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth().height(50.dp).tvFocus(RoundedCornerShape(14.dp)),
                     shape = RoundedCornerShape(14.dp),
                     colors =
@@ -137,7 +137,7 @@ internal fun LoginForm(m: PhoneModel) {
                             disabledContentColor = Color.White.copy(alpha = 0.4f),
                         ),
                 ) {
-                    if (isLoading) {
+                    if (isBusy) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             color = Color.White,
@@ -156,6 +156,61 @@ internal fun LoginForm(m: PhoneModel) {
                     fontSize = 12.sp,
                     color = Muted,
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LoginTextInput(
+    tag: String,
+    field: @Composable (Modifier, Boolean) -> Unit,
+) {
+    val tv = tvUi
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val bringIntoView = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var editing by remember { mutableStateOf(false) }
+    val openKeyboard = !tv || editing
+
+    // Attach a fresh text input target on OK so the IME has a new input session.
+    key(openKeyboard) {
+        var focused by remember { mutableStateOf(false) }
+        val modifier = Modifier.fillMaxWidth().testTag(tag)
+            .bringIntoViewRequester(bringIntoView)
+            .focusRequester(requester)
+            .onFocusChanged { state ->
+                if (state.isFocused) scope.launch { bringIntoView.bringIntoView() }
+                if (tv && openKeyboard && focused && !state.isFocused) {
+                    editing = false
+                    keyboard?.hide()
+                }
+                focused = state.isFocused
+            }
+            .then(if (tv) Modifier.onPreviewKeyEvent { event ->
+                if (!focused) return@onPreviewKeyEvent false
+                if (event.key.isTvConfirmKey) {
+                    if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) {
+                        if (openKeyboard) keyboard?.show() else editing = true
+                    }
+                    return@onPreviewKeyEvent true
+                }
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
+                    Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
+                    else -> false
+                }
+            } else Modifier)
+        field(modifier, openKeyboard)
+        if (tv && openKeyboard) {
+            LaunchedEffect(Unit) {
+                requester.requestFocus()
+                withFrameNanos { }
+                if (focused) keyboard?.show()
             }
         }
     }

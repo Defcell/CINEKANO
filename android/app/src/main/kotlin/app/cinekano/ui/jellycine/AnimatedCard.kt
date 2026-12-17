@@ -77,7 +77,9 @@ fun AnimatedCard(
         val animated = if (tvTitleIndex != null) modifier.tvTitleFocus(shape, tvTitleIndex)
             else modifier.tvFocus(shape)
         Card(
-            modifier = if (enabled) animated.tvFocusAction(onClick) else modifier,
+            modifier = if (enabled) {
+                animated.tvFocusAction(onClick, null, confirmationDelay = if (tvTitleIndex != null) 100L else 0L)
+            } else modifier,
             colors = colors,
             shape = shape,
             elevation = elevation,

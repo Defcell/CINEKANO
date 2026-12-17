@@ -21,13 +21,19 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Episode
 
-internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
+internal fun LazyListScope.detail(
+    m: PhoneModel,
+    play: PlayEpisode,
+    back: (@Composable () -> Unit)? = null,
+) {
     val data = m.detail ?: return
     val anime = data.anime
     item {
@@ -56,17 +62,23 @@ internal fun LazyListScope.detail(m: PhoneModel, play: PlayEpisode) {
                 .filter { it.isNotBlank() }
                 .distinct()
 
+        val isTv = tvUi
         app.cinekano.ui.jellycine.DetailHeader(
+            height = if (isTv) (LocalConfiguration.current.screenHeightDp * .48f).dp.coerceIn(220.dp, 290.dp)
+                else 330.dp,
+            overlay = if (back == null) null else {
+                { Box(Modifier.align(Alignment.TopStart).padding(16.dp)) { back() } }
+            },
             image = {
                 Artwork(
                     external?.backdrop.orEmpty().ifBlank { catalogImage },
                     null,
-                    Modifier.fillMaxSize(),
-                    1200,
+                    Modifier.fillMaxSize().testTag("detail-banner"),
+                    if (isTv) 1920 else 1200,
                     anime = anime,
                     site = m.site,
                     source = m.artworkSource(),
-                    fallbackUrl = external?.poster.orEmpty().ifBlank { catalogImage },
+                    fallbackUrl = if (isTv) catalogImage else external?.poster.orEmpty().ifBlank { catalogImage },
                     media = m.media,
                     en = m.en,
                 )
