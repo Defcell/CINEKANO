@@ -8,7 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -42,7 +42,9 @@ internal fun CinekanoPhone(
                     }
                 ) {
                     CompositionLocalProvider(LocalTvTitleNavigation provides titleNavigation) {
-                        key(m.route, m.media, m.seasonScreen?.url) {
+                        val pages = rememberSaveableStateHolder()
+                        val page = "${m.media}:${m.route}:${m.seasonScreen != null}"
+                        pages.SaveableStateProvider(page) {
                             when (m.route) {
                                 "home",
                                 "movies",
@@ -116,7 +118,7 @@ internal fun CinekanoPhone(
                                                     "notifications" -> notifications(m, play)
                                                     "shelf" -> {
                                                         heading(m.shelfTitle)
-                                                        grid(
+                                                        TitelRaster(
                                                             m.home
                                                                 ?.shelves
                                                                 ?.getOrNull(m.shelfIndex)

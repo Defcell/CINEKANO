@@ -3,7 +3,6 @@ package app.cinekano
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -14,14 +13,10 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.cinekano.core.Models.Anime
 
 internal val tvUi: Boolean
     @Composable @ReadOnlyComposable get() = LocalTvUi.current
@@ -146,62 +141,6 @@ internal fun LazyListScope.heading(title: String, more: (() -> Unit)? = null) {
             ) {
                 Text(title, Modifier.weight(1f), fontSize = 21.sp, fontWeight = FontWeight.Bold)
                 if (more != null) TextButton(onClick = more, modifier = Modifier.tvFocus(CircleShape)) { Text("→", color = Turquoise) }
-            }
-        }
-    }
-}
-
-@Composable
-internal fun Cover(
-    anime: Anime,
-    m: PhoneModel,
-    modifier: Modifier = Modifier,
-    tvIndex: Int? = null,
-) {
-    val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
-    app.cinekano.ui.jellycine.AnimatedCard(
-        modifier = modifier,
-        onClick = { m.openDetail(anime.url) },
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(16.dp),
-        tvTitleIndex = tvIndex,
-    ) {
-        Artwork(
-            if (m.media == "series" && anime.poster.contains("/backdrop/")) ""
-            else anime.poster,
-            null,
-            Modifier.fillMaxWidth().aspectRatio(1f / 1.42f).clip(RoundedCornerShape(12.dp)),
-            anime = anime,
-            site = m.site,
-            source = m.artworkSource(),
-            fallbackUrl = cardMeta?.poster.orEmpty(),
-            media = m.media,
-            en = m.en,
-        )
-        Text(
-            catalogueDisplayTitle(m, anime),
-            Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp, vertical = 8.dp),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
-
-internal fun LazyListScope.grid(list: List<Anime>, m: PhoneModel, columnCount: Int? = null) {
-    val tv = isTvDevice(m.app)
-    val columns = if (tv) 5 else columnCount ?: UiDesign.number(m.app, "columns", 3.0).toInt()
-    items(list.chunked(columns)) { chunk ->
-        PagePadding {
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = if (tv) 16.dp else 13.dp),
-                horizontalArrangement = Arrangement.spacedBy(if (tv) 12.dp else 9.dp),
-            ) {
-                chunk.forEachIndexed { column, title ->
-                    Cover(title, m, Modifier.weight(1f), tvIndex = column.takeIf { tv })
-                }
-                repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

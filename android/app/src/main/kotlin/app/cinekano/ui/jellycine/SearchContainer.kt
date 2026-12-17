@@ -43,7 +43,15 @@ internal fun SearchContainer(m: PhoneModel) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
-    LaunchedEffect(m.query, m.selectedGenre, m.media) { listState.scrollToItem(0) }
+    var filters by remember { mutableStateOf(m.query to m.selectedGenre) }
+    LaunchedEffect(m.query, m.selectedGenre) {
+        val next = m.query to m.selectedGenre
+        if (filters != next) {
+            filters = next
+            m.titleSelection("grid").index = 0
+            listState.scrollToItem(0)
+        }
+    }
     Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding()) {
         SearchBar(
             m,
@@ -62,7 +70,7 @@ internal fun SearchContainer(m: PhoneModel) {
             contentPadding = PaddingValues(bottom = 120.dp),
         ) {
             when {
-                m.busy -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                m.busy && m.matches.isEmpty() -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
                 m.failure != null ->
                     item {
                         PagePadding {
@@ -265,7 +273,7 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
                 fontWeight = FontWeight.Bold,
             )
         }
-        grid(matches.take(m.shown), m, columnCount = 3)
+        TitelRaster(matches.take(m.shown), m)
         if (!m.searchError && !m.searchLoading && (matches.size > m.shown || m.catalogNext.isNotBlank())) {
             item(key = "search-load-more") {
                 LaunchedEffect(m.shown, m.catalogNext, matches.size, m.media, m.selectedGenre, m.query) {

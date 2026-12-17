@@ -264,6 +264,33 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
         }
     }
 
+    Spacer(Modifier.height(if (tvUi) 12.dp else 20.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    Text(
+        m.tr("Video-Einstellungen", "Video settings"),
+        Modifier.padding(top = 12.dp, bottom = 8.dp),
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    val languages = listOf(m.tr("Deutsch", "German"), m.tr("Englisch", "English"))
+    val languageIndex = if (m.preferredTrack == "en") 1 else 0
+    val languageTitle = m.tr("Videosprache", "Video language")
+    Tile(languageTitle, languages[languageIndex], "settings") {
+        m.dialog = PhoneDialog.Choices(languageTitle, languages, languageIndex) { index ->
+            m.setVideoDefaults(language = if (index == 1) "en" else "de")
+        }
+    }
+    val heights = listOf(0, 2160, 1440, 1080, 720, 480, 360)
+    val qualities = heights.map { if (it == 0) m.tr("Automatisch", "Auto") else "${it}p" }
+    val qualityIndex = heights.indexOf(m.videoQuality).coerceAtLeast(0)
+    val qualityTitle = m.tr("Videoqualität", "Video quality")
+    Tile(qualityTitle, qualities[qualityIndex], "settings") {
+        m.dialog = PhoneDialog.Choices(qualityTitle, qualities, qualityIndex) { index ->
+            m.setVideoDefaults(height = heights[index])
+        }
+    }
+    Spacer(Modifier.height(if (tvUi) 12.dp else 20.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
     Text(
         m.tr("Für dich eingestellt", "Make it yours"),
         Modifier.padding(top = if (tvUi) 12.dp else 26.dp, bottom = if (tvUi) 6.dp else 14.dp),

@@ -27,7 +27,7 @@ internal fun LazyListScope.community(m: PhoneModel) {
     val current = model.opened
     if (current != null) {
         item { CollectionRow(m, current, false) }
-        grid(model.titles, m)
+        TitelRaster(model.titles, m)
     } else {
         heading(
             if (model.savedOnly) m.tr("Gespeicherte Sammlungen", "Saved collections")

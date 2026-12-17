@@ -37,6 +37,11 @@ internal class PlaybackStore(context: Context, scope: String) {
         }
     }
 
+    fun resumeEntry(episode: String, track: String): Entry? {
+        val key = ContentIds.episodeKey(episode)
+        return get(episode, track) ?: all().firstOrNull { ContentIds.episodeKey(it.episode) == key }
+    }
+
     fun save(e: Entry) {
         if (e.position < 1000 || e.episode.isBlank()) return
         try {

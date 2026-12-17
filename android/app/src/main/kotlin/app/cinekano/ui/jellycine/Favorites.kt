@@ -125,7 +125,7 @@ internal fun LazyListScope.localListAll(m: PhoneModel) {
             }
         }
     } else {
-        grid(m.libraryItems, m)
+        TitelRaster(m.libraryItems, m)
     }
 }
 
@@ -200,7 +200,7 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
                 }
             }
         }
-        grid(m.libraryItems, m)
+        TitelRaster(m.libraryItems, m)
         if (m.nextPage.isNotBlank()) {
             item {
                 PagePadding {
@@ -225,7 +225,7 @@ internal fun LazyListScope.collection(m: PhoneModel) {
             Action(m.tr("Sammlung bearbeiten", "Edit collection")) { m.editCollection(value) }
         }
     }
-    grid(m.libraryItems, m)
+    TitelRaster(m.libraryItems, m)
     if (m.libraryItems.isEmpty())
         item { PagePadding { Text(m.tr("Noch keine Titel.", "No titles yet."), color = Muted) } }
 }

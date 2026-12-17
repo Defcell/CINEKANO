@@ -171,8 +171,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun artworkSource() = source
 
-    val preferredTrack
-        get() = prefs.getString("track", "de") ?: "de"
+    private val selections = mutableMapOf<String, TitelAuswahl>()
+
+    fun titleSelection(section: String): TitelAuswahl =
+        selections.getOrPut("$media:$route:$section") { TitelAuswahl() }
 
     val rootRoute
         get() = if (media == "anime") "home" else media
@@ -199,6 +201,17 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     var media by mutableStateOf("anime")
         private set
+
+    var preferredTrack by mutableStateOf(prefs.getString("videoLanguage", "de") ?: "de")
+        private set
+    var videoQuality by mutableIntStateOf(prefs.getInt("videoHeight", 0))
+        private set
+
+    fun setVideoDefaults(language: String = preferredTrack, height: Int = videoQuality) {
+        preferredTrack = language
+        videoQuality = height
+        prefs.edit().putString("videoLanguage", language).putInt("videoHeight", height).apply()
+    }
 
     var origin = "home"
     var busy by mutableStateOf(false)
@@ -533,6 +546,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun clearPrivate() {
+        selections.clear()
         renderedRealm = (app as CinekanoApp).accountScopeSnapshot()
         history = emptyList()
         followedItems = emptyList()

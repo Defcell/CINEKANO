@@ -14,7 +14,6 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -182,11 +181,6 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                 Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
             ) {
-                TvPlaybackButton(
-                    Icons.Outlined.Info,
-                    host.tr("Titelübersicht", "Title details"),
-                    action = host::openTitle,
-                )
                 TvPlaybackButton(
                     Icons.Outlined.AspectRatio,
                     host.tr("Bildformat", "Aspect ratio"),

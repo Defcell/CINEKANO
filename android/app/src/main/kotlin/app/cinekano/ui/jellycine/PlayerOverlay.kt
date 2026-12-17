@@ -23,7 +23,6 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -219,14 +218,6 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = host::openTitle) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = tr("Titelübersicht", "Title details"),
-                        tint = Ocean,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
                 if (!compact) {
                     IconButton(onClick = host::toggleResize) {
                         Icon(

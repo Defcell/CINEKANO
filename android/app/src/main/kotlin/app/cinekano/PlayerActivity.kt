@@ -112,6 +112,7 @@ class PlayerActivity : ComponentActivity() {
     private var series = ""
     private var preferredProvider = ""
     private var preferredTrack = "de"
+    private var requestedHeight = 0
     private var accountScope = "guest"
     private var en = false
     private var tv = false
@@ -164,6 +165,8 @@ class PlayerActivity : ComponentActivity() {
         series = intent.getStringExtra("series").orEmpty()
         preferredProvider = ""
         preferredTrack = intent.getStringExtra("track") ?: "de"
+        requestedHeight = saved?.getInt("videoHeight")
+            ?: getSharedPreferences("preferences", MODE_PRIVATE).getInt("videoHeight", 0)
         zoomToFill = saved?.getBoolean("zoomToFill", false)
             ?: getSharedPreferences("preferences", MODE_PRIVATE).getBoolean("playerZoomToFill", false)
 
@@ -186,7 +189,7 @@ class PlayerActivity : ComponentActivity() {
             preferredTrack = saved.getString("track", preferredTrack)
             seenAttempted = saved.getBoolean("seen")
         } else {
-            val old = store?.get(episodeUrl, preferredTrack)
+            val old = store?.resumeEntry(episodeUrl, preferredTrack)
             if (old != null && (old.duration <= 0 || old.position < old.duration - 20000)) {
                 position = old.position
             }
@@ -596,10 +599,23 @@ class PlayerActivity : ComponentActivity() {
             true,
         )
         exo.setHandleAudioBecomingNoisy(true)
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(preferredTrack.substringBefore("+"))
+            .build()
         player = exo
         view.player = exo
         active?.let { setStatus(Languages.label(it.trackKey, it.language, en)) }
         exo.addListener(object : Player.Listener {
+            override fun onTracksChanged(tracks: Tracks) {
+                if (requestedHeight <= 0 || player !== exo) return
+                val options = qualityOptions(tracks)
+                val target = options[requestedHeight] ?: return
+                if (!exo.trackSelectionParameters.overrides.containsValue(target)) {
+                    exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+                        .setOverrideForType(target).build()
+                }
+            }
+
             override fun onPlaybackStateChanged(state: Int) {
                 busy.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 if (state == Player.STATE_READY) {
@@ -701,7 +717,6 @@ class PlayerActivity : ComponentActivity() {
         trackPicker.show(true, labels, keys.indexOf(preferredTrack), IntConsumer { which ->
             if (episode !== currentEp) return@IntConsumer
             preferredTrack = keys[which]
-            getSharedPreferences("preferences", MODE_PRIVATE).edit().putString("track", preferredTrack).apply()
             failedOffers.clear()
             val next = currentEp.providers.first { it.trackKey == preferredTrack }
             resolve(next, userChoice = true)
@@ -727,6 +742,7 @@ class PlayerActivity : ComponentActivity() {
             if (p == null || p !== currentPlayer) return@IntConsumer
             val builder: TrackSelectionParameters.Builder =
                 p.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_VIDEO)
+            requestedHeight = labels[which].removeSuffix("p").toIntOrNull() ?: 0
             choices[which]?.let { builder.setOverrideForType(it) }
             p.trackSelectionParameters = builder.build()
         })
@@ -907,6 +923,7 @@ class PlayerActivity : ComponentActivity() {
         state.putLong("watched", watched)
         state.putString("provider", preferredProvider)
         state.putString("track", preferredTrack)
+        state.putInt("videoHeight", requestedHeight)
         state.putBoolean("seen", seenAttempted)
         state.putBoolean("fullscreen", fullscreen)
         state.putBoolean("zoomToFill", zoomToFill)
@@ -978,7 +995,7 @@ class PlayerActivity : ComponentActivity() {
         active = null
         episode = null
         failedOffers.clear()
-        val old = store?.get(episodeUrl, preferredTrack)
+        val old = store?.resumeEntry(episodeUrl, preferredTrack)
         if (old != null && (old.duration <= 0 || old.position < old.duration - 20000)) {
             position = old.position
         }

@@ -147,7 +147,7 @@ internal fun LazyListScope.detail(
                                 ep,
                                 anime.url,
                                 effectivePoster,
-                                last?.track ?: m.preferredTrack,
+                                m.preferredTrack,
                                 title,
                             )
                         },

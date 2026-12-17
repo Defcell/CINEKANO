@@ -15,7 +15,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import app.cinekano.tvFocus
@@ -90,7 +89,6 @@ fun AnimatedCard(
     var isPressed by remember { mutableStateOf(false) }
     var isHovered by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
 
     val scale by animateFloatAsState(
         targetValue = when {
@@ -104,34 +102,6 @@ fun AnimatedCard(
             stiffness = Spring.StiffnessMedium,
         ),
         label = "card_scale",
-    )
-
-    val rotationX by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 0f
-            isPressed -> 8f
-            isHovered -> -12f
-            else -> 0f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "card_rot_x",
-    )
-
-    val rotationY by animateFloatAsState(
-        targetValue = when {
-            !enabled -> 0f
-            isPressed -> -3f
-            isHovered -> 5f
-            else -> 0f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "card_rot_y",
     )
 
     val dynamicElevation by animateDpAsState(
@@ -158,10 +128,7 @@ fun AnimatedCard(
             .graphicsLayer(
                 scaleX = scale,
                 scaleY = scale,
-                rotationX = rotationX,
-                rotationY = rotationY,
                 transformOrigin = TransformOrigin.Center,
-                cameraDistance = 12f * density.density,
             )
             .pointerInput(enabled) {
                 if (enabled) {
