@@ -110,7 +110,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                             Text(m.tr("Verlauf gerade nicht erreichbar.", "History unavailable."))
                         }
                     }
-                else if (m.accountAnime && m.history.isNotEmpty()) TitelRaster(m.history, m)
+                else if (m.accountActive && m.history.isNotEmpty()) TitelRaster(m.history, m)
                 else if (localEntries.isEmpty())
                     item {
                         PagePadding { Text(m.tr("Noch keine Wiedergaben", "No playback history")) }
@@ -137,6 +137,15 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
 
                 if (!discover) {
                     item { PagePadding { ContinueCards(m, play) } }
+                    if (m.media == "series" && m.seriesSignedIn && m.history.isNotEmpty()) {
+                        item {
+                            FavoriteSection(
+                                m = m,
+                                title = m.tr("Zuletzt gesehen", "Recently watched"),
+                                items = m.history,
+                            ) { m.openWatchedHistory("series") }
+                        }
+                    }
                     if (m.homeWatchlist.isNotEmpty()) {
                         val isLocal = !m.accountSignedInFor(m.media)
                         item {

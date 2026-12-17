@@ -115,8 +115,7 @@ internal fun CommentSection(
         } catch (e: Exception) {
             Log.e("PhoneComments", "Comment translation failed", e)
             translationError =
-                e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: tr(
+                tr(
                         "Kommentare konnten gerade nicht übersetzt werden.",
                         "Comments could not be translated right now.",
                     )

@@ -93,9 +93,13 @@ internal fun Settings(m: PhoneModel, updates: () -> Unit) {
 }
 
 @Composable
-internal fun AniWorldAccount(m: PhoneModel) {
-    if (!m.signedIn) {
-        LoginForm(m)
+internal fun AniWorldAccount(m: PhoneModel, series: Boolean = false) {
+    val provider = if (series) "SerienStream" else "AniWorld"
+    fun openList(kind: String) {
+        if (series) m.openSeriesLibrary(kind) else m.openAniWorldLibrary(kind)
+    }
+    if (if (series) !m.seriesSignedIn else !m.signedIn) {
+        LoginForm(m, provider, if (series) m::loginSeries else m::login)
         return
     }
     val maxWidth = if (tvUi) Modifier.widthIn(max = 520.dp) else Modifier
@@ -129,7 +133,7 @@ internal fun AniWorldAccount(m: PhoneModel) {
                     }
                     Spacer(Modifier.height(if (tvUi) 8.dp else 12.dp))
                     Text(
-                        "AniWorld",
+                        provider,
                         style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold,
                     )
@@ -151,30 +155,33 @@ internal fun AniWorldAccount(m: PhoneModel) {
             }
             Tile(
                 "Watchlist",
-                m.tr("Deine gespeicherten Anime", "Your saved anime"),
+                m.tr("Deine gespeicherten Titel", "Your saved titles"),
                 "library",
-                modifier = Modifier.testTag("aniworld_watchlist_button"),
+                modifier = Modifier.testTag(if (series) "series_watchlist_button" else "aniworld_watchlist_button"),
             ) {
-                m.openAniWorldLibrary("watchlist")
+                openList("watchlist")
             }
             Tile(
-                m.tr("Abonnierte Anime", "Following"),
+                m.tr("Abonnierte Titel", "Following"),
                 icon = "calendar",
-                modifier = Modifier.testTag("aniworld_following_button"),
+                modifier = Modifier.testTag(if (series) "series_following_button" else "aniworld_following_button"),
             ) {
-                m.openAniWorldLibrary("subscribed")
+                openList("subscribed")
             }
             Tile(
                 m.tr("Sammlungen", "Collections"),
                 icon = "library",
-                modifier = Modifier.testTag("aniworld_collections_button"),
+                modifier = Modifier.testTag(if (series) "series_collections_button" else "aniworld_collections_button"),
             ) {
-                m.openAniWorldLibrary("collections")
+                openList("collections")
+            }
+            Tile(m.tr("Zuletzt gesehen", "Recently watched"), icon = "history") {
+                m.openWatchedHistory(if (series) "series" else "anime")
             }
             Spacer(Modifier.height(10.dp))
             val errorColor = MaterialTheme.colorScheme.error
             OutlinedButton(
-                onClick = { m.logout() },
+                onClick = { if (series) m.logoutSeries() else m.logout() },
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, errorColor.copy(alpha = 0.45f)),
                 colors =
@@ -351,17 +358,4 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
 }
 
 @Composable
-internal fun SeriesAccountScreen(m: PhoneModel) {
-    if (!m.seriesSignedIn) {
-        LoginForm(m, "SerienStream", m::loginSeries)
-        return
-    }
-    PagePadding {
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Title("SerienStream", m.tr("Konto verbunden", "Account connected"))
-            Tile(m.tr("Abmelden", "Sign out"), "", "account", enabled = !m.actionBusy) {
-                m.logoutSeries()
-            }
-        }
-    }
-}
+internal fun SeriesAccountScreen(m: PhoneModel) = AniWorldAccount(m, series = true)

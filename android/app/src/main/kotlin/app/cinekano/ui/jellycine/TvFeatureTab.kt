@@ -14,6 +14,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -122,6 +124,11 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (featured.size > 1) {
+                            TvHeroArrow(m.tr("Vorheriger Titel", "Previous title"), "left") {
+                                page = (activeIndex + featured.size - 1) % featured.size
+                            }
+                        }
                         androidx.compose.material3.Surface(
                             shape = CircleShape,
                             color = Ocean,
@@ -134,13 +141,8 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
                                 style = androidx.compose.material3.MaterialTheme.typography.labelLarge)
                         }
                         if (featured.size > 1) {
-                            Button(
-                                colors = ButtonDefaults.buttonColors(containerColor = Color.Black, contentColor = TvLight),
-                                onClick = { page = (activeIndex + 1) % featured.size },
-                                shape = CircleShape,
-                                modifier = Modifier.tvFocus(CircleShape),
-                            ) {
-                                Text(m.tr("Nächster Titel", "Next title"))
+                            TvHeroArrow(m.tr("Nächster Titel", "Next title"), "right") {
+                                page = (activeIndex + 1) % featured.size
                             }
                         }
                     }
@@ -205,4 +207,23 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>) {
         }
     }
     if (profile) AccountOverview(m) { profile = false }
+}
+
+@Composable
+private fun TvHeroArrow(label: String, direction: String, move: () -> Unit) {
+    androidx.compose.material3.Surface(
+        shape = CircleShape,
+        color = Color.Black,
+        contentColor = TvLight,
+        modifier = Modifier.size(42.dp).tvFocus(CircleShape)
+            .testTag("tv-hero-$direction").tvFocusAction(move),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                if (direction == "left") "‹" else "›",
+                Modifier.semantics { contentDescription = label },
+                style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+            )
+        }
+    }
 }

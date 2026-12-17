@@ -64,7 +64,9 @@ internal object CatalogMarkup {
         return title
     }
 
-    fun cards(element: Element, http: CatalogHttp, kind: String): List<Anime> {
+    fun cards(
+        element: Element, http: CatalogHttp, kind: String, allowEpisodeLinks: Boolean = false,
+    ): List<Anime> {
         val all = LinkedHashMap<String, Anime>()
         val area = if (kind == "movies") element.selectFirst("#dle-content") ?: element else element
         val selector = if (kind == "movies") "a[href*='/films/']" else "a[href*='/serie/']"
@@ -72,7 +74,7 @@ internal object CatalogMarkup {
             val url = http.url(anchor.absUrl("href"))
             val id = ContentIds.seriesKey(url)
             if (id.isBlank()) continue
-            if (kind == "series" && !seriesPathRegex.matches(URI.create(url).path ?: "")) continue
+            if (kind == "series" && !seriesPathRegex.matches(URI.create(if (allowEpisodeLinks) ContentIds.rootUrl(url) else url).path ?: "")) continue
             val box = container(anchor)
             var cardTitle = title(anchor)
             if (cardTitle.isBlank()) {

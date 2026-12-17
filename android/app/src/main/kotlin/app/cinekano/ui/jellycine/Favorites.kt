@@ -191,11 +191,16 @@ internal fun LazyListScope.listAll(m: PhoneModel) {
         }
     )
     if (m.kind == "collections") {
-        if (m.canEditCollections) {
-            item {
-                PagePadding {
-                    Action(m.tr("Neue Sammlung", "New collection"), true) { m.editCollection(null) }
+        if (m.canEditCollections || m.remoteSeriesCollections) {
+            if (m.canEditCollections) {
+                item {
+                    PagePadding {
+                        Action(m.tr("Neue Sammlung", "New collection"), true) { m.editCollection(null) }
+                    }
                 }
+            }
+            if (m.remoteSeriesCollections && m.collections.isEmpty() && !m.busy) {
+                item { PagePadding { Text(m.tr("Keine Sammlungen.", "No collections."), color = Muted) } }
             }
             items(m.collections.chunked(3)) { chunk ->
                 PagePadding {
@@ -290,11 +295,13 @@ internal fun LazyListScope.collection(m: PhoneModel) {
     item {
         PagePadding {
             Title(value.title, "")
-            Action(
-                if (m.ownCollectionFavorite(value.id)) m.tr("Favorit entfernen", "Remove favorite")
-                else m.tr("Als Favorit speichern", "Save as favorite"),
-            ) { m.toggleOwnCollectionFavorite(value.id) }
-            Action(m.tr("Sammlung bearbeiten", "Edit collection")) { m.editCollection(value) }
+            if (!m.remoteSeriesCollections) {
+                Action(
+                    if (m.ownCollectionFavorite(value.id)) m.tr("Favorit entfernen", "Remove favorite")
+                    else m.tr("Als Favorit speichern", "Save as favorite"),
+                ) { m.toggleOwnCollectionFavorite(value.id) }
+                Action(m.tr("Sammlung bearbeiten", "Edit collection")) { m.editCollection(value) }
+            }
         }
     }
     TitelRaster(m.libraryItems, m)

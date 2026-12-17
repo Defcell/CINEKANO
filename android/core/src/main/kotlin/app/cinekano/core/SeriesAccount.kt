@@ -93,6 +93,122 @@ class SeriesAccount(private val transport: HttpTransport = HttpTransport()) {
         }
     }
 
+    @Synchronized
+    fun accountList(kind: String, next: String? = null): Models.AccountPage {
+        val path = when (kind) {
+            "watchlist", "subscribed", "watch-history" -> "/account/$kind"
+            else -> throw IOException("Unknown account list.")
+        }
+        return readAccountPage(path, next)
+    }
+
+    @Synchronized
+    fun listItems(kind: String): List<Models.Anime> {
+        val items = LinkedHashMap<String, Models.Anime>()
+        val visited = mutableSetOf<String>()
+        var next: String? = null
+        repeat(50) {
+            val page = accountList(kind, next)
+            page.items.forEach { items.putIfAbsent(ContentIds.seriesKey(it.url), it) }
+            next = page.nextUrl
+            if (next.isNullOrBlank() || !visited.add(next!!)) return items.values.toList()
+        }
+        return items.values.toList()
+    }
+
+    @Synchronized
+    fun collections(): List<Models.Collection> {
+        val host = activeOrigin()
+        val response = accountRequest(host, "/api/collections/my?term=")
+        return try {
+            JsonParser.parseString(response.body).asJsonArray.map { row ->
+                val collection = row.asJsonObject
+                Models.Collection(
+                    collection.get("id").asLong,
+                    collection.get("title").asString,
+                    collection.get("items_count")?.asInt ?: 0,
+                )
+            }
+        } catch (_: RuntimeException) {
+            throw IOException("Series collections could not be read.")
+        }
+    }
+
+    @Synchronized
+    fun collectionItems(id: Long, next: String? = null): Models.AccountPage {
+        if (id <= 0) throw IOException("Invalid collection.")
+        return readAccountPage("/account/collections/$id", next)
+    }
+
+    @Synchronized
+    fun membership(anime: Models.Anime): Models.Membership = Models.Membership(
+        contains("watchlist", anime),
+        contains("subscribed", anime),
+    )
+
+    @Synchronized
+    fun toggleSeries(anime: Models.Anime, subscribed: Boolean): Boolean {
+        val host = activeOrigin()
+        val path = try { URI.create(ContentIds.rootUrl(anime.url)).path } catch (_: IllegalArgumentException) { "" }
+        if (path == null || !Regex("/serie/[^/]+/?").matches(path)) throw IOException("Invalid series.")
+        val detail = accountRequest(host, path)
+        val document = Jsoup.parse(detail.body, detail.url)
+        val operation = if (subscribed) "favorite" else "watch-later"
+        val action = Regex("/series/(\\d+)/$operation/toggle")
+        val id = document.select("[action],[data-url],[data-series-id]").firstNotNullOfOrNull { node ->
+            action.find(node.attr("action"))?.groupValues?.get(1)?.toLongOrNull()
+                ?: action.find(node.attr("data-url"))?.groupValues?.get(1)?.toLongOrNull()
+                ?: node.attr("data-series-id").toLongOrNull()
+        } ?: anime.seriesId.takeIf { it > 0 } ?: throw IOException("Series identifier unavailable.")
+        val token = SiteParser.csrf(detail.body).ifBlank {
+            throw IOException("Account token unavailable.")
+        }
+        val response = request(host, "/series/$id/$operation/toggle", jar,
+            "_token=${encode(token)}", path, ajax = true)
+        if (response.status !in 200..299 || URI.create(response.url).path == "/login") {
+            throw IOException("The list change could not be confirmed.")
+        }
+        val active = try { JsonParser.parseString(response.body).asJsonObject.get("active") }
+        catch (_: RuntimeException) { null }
+        return active?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
+            ?: contains(if (subscribed) "subscribed" else "watchlist", anime)
+    }
+
+    private fun contains(kind: String, anime: Models.Anime): Boolean {
+        val key = ContentIds.seriesKey(anime.url)
+        return listItems(kind).any { ContentIds.seriesKey(it.url) == key }
+    }
+
+    private fun readAccountPage(path: String, next: String?): Models.AccountPage {
+        val host = activeOrigin()
+        val target = if (next.isNullOrBlank()) "$path?per=50" else {
+            val uri = URI.create(next)
+            if (uri.scheme != "https" || uri.host != URI.create(host).host ||
+                uri.path != path || uri.userInfo != null || uri.port !in listOf(-1, 443)
+            ) throw IOException("Invalid account page.")
+            path + (uri.rawQuery?.let { "?$it" } ?: "")
+        }
+        val response = accountRequest(host, target)
+        val doc = Jsoup.parse(response.body, response.url)
+        val content = doc.selectFirst("main,.account-content,#content") ?: doc.body()
+        val config = CatalogConfig("series", "$host/", origins.map { URI.create(it).host }.toSet())
+        val markup = CatalogHttp(config, transport)
+        val items = CatalogMarkup.cards(content, markup, "series", allowEpisodeLinks = true)
+        val candidate = CatalogMarkup.next(doc, markup)
+        val nextPage = candidate.takeIf { it.isNotBlank() && URI.create(it).path == path }.orEmpty()
+        return Models.AccountPage(items, nextPage)
+    }
+
+    private fun activeOrigin(): String = origin ?: throw IOException("Sign-in required.")
+
+    private fun accountRequest(host: String, path: String): HttpTransport.Response {
+        val response = request(host, path, jar)
+        if (response.status != 200 || URI.create(response.url).path == "/login") {
+            throw IOException("Series account page unavailable. Check your sign-in.")
+        }
+        return response
+    }
+
     private fun clear() {
         origin = null
         jar.cookieStore.removeAll()
@@ -109,6 +225,7 @@ class SeriesAccount(private val transport: HttpTransport = HttpTransport()) {
         cookies: CookieManager,
         form: String? = null,
         referer: String = path,
+        ajax: Boolean = false,
     ): HttpTransport.Response {
         val base = URI.create(host)
         var url = base.resolve(path)
@@ -117,11 +234,17 @@ class SeriesAccount(private val transport: HttpTransport = HttpTransport()) {
             if (url.scheme != "https" || url.host != base.host || url.userInfo != null ||
                 url.port !in listOf(-1, 443)
             ) throw IOException("Unexpected account redirect.")
-            val headers = if (body == null) emptyMap() else mapOf(
-                "Content-Type" to "application/x-www-form-urlencoded; charset=UTF-8",
-                "Origin" to host,
-                "Referer" to "$host$referer",
-            )
+            val headers = buildMap {
+                if (body != null) {
+                    put("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    put("Origin", host)
+                    put("Referer", "$host$referer")
+                }
+                if (ajax) {
+                    put("Accept", "application/json")
+                    put("X-Requested-With", "XMLHttpRequest")
+                }
+            }
             val response = transport.send(url.toString(), if (body == null) "GET" else "POST", body, headers, cookies)
             if (response.status !in 300..399) {
                 if (StreamResolver.challenge(response.body)) throw IOException("Additional verification required.")

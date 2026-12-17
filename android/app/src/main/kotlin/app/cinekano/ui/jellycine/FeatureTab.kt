@@ -577,7 +577,7 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
     if (tvUi) {
         Dialog(onDismissRequest = onDismiss) {
             Surface(color = TvBackground, shape = RoundedCornerShape(20.dp)) {
-                Box(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) { menu() }
+                Box(Modifier.widthIn(max = 360.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { menu() }
             }
         }
     } else {

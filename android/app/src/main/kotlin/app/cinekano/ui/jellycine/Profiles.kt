@@ -29,7 +29,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +49,8 @@ internal fun ProfileAvatarImage(
 ) {
     if (avatar != null) {
         Image(
-            painter = painterResource(avatar.drawableRes),
+            bitmap = ImageBitmap.imageResource(avatar.drawableRes),
+            filterQuality = FilterQuality.High,
             contentDescription = avatar.contentDescription(en),
             contentScale = ContentScale.Crop,
             modifier = modifier.clip(shape),
@@ -123,7 +126,7 @@ internal fun HeaderProfileAndNotificationButtons(
 
         IconButton(
             onClick = onOpenProfileMenu,
-            modifier = Modifier.size(48.dp).tvFocus(CircleShape).testTag("profile_button"),
+            modifier = Modifier.size(if (tvUi) 52.dp else 48.dp).tvFocus(CircleShape).testTag("profile_button"),
         ) {
             Box(
                 modifier =
@@ -173,12 +176,8 @@ internal fun ProfileSetupScreen(
             m.updateProfile(editingProfile.id, resolvedName, selectedAvatar.id)
         }
     }
-    val saveAndAddAnother = {
-        focusManager.clearFocus()
-        val resolvedName = name.trim().ifBlank { editingProfile?.name ?: m.nextDefaultProfileName() }
-        m.createProfileAndAddAnother(resolvedName, selectedAvatar.id)
-    }
-    val showAddAnotherTile = isOnboarding && editingProfile == null && m.profiles.isEmpty()
+    val isTv = tvUi
+    val formWidth = if (isTv) Modifier.widthIn(max = 350.dp).fillMaxWidth() else Modifier.fillMaxWidth()
 
     val backgroundBrush =
         Brush.verticalGradient(
@@ -203,7 +202,7 @@ internal fun ProfileSetupScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().widthIn(max = 640.dp).testTag("profile_setup_screen"),
+            modifier = Modifier.widthIn(max = if (isTv) 620.dp else 640.dp).fillMaxSize().testTag("profile_setup_screen"),
             contentPadding =
                 PaddingValues(
                     start = 16.dp,
@@ -230,7 +229,7 @@ internal fun ProfileSetupScreen(
                                 m.tr("Profil erstellen", "Create profile")
                             },
                         color = Color.White,
-                        fontSize = 26.sp,
+                        fontSize = if (tvUi) 21.sp else 26.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center,
                     )
@@ -265,95 +264,18 @@ internal fun ProfileSetupScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (showAddAnotherTile) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            verticalAlignment = Alignment.Top,
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Box(
-                                    modifier =
-                                        Modifier.size(96.dp)
-                                            .clip(RoundedCornerShape(24.dp))
-                                            .border(2.5.dp, Ocean, RoundedCornerShape(24.dp))
-                                            .background(Color.White.copy(alpha = 0.06f)),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    ProfileAvatarImage(
-                                        avatar = selectedAvatar,
-                                        en = m.en,
-                                        modifier = Modifier.fillMaxSize(),
-                                        shape = RoundedCornerShape(24.dp),
-                                    )
-                                }
-                                Text(
-                                    text = name.trim().ifBlank { initialName },
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val addShape = RoundedCornerShape(24.dp)
-                                val addInteraction =
-                                    if (tvUi) {
-                                        Modifier.tvFocus(addShape).tvFocusAction(saveAndAddAnother)
-                                    } else {
-                                        Modifier.clickable(onClick = saveAndAddAnother)
-                                    }
-                                Box(
-                                    modifier =
-                                        Modifier.minimumInteractiveComponentSize()
-                                            .size(96.dp)
-                                            .clip(addShape)
-                                            .background(Ocean.copy(alpha = 0.12f))
-                                            .border(1.5.dp, Ocean.copy(alpha = 0.45f), addShape)
-                                            .then(addInteraction)
-                                            .testTag("onboarding_add_another_profile"),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription =
-                                            m.tr("Weiteres Profil hinzufügen", "Add another profile"),
-                                        tint = Ocean,
-                                        modifier = Modifier.size(36.dp),
-                                    )
-                                }
-                                Text(
-                                    text = m.tr("Weiteres Profil", "Add profile"),
-                                    color = Turquoise,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            }
-                        }
-                    } else {
-                        Box(
-                            modifier =
-                                Modifier.size(96.dp)
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .border(2.5.dp, Ocean, RoundedCornerShape(24.dp))
-                                    .background(Color.White.copy(alpha = 0.06f)),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            ProfileAvatarImage(
-                                avatar = selectedAvatar,
-                                en = m.en,
-                                modifier = Modifier.fillMaxSize(),
-                                shape = RoundedCornerShape(24.dp),
-                            )
-                        }
+                    Box(
+                        modifier = Modifier.size(if (isTv) 64.dp else 96.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .border(2.dp, Ocean, RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        ProfileAvatarImage(
+                            avatar = selectedAvatar,
+                            en = m.en,
+                            modifier = Modifier.fillMaxSize(),
+                            shape = RoundedCornerShape(18.dp),
+                        )
                     }
 
                     OutlinedTextField(
@@ -377,7 +299,7 @@ internal fun ProfileSetupScreen(
                             ),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                        modifier = Modifier.fillMaxWidth().testTag("profile_name_input"),
+                        modifier = formWidth.testTag("profile_name_input"),
                     )
                 }
             }
@@ -386,12 +308,14 @@ internal fun ProfileSetupScreen(
                 avatars = ProfileAvatar.entries,
                 selectedAvatar = selectedAvatar,
                 en = m.en,
+                columns = if (isTv) 10 else 6,
                 onSelect = { selectedAvatar = it },
             )
 
             item(key = "profile_setup_actions") {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Button(
@@ -403,8 +327,8 @@ internal fun ProfileSetupScreen(
                                 contentColor = Color.Black,
                             ),
                         modifier =
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 52.dp)
+                            formWidth
+                                .heightIn(min = if (isTv) 42.dp else 52.dp)
                                 .tvFocus(RoundedCornerShape(16.dp))
                                 .testTag("profile_save_button"),
                     ) {
@@ -431,8 +355,8 @@ internal fun ProfileSetupScreen(
                                     contentColor = Color.White,
                                 ),
                             modifier =
-                                Modifier.fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                formWidth
+                                    .heightIn(min = if (isTv) 40.dp else 48.dp)
                                     .tvFocus(RoundedCornerShape(16.dp))
                                     .testTag("profile_cancel_button"),
                         ) {
@@ -456,8 +380,8 @@ internal fun ProfileSetupScreen(
                                     contentColor = errorColor,
                                 ),
                             modifier =
-                                Modifier.fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                formWidth
+                                    .heightIn(min = if (isTv) 40.dp else 48.dp)
                                     .tvFocus(RoundedCornerShape(16.dp))
                                     .testTag("profile_delete_button"),
                         ) {
@@ -484,9 +408,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.avatarGridSection(
     avatars: List<ProfileAvatar>,
     selectedAvatar: ProfileAvatar,
     en: Boolean,
+    columns: Int,
     onSelect: (ProfileAvatar) -> Unit,
 ) {
-    val rows = avatars.chunked(6)
+    val rows = avatars.chunked(columns)
     items(
         count = rows.size,
         key = { idx -> "avatar_grid_row_$idx" },
@@ -571,8 +496,8 @@ internal fun ProfilesManagementScreen(
     ) {
         LazyColumn(
             modifier =
-                Modifier.fillMaxSize()
-                    .widthIn(max = 680.dp)
+                Modifier.widthIn(max = if (tvUi) 580.dp else 680.dp)
+                    .fillMaxSize()
                     .testTag("profiles_screen"),
             contentPadding =
                 PaddingValues(
@@ -599,7 +524,7 @@ internal fun ProfilesManagementScreen(
                     Text(
                         text = m.tr("Profile", "Profiles"),
                         color = Color.White,
-                        fontSize = 26.sp,
+                        fontSize = if (tvUi) 21.sp else 26.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = if (isOnboardingChooser) TextAlign.Center else TextAlign.Start,
                     )
