@@ -10,7 +10,6 @@ import android.os.Looper
 import android.provider.Settings
 import android.view.Gravity
 import android.view.TextureView
-import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -56,9 +55,11 @@ internal class StartupSplash(activity: Activity) {
         overlay.isFocusable = true
         overlay.contentDescription = "CINEKANO"
 
-        logo.scaleType = ImageView.ScaleType.FIT_CENTER
-        logo.setImageResource(R.drawable.brand_wordmark)
-        overlay.addView(logo, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        if (!useTvVideo) {
+            logo.scaleType = ImageView.ScaleType.FIT_CENTER
+            logo.setImageResource(R.drawable.brand_wordmark)
+            overlay.addView(logo, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        }
         (activity.window.decorView as ViewGroup).addView(overlay, FrameLayout.LayoutParams(-1, -1))
         overlay.requestFocus()
 
@@ -104,7 +105,6 @@ internal class StartupSplash(activity: Activity) {
             )
             player.addListener(object : Player.Listener {
                 override fun onRenderedFirstFrame() {
-                    logo.visibility = View.INVISIBLE
                     surface.alpha = 1f
                 }
 
@@ -130,7 +130,6 @@ internal class StartupSplash(activity: Activity) {
         player?.release()
         videoContainer?.let { overlay.removeView(it) }
         videoContainer = null
-        logo.visibility = View.VISIBLE
     }
 
     private fun animationFinished() {
@@ -146,7 +145,12 @@ internal class StartupSplash(activity: Activity) {
     }
 
     private fun finishIfReady() {
-        if (closed || paused || fading || !ready || !ended) return
+        if (closed || paused || fading || !ended) return
+        if (useTvVideo) {
+            close()
+            return
+        }
+        if (!ready) return
         fading = true
         if (reducedMotion) {
             close()
