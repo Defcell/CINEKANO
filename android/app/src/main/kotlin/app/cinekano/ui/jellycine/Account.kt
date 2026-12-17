@@ -1,0 +1,365 @@
+// Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
+package app.cinekano
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.cinekano.core.Models.Episode
+import app.cinekano.core.SiteParser
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal fun LazyListScope.calendar(m: PhoneModel) {
+    item {
+        PagePadding {
+            Title(
+                if (m.media == "series") m.tr("Serien-Kalender.", "Series calendar.")
+                else m.tr("Anime-Kalender.", "Anime calendar."),
+                m.tr("Ausstrahlungen und neue Episoden.", "Releases and new episodes."),
+            )
+        }
+    }
+    discoverCalendar(m)
+}
+
+internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
+    item {
+        PagePadding {
+            Title(
+                m.tr("Neue Folgen", "New episodes"),
+                if (m.media == "anime")
+                    m.tr(
+                        "Updates zu deinen abonnierten Anime.",
+                        "Updates from the anime you follow.",
+                    )
+                else "Coming soon",
+            )
+        }
+    }
+    if (m.notifications.isEmpty()) {
+        item {
+            PagePadding {
+                Text(
+                    m.tr(
+                        "Noch keine neuen Folgen. Beim Öffnen und Aktualisieren wird erneut geprüft.",
+                        "No new episodes yet. Checks run when you open or refresh the app.",
+                    ),
+                    color = Muted,
+                )
+            }
+        }
+    }
+    items(m.notifications, key = { it.id }) { notice ->
+        PagePadding {
+            Tile(
+                notice.title,
+                notice.episode.replace(Regex(".*?/staffel-(\\d+)/episode-(\\d+).*"), "S$1 · E$2"),
+                "play",
+            ) {
+                play(
+                    Episode(notice.title, notice.episode, "", ""),
+                    SiteParser.seriesKey(notice.episode),
+                    notice.poster,
+                    m.preferredTrack,
+                    notice.title,
+                )
+            }
+        }
+    }
+    item { PagePadding { Action(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) } } }
+}
+
+@Composable
+internal fun Settings(m: PhoneModel, updates: () -> Unit) {
+    val maxWidth = if (tvUi) Modifier.widthIn(max = 520.dp) else Modifier
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(maxWidth.fillMaxWidth()) {
+            SettingsContent(m, updates)
+        }
+    }
+}
+
+@Composable
+internal fun AniWorldAccount(m: PhoneModel) {
+    if (!m.signedIn) {
+        LoginForm(m)
+        return
+    }
+    val maxWidth = if (tvUi) Modifier.widthIn(max = 520.dp) else Modifier
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        Column(
+            modifier = maxWidth.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor = if (tvUi) Color.Black else Color(0xFF111318)
+                    ),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+                shape = RoundedCornerShape(22.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (tvUi) {
+                        Image(
+                            painterResource(R.drawable.brand_emblem),
+                            "CINEKANO",
+                            Modifier.size(80.dp),
+                        )
+                    } else {
+                        PhoneBrandLogo(wide = false, modifier = Modifier.size(120.dp))
+                    }
+                    Spacer(Modifier.height(if (tvUi) 8.dp else 12.dp))
+                    Text(
+                        "AniWorld",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Surface(
+                        color = Ocean.copy(alpha = 0.16f),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
+                    ) {
+                        Text(
+                            text = m.tr("Konto verbunden", "Account connected"),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Ocean,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                        )
+                    }
+                }
+            }
+            Tile(
+                "Watchlist",
+                m.tr("Deine gespeicherten Anime", "Your saved anime"),
+                "library",
+                modifier = Modifier.testTag("aniworld_watchlist_button"),
+            ) {
+                m.openAniWorldLibrary("watchlist")
+            }
+            Tile(
+                m.tr("Abonnierte Anime", "Following"),
+                icon = "calendar",
+                modifier = Modifier.testTag("aniworld_following_button"),
+            ) {
+                m.openAniWorldLibrary("subscribed")
+            }
+            Tile(
+                m.tr("Sammlungen", "Collections"),
+                icon = "library",
+                modifier = Modifier.testTag("aniworld_collections_button"),
+            ) {
+                m.openAniWorldLibrary("collections")
+            }
+            Spacer(Modifier.height(10.dp))
+            val errorColor = MaterialTheme.colorScheme.error
+            OutlinedButton(
+                onClick = { m.logout() },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, errorColor.copy(alpha = 0.45f)),
+                colors =
+                    ButtonDefaults.outlinedButtonColors(
+                        containerColor = errorColor.copy(alpha = 0.1f),
+                        contentColor = errorColor,
+                    ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).tvFocus(RoundedCornerShape(16.dp)),
+            ) {
+                Text(
+                    text = m.tr("Abmelden", "Sign out"),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
+    Text(
+        m.tr("Einstellungen", "Settings"),
+        Modifier.fillMaxWidth(),
+        textAlign = TextAlign.Center,
+        fontSize = if (tvUi) 20.sp else 24.sp,
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = if (tvUi) Color.Black else Color(0xFF111318)),
+        border =
+            BorderStroke(
+                width = 1.dp,
+                color = Color.White.copy(alpha = 0.1f),
+            ),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(if (tvUi) 8.dp else 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (tvUi) {
+                Image(
+                    painterResource(R.drawable.brand_emblem),
+                    "CINEKANO",
+                    Modifier.size(80.dp),
+                )
+            } else {
+                PhoneBrandLogo(wide = false, modifier = Modifier.size(148.dp))
+            }
+            Spacer(Modifier.height(if (tvUi) 10.dp else 18.dp))
+            Tile(
+                "AniWorld",
+                if (m.signedIn) {
+                    m.tr("Verbunden · Konto verwalten", "Connected · Manage account")
+                } else {
+                    m.tr("Konto anmelden & verwalten", "Sign in & manage account")
+                },
+                "account",
+                modifier = Modifier.testTag("settings_aniworld_button"),
+            ) {
+                m.navigate("aniworld")
+            }
+            Tile(
+                "SerienStream",
+                m.tr("Login · Coming soon", "Login · Coming soon"),
+                "series",
+                enabled = false,
+                modifier = Modifier.testTag("settings_serienstream_button"),
+                trailing = {
+                    Surface(
+                        color = Color.White.copy(alpha = 0.08f),
+                        shape = RoundedCornerShape(50),
+                    ) {
+                        Text(
+                            text = "Coming soon",
+                            fontSize = 11.sp,
+                            color = Muted,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                        )
+                    }
+                },
+            ) {}
+        }
+    }
+
+    Spacer(Modifier.height(if (tvUi) 12.dp else 20.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    Text(
+        m.tr("Video-Einstellungen", "Video settings"),
+        Modifier.padding(top = 12.dp, bottom = 8.dp),
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    val languages = listOf(m.tr("Deutsch", "German"), m.tr("Englisch", "English"))
+    val languageIndex = if (m.preferredTrack == "en") 1 else 0
+    val languageTitle = m.tr("Videosprache", "Video language")
+    Tile(languageTitle, languages[languageIndex], "settings") {
+        m.dialog = PhoneDialog.Choices(languageTitle, languages, languageIndex) { index ->
+            m.setVideoDefaults(language = if (index == 1) "en" else "de")
+        }
+    }
+    val heights = listOf(0, 2160, 1440, 1080, 720, 480, 360)
+    val qualities = heights.map { if (it == 0) m.tr("Automatisch", "Auto") else "${it}p" }
+    val qualityIndex = heights.indexOf(m.videoQuality).coerceAtLeast(0)
+    val qualityTitle = m.tr("Videoqualität", "Video quality")
+    Tile(qualityTitle, qualities[qualityIndex], "settings") {
+        m.dialog = PhoneDialog.Choices(qualityTitle, qualities, qualityIndex) { index ->
+            m.setVideoDefaults(height = heights[index])
+        }
+    }
+    Spacer(Modifier.height(if (tvUi) 12.dp else 20.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    Text(
+        m.tr("Für dich eingestellt", "Make it yours"),
+        Modifier.padding(top = if (tvUi) 12.dp else 26.dp, bottom = if (tvUi) 6.dp else 14.dp),
+        fontSize = 20.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+    HomeCollectionSettings(m)
+    Tile(m.tr("Farbschema", "Color theme"), m.phoneBrand.label, "settings") {
+        val themes = PhoneBrand.entries
+        m.dialog = PhoneDialog.Choices(
+            m.tr("Farbschema", "Color theme"),
+            themes.map { it.label },
+            m.phoneBrand.ordinal,
+        ) { index -> m.changePhoneBrand(themes[index]) }
+    }
+    Tile(m.tr("Sprache", "Language"), if (m.en) "English" else "German", "account") {
+        m.dialog =
+            PhoneDialog.Choices(
+                m.tr("App-Sprache", "App language"),
+                listOf("German", "English"),
+                if (m.en) 1 else 0,
+                m::changeLanguage,
+            )
+    }
+
+    Spacer(Modifier.height(if (tvUi) 12.dp else 20.dp))
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+    Text(
+        m.tr("System & Info", "System & Info"),
+        Modifier.padding(top = if (tvUi) 12.dp else 20.dp, bottom = if (tvUi) 6.dp else 12.dp),
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.9f),
+    )
+    Tile(
+        m.tr("Aktualisieren", "Refresh"),
+        m.tr("Startseite und Katalog neu laden", "Reload home and catalogue"),
+        "refresh",
+        modifier = Modifier.testTag("settings_refresh_button"),
+    ) {
+        m.reloadAll()
+    }
+    Tile(
+        m.tr("Nach Updates suchen", "Check for updates"),
+        m.tr("Automatische Updates · ${BuildConfig.VERSION_NAME}", "Automatic updates · ${BuildConfig.VERSION_NAME}"),
+        "refresh",
+        modifier = Modifier.testTag("settings_updates_button"),
+        onClick = updates,
+    )
+    if (PhoneMetadata.enabled) {
+        Tile(
+            m.tr("Bildnachweise", "Artwork credits"),
+            "TMDB · Watchmode",
+            "info",
+            modifier = Modifier.testTag("settings_credits_button"),
+        ) {
+            m.dialog =
+                PhoneDialog.Info(
+                    m.tr("Bildnachweise", "Artwork credits"),
+                    "This product uses the TMDB API but is not endorsed or certified by TMDB. Metadata matching: Watchmode.",
+                )
+        }
+    }
+    Tile(
+        m.tr("Lizenzen", "Licenses"),
+        icon = "account",
+        modifier = Modifier.testTag("settings_licenses_button"),
+    ) {
+        val text = m.app.assets.open("NOTICE.txt").bufferedReader().use { it.readText() }
+        m.dialog = PhoneDialog.Info(m.tr("Lizenzen", "Licenses"), text)
+    }
+}

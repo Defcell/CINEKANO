@@ -1,0 +1,2 @@
+-keep class app.cinekano.PhoneMetadata$CachedEntry { *; }
+-keep class app.cinekano.core.MetadataClient$* { *; }

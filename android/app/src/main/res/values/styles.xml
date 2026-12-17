@@ -1,0 +1,28 @@
+<resources>
+    <style name="Theme.Cinekano" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:alertDialogTheme">@style/Theme.Cinekano.Dialog</item>
+        <item name="android:colorAccent">#FB7185</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="Theme.Cinekano.Dialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:colorAccent">#FB7185</item><item name="android:colorBackground">#000000</item><item name="android:textColorPrimary">#F5F5F7</item><item name="android:textColorSecondary">#AAAAB0</item><item name="android:windowMinWidthMajor">88%</item><item name="android:windowMinWidthMinor">88%</item><item name="android:backgroundDimAmount">0.7</item><item name="android:windowElevation">12dp</item>
+    </style>
+    <style name="Dialog.Ocean" parent="Theme.Cinekano.Dialog"><item name="android:colorAccent">#FB7185</item></style>
+    <style parent="" name="Palette.Ocean"><item name="android:colorAccent">#FB7185</item><item name="android:alertDialogTheme">@style/Dialog.Ocean</item></style>
+    <style name="Dialog.Tv" parent="Theme.Cinekano.Dialog">
+        <item name="android:colorAccent">#88BDF2</item>
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:textColorPrimary">#BDDDFC</item>
+    </style>
+    <style parent="" name="Palette.Tv">
+        <item name="android:colorAccent">#88BDF2</item>
+        <item name="android:alertDialogTheme">@style/Dialog.Tv</item>
+    </style>
+</resources>

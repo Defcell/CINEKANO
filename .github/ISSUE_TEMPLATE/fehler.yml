@@ -1,0 +1,30 @@
+name: Fehler melden
+description: Ein Problem auf dem Smartphone oder Fernseher melden.
+title: "[Fehler] "
+body:
+  - type: dropdown
+    id: ausgabe
+    attributes:
+      label: Welche Ausgabe?
+      options:
+        - CINEKANO für Android-Smartphones
+        - CINEKANO für Android TV oder Fire TV
+    validations:
+      required: true
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Systemversion
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version und Buildnummer
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was passiert?
+      description: Beschreibe die Schritte und das erwartete Ergebnis. Zugangsdaten bitte weglassen.
+    validations:
+      required: true

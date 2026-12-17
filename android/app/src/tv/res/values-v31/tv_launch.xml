@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Cinekano.TvLaunch" parent="Theme.Cinekano">
+        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/tv_empty_splash</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/transparent</item>
+    </style>
+</resources>

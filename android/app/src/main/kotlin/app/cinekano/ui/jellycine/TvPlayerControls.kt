@@ -1,0 +1,269 @@
+// Adapted from JellyCine TV ControlsOverlay.kt. Copyright JellyCine contributors. GPL-3.0.
+package app.cinekano
+
+import android.os.SystemClock
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import java.util.Locale
+import kotlinx.coroutines.delay
+
+@Composable
+internal fun TvPlayerControls(host: PlayerActivity) {
+    val playFocus = remember { FocusRequester() }
+    val hiddenFocus = remember { FocusRequester() }
+    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    var activity by remember { mutableLongStateOf(now) }
+    var shown by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(250)
+            now = SystemClock.elapsedRealtime()
+            if (
+                host.engine()?.isPlaying == true &&
+                    now - activity > 6000L &&
+                    !host.trackPicker.isOpen
+            ) {
+                shown = false
+            }
+        }
+    }
+    val player = remember(now) { host.engine() }
+    val isPlaying = player?.isPlaying == true
+    val position = player?.currentPosition?.coerceAtLeast(0) ?: 0L
+    val duration = player?.duration?.coerceAtLeast(0) ?: 0L
+    fun seek(offset: Long) {
+        player?.seekTo((position + offset).coerceIn(0, duration))
+    }
+    val pickerOpen = host.trackPicker.isOpen
+    LaunchedEffect(shown, pickerOpen) {
+        if (!pickerOpen) {
+            activity = SystemClock.elapsedRealtime()
+            if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
+        }
+    }
+    Box(
+        Modifier.fillMaxSize().onPreviewKeyEvent {
+            if (it.type != KeyEventType.KeyDown || it.key == Key.Back)
+                return@onPreviewKeyEvent false
+            activity = SystemClock.elapsedRealtime()
+            if (!shown) {
+                shown = true
+                true
+            } else false
+        }
+    ) {
+        if (!shown) {
+            Box(Modifier.fillMaxSize().focusRequester(hiddenFocus).focusable())
+            return@Box
+        }
+        Box(
+            Modifier.fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.Black.copy(alpha = .65f),
+                            Color.Transparent,
+                            Color.Transparent,
+                            Color.Black.copy(alpha = .8f),
+                        )
+                    )
+                )
+        ) {
+            Column(
+                Modifier.align(Alignment.TopStart)
+                    .padding(start = 48.dp, end = 300.dp, top = 32.dp),
+            ) {
+                Text(
+                    host.currentMainTitle(),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val episodeSubtitle = host.currentEpisodeSubtitle()
+                if (episodeSubtitle.isNotBlank()) {
+                    Text(
+                        episodeSubtitle,
+                        color = Color.White.copy(alpha = 0.82f),
+                        fontWeight = FontWeight.Normal,
+                        fontSize = 14.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Row(
+                Modifier.align(Alignment.Center),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (host.hasPrevious()) {
+                    TvPlaybackButton(
+                        Icons.Filled.SkipPrevious,
+                        host.tr("Vorherige Folge", "Previous episode"),
+                    ) {
+                        host.previous()
+                    }
+                } else {
+                    Spacer(Modifier.size(48.dp))
+                }
+                TvPlaybackButton(
+                    Icons.Filled.Replay10,
+                    host.tr("10 Sekunden zurück", "Back 10 seconds"),
+                ) {
+                    seek(-10000)
+                }
+                TvPlaybackButton(
+                    if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    if (isPlaying) host.tr("Pausieren", "Pause") else host.tr("Abspielen", "Play"),
+                    Modifier.focusRequester(playFocus),
+                    large = true,
+                ) {
+                    if (isPlaying) player?.pause() else player?.play()
+                }
+                TvPlaybackButton(
+                    Icons.Filled.Forward10,
+                    host.tr("10 Sekunden vor", "Forward 10 seconds"),
+                ) {
+                    seek(10000)
+                }
+                if (host.hasNext()) {
+                    TvPlaybackButton(
+                        Icons.Filled.SkipNext,
+                        host.tr("Nächste Folge", "Next episode"),
+                    ) {
+                        host.next()
+                    }
+                } else if (host.retryNavigation()) {
+                    TvPlaybackButton(Icons.Filled.Refresh, host.tr("Erneut versuchen", "Retry")) {
+                        host.next()
+                    }
+                } else {
+                    Spacer(Modifier.size(48.dp))
+                }
+            }
+            Row(
+                Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+            ) {
+                TvPlaybackButton(
+                    Icons.Outlined.AspectRatio,
+                    host.tr("Bildformat", "Aspect ratio"),
+                    action = host::toggleResize,
+                )
+                TvPlaybackButton(
+                    Icons.Outlined.Settings,
+                    host.tr("Videoqualität", "Video quality"),
+                    action = host::chooseQuality,
+                )
+                TvPlaybackButton(
+                    Icons.Outlined.Audiotrack,
+                    host.tr("Sprache", "Language"),
+                    action = host::chooseSource,
+                )
+            }
+            Column(
+                Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(start = 48.dp, end = 48.dp, bottom = 36.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth()
+                        .height(20.dp)
+                        .tvFocus(CircleShape)
+                        .onPreviewKeyEvent {
+                            if (duration <= 0L || it.type != KeyEventType.KeyDown) false
+                            else when (it.key) {
+                                Key.DirectionLeft -> {
+                                    seek(-10000)
+                                    true
+                                }
+                                Key.DirectionRight -> {
+                                    seek(10000)
+                                    true
+                                }
+                                else -> false
+                            }
+                        }
+                        .focusable(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    LinearProgressIndicator(
+                        progress = {
+                            if (duration == 0L) 0f else (position.toFloat() / duration).coerceIn(0f, 1f)
+                        },
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(4.dp),
+                        color = Ocean,
+                        trackColor = Muted,
+                    )
+                }
+                Text("${tvTime(position)} / ${tvTime(duration)}", fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TvPlaybackButton(
+    icon: ImageVector,
+    label: String,
+    modifier: Modifier = Modifier,
+    large: Boolean = false,
+    action: () -> Unit,
+) {
+    var focused by remember { mutableStateOf(false) }
+    Box(
+        modifier
+            .size(if (large) 64.dp else 48.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .background(Color.White.copy(alpha = if (focused) .25f else .10f), CircleShape)
+            .tvFocus(CircleShape)
+            .tvFocusAction(action),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, label, tint = TvLight, modifier = Modifier.size(if (large) 42.dp else 26.dp))
+    }
+}
+
+private fun tvTime(ms: Long): String {
+    val seconds = ms / 1000
+    return if (seconds >= 3600)
+        String.format(Locale.ROOT, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+    else String.format(Locale.ROOT, "%02d:%02d", seconds / 60, seconds % 60)
+}
