@@ -1,4 +1,4 @@
-<img width="1920" height="1080" alt="CINEKANO-Intro" src="https://github.com/user-attachments/assets/cfcbdab2-89fc-426c-8a87-7eaf456a22e2" />
+<img width="1200" height="400" alt="CINEKANO-README" src="https://github.com/user-attachments/assets/cab7a7d6-a9b3-457d-8764-1cbef1dbb400" />
 
 <h1 align="center">CINEKANO</h1>
 <p align="center"><strong>Anime, Filme und Serien für Android, Android TV und Fire TV.</strong><br>
