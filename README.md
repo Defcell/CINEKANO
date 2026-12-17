@@ -105,4 +105,4 @@ AniWorld war das Vorgängerprojekt. Wenn du weiterhin die reine AniWorld-App nut
 | Android-Smartphone, ARM32 | [AniWorld-Android-armeabi-v7a.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-Android-armeabi-v7a.apk) |
 | Android-Smartphone, ARM64 | [AniWorld-Android-arm64-v8a.apk](https://github.com/Defcell/CINEKANO/releases/download/v1.0.4/AniWorld-Android-arm64-v8a.apk) |
 
-[Alle Dateien zu 1.0.4](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.4) · [1.0.3](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.3) · [1.0.2](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.2)
+Alle Dateien zu [1.0.4](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.4) · [1.0.3](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.3) · [1.0.2](https://github.com/Defcell/CINEKANO/releases/tag/v1.0.2)
