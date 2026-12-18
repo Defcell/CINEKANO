@@ -251,6 +251,15 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var videoQuality by mutableIntStateOf(prefs().getInt("videoHeight", 0))
         private set
 
+    // TV: the cards next to the selected title lean towards it.
+    var coverTilt by mutableStateOf(prefs().getBoolean("coverTilt", true))
+        private set
+
+    fun changeCoverTilt(on: Boolean) {
+        coverTilt = on
+        prefs().edit().putBoolean("coverTilt", on).apply()
+    }
+
     fun setVideoDefaults(language: String = preferredTrack, height: Int = videoQuality) {
         preferredTrack = language
         videoQuality = height
@@ -653,6 +662,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         site.language(if (en) "en" else "de")
         preferredTrack = prefs(profileId).getString("videoLanguage", "de") ?: "de"
         videoQuality = prefs(profileId).getInt("videoHeight", 0)
+        coverTilt = prefs(profileId).getBoolean("coverTilt", true)
         homeCollectionRevision++
 
         communityModels.clear()

@@ -299,6 +299,16 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
             m.phoneBrand.ordinal,
         ) { index -> m.changePhoneBrand(themes[index]) }
     }
+    if (tvUi) {
+        val tiltTitle = m.tr("Karten neigen", "Tilt cards")
+        val tiltChoices = listOf(m.tr("An", "On"), m.tr("Aus", "Off"))
+        val tiltIndex = if (m.coverTilt) 0 else 1
+        Tile(tiltTitle, tiltChoices[tiltIndex], "settings") {
+            m.dialog = PhoneDialog.Choices(tiltTitle, tiltChoices, tiltIndex) { index ->
+                m.changeCoverTilt(index == 0)
+            }
+        }
+    }
     Tile(m.tr("Sprache", "Language"), if (m.en) "English" else "German", "account") {
         m.dialog =
             PhoneDialog.Choices(
