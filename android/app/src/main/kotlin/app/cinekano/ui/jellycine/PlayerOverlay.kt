@@ -223,8 +223,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                         Icon(
                             imageVector = Icons.Outlined.AspectRatio,
                             contentDescription =
-                                if (host.cropped()) tr("Einpassen", "Fit")
-                                else tr("Füllen", "Fill"),
+                                host.resizeModeLabel((host.resizeModeIndex() + 1) % 3),
                             tint = Turquoise,
                             modifier = Modifier.size(24.dp),
                         )
