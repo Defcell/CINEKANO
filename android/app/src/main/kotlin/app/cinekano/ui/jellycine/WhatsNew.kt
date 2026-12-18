@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 34
+    private const val release = 37
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
@@ -75,21 +75,16 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
             Modifier.heightIn(max = if (tv) 210.dp else 300.dp).verticalScroll(scroll).testTag("news-list"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            NewsSection(
-                "TV navigation",
-                "Back returns to the previous screen and restores focus to its last control.",
-                "Press OK to open the keyboard in profile and collection fields. TV collection lists show two columns.",
-            )
-            NewsSection(
-                "Playback and titles",
-                "Pick episodes from a season dialog on the title page.",
-                "Continue watching uses a locally saved video frame when one is available.",
-                "Title pages show matching artwork and title graphics when available.",
-            )
-            NewsSection(
-                "Collections",
-                "Create local collections for anime, series and films, and pin them to the relevant home screen.",
-            )
+            if (tv) {
+                NewsSection(
+                    "TV hotfix",
+                    "Remote Play/Pause controls playback directly. Back hides the controls before leaving the player.",
+                    "Title pages open with Play or Resume focused when playback is available.",
+                    "Turn off Tilt cards in Settings for all rows and grids in the current profile.",
+                )
+            } else {
+                NewsSection("Hotfix", "This release includes fixes for the TV edition.")
+            }
         }
     }
 }

@@ -2,6 +2,7 @@
 package app.cinekano
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -75,8 +76,25 @@ internal fun TvPlayerControls(host: PlayerActivity) {
             if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
         }
     }
+    BackHandler(enabled = shown && !pickerOpen) { shown = false }
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent {
+            if (pickerOpen) return@onPreviewKeyEvent false
+            if (it.key == Key.MediaPlayPause || it.key == Key.MediaPlay || it.key == Key.MediaPause) {
+                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
+                    host.engine()?.let { engine ->
+                        when (it.key) {
+                            Key.MediaPlay -> engine.play()
+                            Key.MediaPause -> engine.pause()
+                            else -> if (engine.playWhenReady) engine.pause() else engine.play()
+                        }
+                    }
+                    activity = SystemClock.elapsedRealtime()
+                    now = activity
+                    shown = true
+                }
+                return@onPreviewKeyEvent true
+            }
             if (it.type != KeyEventType.KeyDown || it.key == Key.Back)
                 return@onPreviewKeyEvent false
             activity = SystemClock.elapsedRealtime()
