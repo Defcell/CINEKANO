@@ -352,7 +352,7 @@ internal fun TitelEintrag(
     val meta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
     val name = catalogueDisplayTitle(m, item)
     val active = !tv || selection.focusedIndex >= 0 || selection.opening != null
-    val tilt = if (!tv || !active) Offset.Zero
+    val tilt = if (!tv || !active || !m.coverTilt) Offset.Zero
         else if (columns == 0) neigungZur(selected - i)
         else neigungZur(selected % columns - i % columns, selected / columns - i / columns)
     AnimierteTitelKarte(
