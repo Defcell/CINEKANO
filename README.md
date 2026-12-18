@@ -23,21 +23,19 @@ Browse catalogs, manage lists and play videos.</p>
 
 ## Screenshots
 
-<p align="center">
-  <img alt="Phone home screen" src="docs/screenshots/phone-home.png" width="210">
-  <img alt="Title details on a phone" src="docs/screenshots/phone-details.png" width="210">
-  <img alt="Search and genre filters on a phone" src="docs/screenshots/phone-search.png" width="210">
-</p>
+### 📱 Android phones
 
-<p align="center">
-  <img alt="TV home screen" src="docs/screenshots/tv-home.png" width="430">
-  <img alt="Title details on TV" src="docs/screenshots/tv-details.png" width="430">
-</p>
+| Home | Title details | Search and genres |
+| :---: | :---: | :---: |
+| <img alt="Phone home screen" src="docs/screenshots/phone-home.png" width="210" /> | <img alt="Title details on a phone" src="docs/screenshots/phone-details.png" width="210" /> | <img alt="Search and genre filters on a phone" src="docs/screenshots/phone-search.png" width="210" /> |
 
-<p align="center">
-  <img alt="Full-screen playback controls on TV" src="docs/screenshots/tv-player.png" width="430">
-  <img alt="Search and genre filters on TV" src="docs/screenshots/tv-search.png" width="430">
-</p>
+### 📺 Android TV & Fire TV
+
+| Home | **Title details** |
+| :---: | :---: |
+| <img alt="TV home screen" src="docs/screenshots/tv-home.png" width="430" /> | <img alt="Title details on TV" src="docs/screenshots/tv-details.png" width="430" /> |
+| **Full-screen player** | **Search and genres** |
+| <img alt="Full-screen playback controls on TV" src="docs/screenshots/tv-player.png" width="430" /> | <img alt="Search and genre filters on TV" src="docs/screenshots/tv-search.png" width="430" /> |
 
 ## Downloads
 
