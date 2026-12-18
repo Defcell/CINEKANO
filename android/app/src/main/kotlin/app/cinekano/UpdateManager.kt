@@ -290,12 +290,15 @@ internal class UpdateManager(private val activity: Activity) {
         }
     }
 
+    @Suppress("DEPRECATION")
     @Throws(Exception::class)
     private fun validateApk(file: File, c: Candidate?) {
         if (c == null) throw IOException("Update fehlt.")
         val pm = activity.packageManager
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else PackageManager.GET_SIGNATURES
-        val apk = pm.getPackageArchiveInfo(file.absolutePath, flags)
+        // Android 9 and 10 read the certificates of an archive only when GET_SIGNATURES is set,
+        // otherwise signingInfo stays null and every update is rejected (Fire OS 7, Android TV 9/10).
+        val apk = pm.getPackageArchiveInfo(file.absolutePath, flags or PackageManager.GET_SIGNATURES)
         val own = pm.getPackageInfo(activity.packageName, flags)
         if (apk == null || activity.packageName != apk.packageName) {
             throw IOException("Das Update gehört zu einer anderen App.")
