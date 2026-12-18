@@ -345,8 +345,8 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
                                         color = Color.White,
                                         fontSize = 15.sp,
                                         fontWeight = if (pinned) FontWeight.SemiBold else FontWeight.Medium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        maxLines = if (tv) 1 else Int.MAX_VALUE,
+                                        overflow = if (tv) TextOverflow.Ellipsis else TextOverflow.Clip,
                                     )
                                     Text(
                                         text =
@@ -363,8 +363,8 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
                                             },
                                         fontSize = 12.sp,
                                         color = if (pinned) Ocean else Muted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                        maxLines = if (tv) 1 else Int.MAX_VALUE,
+                                        overflow = if (tv) TextOverflow.Ellipsis else TextOverflow.Clip,
                                     )
                                 }
                                 Icon(

@@ -102,8 +102,8 @@ internal fun ModernCollectionPickerDialog(
                             color = if (checked) Color.White else Color.White.copy(alpha = 0.88f),
                             fontSize = 15.sp,
                             fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = if (tv) 1 else Int.MAX_VALUE,
+                            overflow = if (tv) TextOverflow.Ellipsis else TextOverflow.Clip,
                             modifier = Modifier.weight(1f),
                         )
                         Icon(

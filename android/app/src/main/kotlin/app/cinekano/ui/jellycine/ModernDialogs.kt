@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
@@ -31,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,7 +69,7 @@ internal fun CinekanoDialogShell(
             shadowElevation = 18.dp,
         ) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(if (tv) 14.dp else 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(if (tv) 14.dp else 16.dp),
                 verticalArrangement = Arrangement.spacedBy(if (tv) 10.dp else 16.dp),
             ) {
                 Row(
@@ -79,7 +79,7 @@ internal fun CinekanoDialogShell(
                 ) {
                     Box(
                         modifier =
-                            Modifier.size(42.dp)
+                            Modifier.size(if (tv) 42.dp else 36.dp)
                                 .background(iconTint.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -94,39 +94,24 @@ internal fun CinekanoDialogShell(
                         Text(
                             text = title,
                             color = Color.White,
-                            fontSize = if (tv) 17.sp else 19.sp,
+                            fontSize = if (tv) 17.sp else 18.sp,
+                            lineHeight = 23.sp,
                             fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
                         )
                         if (!subtitle.isNullOrBlank()) {
                             Text(
                                 text = subtitle,
                                 color = Muted,
                                 fontSize = 12.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                                lineHeight = 17.sp,
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
                     }
-                    if (headerAction != null) headerAction()
-                    else if (dismissible) {
-                        IconButton(
-                            onClick = onDismiss,
-                            modifier = Modifier.tvFocus(CircleShape),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = "Close",
-                                tint = Muted,
-                                modifier = Modifier.size(20.dp),
-                            )
-                        }
-                    }
+                    headerAction?.invoke()
                 }
 
-                Column(modifier = Modifier.fillMaxWidth(), content = content)
+                Column(modifier = Modifier.fillMaxWidth().weight(1f, fill = false), content = content)
 
                 if (buttons != null) Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -158,15 +143,14 @@ internal fun RowScope.ModernDialogPrimaryButton(
                 disabledContainerColor = Color.White.copy(alpha = 0.08f),
                 disabledContentColor = Color.White.copy(alpha = 0.35f),
             ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = if (tvUi) 16.dp else 10.dp, vertical = 12.dp),
         modifier = modifier.weight(1f).heightIn(min = 48.dp).tvFocus(shape),
     ) {
         Text(
             text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -189,15 +173,14 @@ internal fun RowScope.ModernDialogSecondaryButton(
                 containerColor = Color.White.copy(alpha = 0.04f),
                 contentColor = Color.White.copy(alpha = 0.9f),
             ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = if (tvUi) 16.dp else 10.dp, vertical = 12.dp),
         modifier = modifier.weight(1f).heightIn(min = 48.dp).tvFocus(shape),
     ) {
         Text(
             text = label,
             fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -213,14 +196,14 @@ internal fun ModernPhoneDialogs(m: PhoneModel, play: PlayEpisode) {
         is PhoneDialog.CollectionPicker -> ModernCollectionPickerDialog(m, dialog) { m.dialog = null }
         is PhoneDialog.EditCollection -> ModernEditCollectionDialog(m, dialog, m::dismissCollectionEditor)
         is PhoneDialog.HomeCollectionPicker -> {
-            val title =
-                m.tr(
-                    if (dialog.catalog == "anime") "Anime-Sammlungen" else "Serien-Sammlungen",
-                    if (dialog.catalog == "anime") "Anime collections" else "Series collections",
-                )
+            val title = when (dialog.catalog) {
+                "anime" -> m.tr("Sammlungen für Anime", "Anime collections")
+                "series" -> m.tr("Sammlungen für Serien", "Series collections")
+                else -> m.tr("Sammlungen für Filme", "Movie collections")
+            }
             val subtitle =
                 m.tr(
-                    "Tippe auf eine Sammlung, um sie auf der Startseite anzuzeigen oder auszublenden.",
+                    "Tippe auf eine Sammlung, um sie auf der Startseite ein- oder auszublenden.",
                     "Tap a collection to show or hide it on your home screen.",
                 )
             CinekanoDialogShell(
@@ -295,6 +278,7 @@ private fun ModernConfirmDialog(
             color = Color.White.copy(alpha = 0.88f),
             fontSize = 14.sp,
             lineHeight = 20.sp,
+            modifier = Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()),
         )
     }
 }
@@ -386,8 +370,8 @@ private fun ModernChoicesDialog(
                             color = if (selected) Color.White else Color.White.copy(alpha = 0.88f),
                             fontSize = 15.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            maxLines = if (tv) 1 else Int.MAX_VALUE,
+                            overflow = if (tv) TextOverflow.Ellipsis else TextOverflow.Clip,
                             modifier = Modifier.weight(1f),
                         )
                         Icon(
