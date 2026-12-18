@@ -537,6 +537,7 @@ internal class UpdateManager(private val activity: Activity) {
                     Text(
                         text =
                             if (en && !state.duringDownload) "Could not check for updates right now."
+                            else if (en) "The update could not be downloaded or installed. Please try again."
                             else state.message,
                         color = Color.White.copy(alpha = 0.88f),
                         fontSize = 14.sp,
