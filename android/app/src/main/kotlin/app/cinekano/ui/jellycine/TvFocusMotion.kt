@@ -5,6 +5,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -177,4 +182,39 @@ private fun Modifier.tvFocusMotion(shape: Shape): Modifier = composed {
                 if (highlight > 0f) drawOutline(outline, accent, alpha = highlight * .32f)
             }
         }
+}
+
+internal val TvVerticalSpring = spring<Float>(dampingRatio = .8f, stiffness = 110f)
+
+@OptIn(ExperimentalFoundationApi::class)
+internal object TvShelfHorizontalScrollSpec : BringIntoViewSpec
+
+@OptIn(ExperimentalFoundationApi::class)
+internal object TvTitleScrollSpec : BringIntoViewSpec {
+    @Suppress("OVERRIDE_DEPRECATION")
+    override val scrollAnimationSpec: AnimationSpec<Float> = TvVerticalSpring
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        offset - (containerSize * .28f).coerceIn(0f, (containerSize - size).coerceAtLeast(0f))
+}
+
+internal fun Modifier.tvTitleRow(onUp: (() -> Unit)? = null): Modifier = composed {
+    if (!tvUi) return@composed this
+    var focused by remember { mutableStateOf(false) }
+    val opacity by animateFloatAsState(
+        targetValue = if (focused) 1f else .72f,
+        animationSpec = TvVerticalSpring,
+        label = "tv-row-opacity",
+    )
+    onFocusChanged { focused = it.hasFocus }
+        .onPreviewKeyEvent {
+            if (onUp == null || it.key != Key.DirectionUp || it.type != KeyEventType.KeyDown) {
+                false
+            } else {
+                onUp()
+                true
+            }
+        }
+        .focusGroup()
+        .graphicsLayer { alpha = opacity }
 }

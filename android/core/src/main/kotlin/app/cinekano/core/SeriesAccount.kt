@@ -140,6 +140,91 @@ class SeriesAccount(private val transport: HttpTransport = HttpTransport()) {
         return readAccountPage("/account/collections/$id", next)
     }
 
+    private fun collectionSeries(anime: Models.Anime): Pair<String, Long> {
+        val path = URI.create(ContentIds.rootUrl(anime.url)).path
+        if (!Regex("/serie/[^/]+/?").matches(path.orEmpty())) throw IOException("Invalid series.")
+        val response = accountRequest(activeOrigin(), path)
+        val document = Jsoup.parse(response.body, response.url)
+        val id = document.select("[data-series-id], [action]").firstNotNullOfOrNull { element ->
+            element.attr("data-series-id").toLongOrNull()?.takeIf { it > 0 }
+                ?: Regex("/series/(\\d+)/(?:favorite|watch-later)/toggle")
+                    .find(element.attr("action"))?.groupValues?.get(1)?.toLongOrNull()
+        } ?: anime.seriesId.takeIf { it > 0 } ?: throw IOException("Series identifier unavailable.")
+        return path to id
+    }
+
+    private fun selectedCollections(id: Long): Set<Long> {
+        val response = accountRequest(activeOrigin(), "/api/collections/for-series/$id")
+        return try {
+            JsonParser.parseString(response.body).asJsonObject.getAsJsonArray("collection_ids")
+                ?.map { it.asLong }?.toSet() ?: throw IOException("Collection selection unavailable.")
+        } catch (_: RuntimeException) {
+            throw IOException("Collection selection unavailable.")
+        }
+    }
+
+    @Synchronized
+    fun collectionsFor(anime: Models.Anime): Set<Long> = selectedCollections(collectionSeries(anime).second)
+
+    @Synchronized
+    fun setCollection(anime: Models.Anime, collectionId: Long? = null, on: Boolean = true, newTitle: String? = null) {
+        val (path, id) = collectionSeries(anime)
+        val host = activeOrigin()
+        val token = SiteParser.csrf(accountRequest(host, path).body).takeIf { it.isNotBlank() }
+            ?: throw IOException("Account token unavailable.")
+        val current = selectedCollections(id)
+        val selected = when {
+            collectionId == null -> current
+            on -> current + collectionId
+            else -> current - collectionId
+        }
+        val payload = JsonObject().apply {
+            addProperty("series_id", id)
+            add("collection_ids", JsonArray().apply { selected.forEach { add(it) } })
+            newTitle?.let { addProperty("new_title", it) }
+        }
+        val response = request(host, "/api/collections/attach", jar, payload.toString(), path, ajax = true, jsonToken = token)
+        val result = runCatching { JsonParser.parseString(response.body).asJsonObject }.getOrNull()
+        if (response.status !in 200..299 || result?.get("ok")?.asBoolean != true ||
+            (newTitle != null && result?.get("created")?.asLong?.let { it > 0 } != true)
+        ) throw IOException("The collection change could not be confirmed.")
+    }
+
+    @Synchronized
+    fun createCollection(title: String, description: String) {
+        val host = activeOrigin()
+        val management = "/account/collections"
+        val response = accountRequest(host, management)
+        val page = Jsoup.parse(response.body, response.url)
+        val editor = page.select("form[method=post]").firstOrNull {
+            it.selectFirst("input[name=title]") != null && it.selectFirst("input[name=_token]") != null
+        }
+        val form = editor ?: page.select("a[href]").firstOrNull {
+            URI.create(it.absUrl("href")).let { url ->
+                url.scheme == "https" && url.host == URI.create(host).host && url.path == "$management/create"
+            }
+        }?.let {
+            val create = accountRequest(host, "$management/create")
+            Jsoup.parse(create.body, create.url).select("form[method=post]").firstOrNull { candidate ->
+                candidate.selectFirst("input[name=title]") != null && candidate.selectFirst("input[name=_token]") != null
+            }
+        } ?: throw IOException("The series provider did not expose a compatible collection form.")
+        val action = URI.create(form.absUrl("action"))
+        if (action.scheme != "https" || action.host != URI.create(host).host ||
+            action.port !in listOf(-1, 443) || action.userInfo != null ||
+            action.path !in listOf(management, "$management/create", "/collections")
+        ) throw IOException("Unexpected collection form.")
+        val token = form.selectFirst("input[name=_token]")!!.`val`()
+        if (token.isBlank()) throw IOException("Account token unavailable.")
+        val existing = collections().map { it.id }.toSet()
+        val result = request(host, action.path, jar,
+            "_token=${encode(token)}&title=${encode(title)}&description=${encode(description)}",
+            management)
+        if (result.status !in 200..299 || collections().none { it.id !in existing && it.title == title }) {
+            throw IOException("The new collection could not be confirmed. Refresh the list before trying again.")
+        }
+    }
+
     @Synchronized
     fun membership(anime: Models.Anime): Models.Membership = Models.Membership(
         contains("watchlist", anime),
@@ -226,6 +311,7 @@ class SeriesAccount(private val transport: HttpTransport = HttpTransport()) {
         form: String? = null,
         referer: String = path,
         ajax: Boolean = false,
+        jsonToken: String? = null,
     ): HttpTransport.Response {
         val base = URI.create(host)
         var url = base.resolve(path)
@@ -236,7 +322,8 @@ class SeriesAccount(private val transport: HttpTransport = HttpTransport()) {
             ) throw IOException("Unexpected account redirect.")
             val headers = buildMap {
                 if (body != null) {
-                    put("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+                    put("Content-Type", if (jsonToken == null) "application/x-www-form-urlencoded; charset=UTF-8" else "application/json")
+                    if (jsonToken != null) put("X-CSRF-TOKEN", jsonToken)
                     put("Origin", host)
                     put("Referer", "$host$referer")
                 }

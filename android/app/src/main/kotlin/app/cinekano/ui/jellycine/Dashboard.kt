@@ -1,6 +1,10 @@
 // Adapted from JellyCine phone (sureshfizzy, 2fe695b), GPL-3.0. CINEKANO data bindings.
 package app.cinekano
 
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -26,8 +30,13 @@ import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -67,6 +76,12 @@ private val plainShelfTitle =
         RegexOption.IGNORE_CASE,
     )
 
+@OptIn(ExperimentalFoundationApi::class)
+private object TvHeroScrollSpec : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = false) {
     val state = rememberLazyListState()
@@ -78,152 +93,208 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
         } else {
             0.dp
         }
-    LazyColumn(
-        Modifier.fillMaxSize().testTag("phone-content"),
-        state = state,
-        contentPadding = PaddingValues(top = topPadding, bottom = if (tvUi) 24.dp else 116.dp),
-    ) {
-        if (discover) {
-            item {
-                if (tvUi) CompactProfileHeader(m, m.tr("Entdecken", "Discover"))
-                else CompactPageHeader(title = m.tr("Entdecken", "Discover"), includeStatusBarsPadding = false)
-            }
-            item { DiscoverFeedPills(m, m.feed, m::selectFeed) }
-        } else {
-            item {
-                if (tvUi) TvFeatureTab(m, data?.featured.orEmpty()) {
-                    if (state.firstVisibleItemIndex != 0 || state.firstVisibleItemScrollOffset != 0) {
-                        scope.launch { state.scrollToItem(0) }
-                    }
-                }
-                else {
-                    FeatureTab(m, data?.featured.orEmpty()) {
-                        state.firstVisibleItemScrollOffset.toFloat()
-                    }
+    val tv = tvUi
+    val detailsFocus = remember { FocusRequester() }
+    var heroFocused by remember { mutableStateOf(false) }
+    val featured = data?.featured.orEmpty()
+    val collections = if (!discover && data != null) homeCollectionShelves(m) else emptyList()
+    val revision = m.revision
+    val hasContinueEntries = remember(m, m.media, m.activeProfileId, discover, revision) {
+        !discover && m.continueEntries().isNotEmpty()
+    }
+    val scrollSpec = when {
+        !tv -> LocalBringIntoViewSpec.current
+        heroFocused -> TvHeroScrollSpec
+        else -> TvTitleScrollSpec
+    }
+    val returnToDetails: (() -> Unit)? = if (tv && !discover && featured.isNotEmpty()) {
+        {
+            if (state.layoutInfo.visibleItemsInfo.any { it.index == 0 }) {
+                detailsFocus.requestFocus()
+            } else {
+                scope.launch {
+                    state.animateScrollToItem(0)
+                    androidx.compose.runtime.withFrameNanos { }
+                    detailsFocus.requestFocus()
                 }
             }
         }
-        when {
-            m.busy && m.route != "detail" && data == null -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
-            m.failure != null && m.route != "detail" ->
+    } else null
+    CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
+        LazyColumn(
+            Modifier.fillMaxSize().testTag("phone-content"),
+            state = state,
+            contentPadding = PaddingValues(top = topPadding, bottom = if (tvUi) 24.dp else 116.dp),
+        ) {
+            if (discover) {
                 item {
-                    PagePadding {
-                        Text(m.failure!!)
-                        Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
+                    if (tvUi) CompactProfileHeader(m, m.tr("Entdecken", "Discover"))
+                    else CompactPageHeader(title = m.tr("Entdecken", "Discover"), includeStatusBarsPadding = false)
+                }
+                item { DiscoverFeedPills(m, m.feed, m::selectFeed) }
+            } else {
+                item {
+                    if (tv) TvFeatureTab(m, featured, detailsFocus) { focused ->
+                        heroFocused = focused
+                        if (focused) scope.launch {
+                            val hero = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
+                            if (hero == null) state.animateScrollToItem(0)
+                            else if (hero.offset != 0) state.animateScrollBy(hero.offset.toFloat(), TvVerticalSpring)
+                        }
+                    }
+                    else {
+                        FeatureTab(m, data?.featured.orEmpty()) {
+                            state.firstVisibleItemScrollOffset.toFloat()
+                        }
                     }
                 }
-            discover && m.feed == "watched" -> {
-                val localEntries = m.continueEntries()
-                if (localEntries.isNotEmpty()) {
-                    item { PagePadding { ContinueCards(m, play) } }
-                }
-                if (m.historyLoading) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
-                else if (m.historyError)
+            }
+            when {
+                m.busy && m.route != "detail" && data == null -> item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                m.failure != null && m.route != "detail" ->
                     item {
                         PagePadding {
-                            Text(m.tr("Verlauf gerade nicht erreichbar.", "History unavailable."))
+                            Text(m.failure!!)
+                            Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
                         }
                     }
-                else if (m.accountActive && m.history.isNotEmpty()) TitelRaster(m.history, m)
-                else if (localEntries.isEmpty())
-                    item {
-                        PagePadding { Text(m.tr("Noch keine Wiedergaben", "No playback history")) }
+                discover && m.feed == "watched" -> {
+                    val localEntries = m.continueEntries()
+                    if (localEntries.isNotEmpty()) {
+                        item { PagePadding { ContinueCards(m, play) } }
                     }
-            }
-            discover && (m.media == "anime" || m.media == "series") -> {
-                discoverCalendar(m, play)
-            }
-            data != null -> {
-                if (m.media == "anime" && m.site.homeStale()) {
-                    item {
-                        PagePadding {
-                            Text(
-                                m.tr(
-                                    "Aktualisieren fehlgeschlagen · Letzter geladener Stand",
-                                    "Refresh failed · Showing previously loaded data",
-                                ),
-                                color = Muted,
-                                fontSize = 12.sp,
-                            )
+                    if (m.historyLoading) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
+                    else if (m.historyError)
+                        item {
+                            PagePadding {
+                                Text(m.tr("Verlauf gerade nicht erreichbar.", "History unavailable."))
+                            }
                         }
-                    }
+                    else if (m.accountActive && m.history.isNotEmpty()) TitelRaster(m.history, m)
+                    else if (localEntries.isEmpty())
+                        item {
+                            PagePadding { Text(m.tr("Noch keine Wiedergaben", "No playback history")) }
+                        }
                 }
-
-                if (!discover) {
-                    item { PagePadding { ContinueCards(m, play) } }
-                    if (m.media == "series" && m.seriesSignedIn && m.history.isNotEmpty()) {
-                        item {
-                            FavoriteSection(
-                                m = m,
-                                title = m.tr("Zuletzt gesehen", "Recently watched"),
-                                items = m.history,
-                            ) { m.openWatchedHistory("series") }
-                        }
-                    }
-                    if (m.homeWatchlist.isNotEmpty()) {
-                        val isLocal = !m.accountSignedInFor(m.media)
-                        item {
-                            FavoriteSection(
-                                m = m,
-                                title = "Watchlist",
-                                items = m.homeWatchlist,
-                                hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
-                                onItemLongClick = if (isLocal) {
-                                    { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) }
-                                } else null,
-                            ) {
-                                m.openLibrary("watchlist")
-                            }
-                        }
-                    }
-                    if (m.media != "movies" && m.homeSubscriptions.isNotEmpty()) {
-                        val isLocal = !m.accountSignedInFor(m.media)
-                        item {
-                            FavoriteSection(
-                                m = m,
-                                title = m.tr("Abos", "Subscriptions"),
-                                items = m.homeSubscriptions,
-                                hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
-                                onItemLongClick = if (isLocal) {
-                                    { anime -> m.removeLibraryItemWithConfirm(anime, follow = true) }
-                                } else null,
-                            ) {
-                                m.openLibrary("subscribed")
-                            }
-                        }
-                    }
-                    item { HomeCollectionShelves(m) }
+                discover && (m.media == "anime" || m.media == "series") -> {
+                    discoverCalendar(m, play)
                 }
-
-                data.shelves.forEachIndexed { index, shelf ->
-                    val rawTitle = shelf.title.trim()
-                    if (!hiddenHomeShelves.containsMatchIn(rawTitle)) {
-                        val isTrending = !discover && trendingShelfTitle.containsMatchIn(rawTitle)
-                        val name =
-                            when {
-                                trendingShelfTitle.containsMatchIn(rawTitle) ->
-                                    m.tr("Angesagt", "Trending")
-                                freshShelfTitle.containsMatchIn(rawTitle) ->
-                                    m.tr("Neu bei CINEKANO", "New on CINEKANO")
-                                else -> rawTitle.replace("AniWorld", "CINEKANO", ignoreCase = true)
-                            }
-                        if (isTrending) {
-                            item {
-                                TrendingSection(
-                                    m = m,
-                                    title = name,
-                                    items = shelf.items.take(if (m.media == "movies") 16 else 10),
+                data != null -> {
+                    if (m.media == "anime" && m.site.homeStale()) {
+                        item {
+                            PagePadding {
+                                Text(
+                                    m.tr(
+                                        "Aktualisieren fehlgeschlagen · Letzter geladener Stand",
+                                        "Refresh failed · Showing previously loaded data",
+                                    ),
+                                    color = Muted,
+                                    fontSize = 12.sp,
                                 )
                             }
-                        } else {
+                        }
+                    }
+
+                    var firstShelf = true
+                    fun nextShelfModifier(hasTitles: Boolean = true): Modifier {
+                        if (discover || !hasTitles) return Modifier
+                        val up = returnToDetails.takeIf { firstShelf }
+                        firstShelf = false
+                        return Modifier.tvTitleRow(up)
+                    }
+                    if (!discover) {
+                        if (hasContinueEntries) {
+                            val shelfModifier = nextShelfModifier()
+                            item { Box(shelfModifier) { PagePadding { ContinueCards(m, play) } } }
+                        }
+                        if (m.media == "series" && m.seriesSignedIn && m.history.isNotEmpty()) {
+                            val shelfModifier = nextShelfModifier()
                             item {
                                 FavoriteSection(
-                                    m,
-                                    name,
-                                    shelf.items,
-                                    showArrow = !plainShelfTitle.containsMatchIn(name),
+                                    m = m,
+                                    title = m.tr("Zuletzt gesehen", "Recently watched"),
+                                    items = m.history,
+                                    modifier = shelfModifier,
+                                ) { m.openWatchedHistory("series") }
+                            }
+                        }
+                        if (m.homeWatchlist.isNotEmpty()) {
+                            val isLocal = !m.accountSignedInFor(m.media)
+                            val shelfModifier = nextShelfModifier()
+                            item {
+                                FavoriteSection(
+                                    m = m,
+                                    title = "Watchlist",
+                                    items = m.homeWatchlist,
+                                    modifier = shelfModifier,
+                                    hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
+                                    onItemLongClick = if (isLocal) {
+                                        { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) }
+                                    } else null,
                                 ) {
-                                    m.showShelf(index, name)
+                                    m.openLibrary("watchlist")
+                                }
+                            }
+                        }
+                        if (m.media != "movies" && m.homeSubscriptions.isNotEmpty()) {
+                            val isLocal = !m.accountSignedInFor(m.media)
+                            val shelfModifier = nextShelfModifier()
+                            item {
+                                FavoriteSection(
+                                    m = m,
+                                    title = m.tr("Abos", "Subscriptions"),
+                                    items = m.homeSubscriptions,
+                                    modifier = shelfModifier,
+                                    hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
+                                    onItemLongClick = if (isLocal) {
+                                        { anime -> m.removeLibraryItemWithConfirm(anime, follow = true) }
+                                    } else null,
+                                ) {
+                                    m.openLibrary("subscribed")
+                                }
+                            }
+                        }
+                        collections.forEach { (title, titles) ->
+                            val shelfModifier = nextShelfModifier()
+                            item { FavoriteSection(m, title, titles, showArrow = false, modifier = shelfModifier) {} }
+                        }
+                    }
+
+                    val firstMovieShelf = data.shelves.indexOfFirst { it.items.isNotEmpty() && !hiddenHomeShelves.containsMatchIn(it.title.trim()) }
+                    data.shelves.forEachIndexed { index, shelf ->
+                        val rawTitle = shelf.title.trim()
+                        if (!hiddenHomeShelves.containsMatchIn(rawTitle)) {
+                            val isTrending = !discover && trendingShelfTitle.containsMatchIn(rawTitle)
+                            val name =
+                                when {
+                                    trendingShelfTitle.containsMatchIn(rawTitle) ->
+                                        m.tr("Angesagt", "Trending")
+                                    freshShelfTitle.containsMatchIn(rawTitle) ->
+                                        m.tr("Neu bei CINEKANO", "New on CINEKANO")
+                                    else -> rawTitle.replace("AniWorld", "CINEKANO", ignoreCase = true)
+                                }
+                            val shelfModifier = nextShelfModifier(shelf.items.isNotEmpty() || !plainShelfTitle.containsMatchIn(name))
+                            if (isTrending) {
+                                item {
+                                    TrendingSection(
+                                        m = m,
+                                        title = name,
+                                        items = shelf.items.take(if (m.media == "movies") 16 else 10),
+                                        modifier = shelfModifier,
+                                    )
+                                }
+                            } else {
+                                item {
+                                    FavoriteSection(
+                                        m,
+                                        name,
+                                        shelf.items,
+                                        showArrow = !plainShelfTitle.containsMatchIn(name),
+                                        modifier = shelfModifier,
+                                        tvEntry = "discover".takeIf { discover && m.media == "movies" && index == firstMovieShelf },
+                                    ) {
+                                        m.showShelf(index, name)
+                                    }
                                 }
                             }
                         }
@@ -234,6 +305,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
     @Suppress("UNUSED_VARIABLE")
@@ -259,89 +331,91 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
         )
     }
 
-    LazyRow(
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = if (tvUi) PaddingValues(horizontal = 6.dp, vertical = 6.dp) else PaddingValues(0.dp),
-    ) {
-        itemsIndexed(entries, key = { _, entry -> entry.series.ifBlank { entry.episode } }) { index, entry ->
-            val onClick = {
-                play(
-                    Episode(entry.title, entry.episode, "", ""),
-                    entry.series,
-                    entry.poster,
-                    entry.track.ifBlank { m.preferredTrack },
-                    entry.seriesTitle,
-                )
-            }
-            val onLongClick = {
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                m.removeContinueEntry(entry)
-            }
-            val itemName = m.displayTitle(entry.series, entry.seriesTitle.ifBlank { entry.title })
-            val numbers = Regex("/staffel-([0-9]+)/episode-([0-9]+)").find(entry.episode)
-            val label =
-                if (numbers != null) "S${numbers.groupValues[1]} · E${numbers.groupValues[2]}"
-                else if (m.media == "movies") m.tr("Film", "Movie") else entry.title
-            val metadataText = label + " · ${entry.position / 60000} min"
-            Column(modifier = Modifier.width(200.dp).height(180.dp)) {
-                ShelfImageCard(
-                    modifier = Modifier.width(200.dp).height(120.dp).testTag("continue_card"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                    motionIndex = index,
-                ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
-                        ContinueArtwork(m, entry)
-                        if (entry.duration > 0) {
-                            val progress =
-                                (entry.position.toFloat() / entry.duration).coerceIn(0f, 1f)
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier =
-                                    Modifier.fillMaxWidth()
-                                        .height(4.dp)
-                                        .align(Alignment.BottomCenter),
-                                color = Ocean,
-                                trackColor = Color.White.copy(alpha = 0.3f),
-                            )
+    CompositionLocalProvider(LocalBringIntoViewSpec provides TvShelfHorizontalScrollSpec) {
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = if (tvUi) PaddingValues(horizontal = 6.dp, vertical = 6.dp) else PaddingValues(0.dp),
+        ) {
+            itemsIndexed(entries, key = { _, entry -> entry.series.ifBlank { entry.episode } }) { index, entry ->
+                val onClick = {
+                    play(
+                        Episode(entry.title, entry.episode, "", ""),
+                        entry.series,
+                        entry.poster,
+                        entry.track.ifBlank { m.preferredTrack },
+                        entry.seriesTitle,
+                    )
+                }
+                val onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    m.removeContinueEntry(entry)
+                }
+                val itemName = m.displayTitle(entry.series, entry.seriesTitle.ifBlank { entry.title })
+                val numbers = Regex("/staffel-([0-9]+)/episode-([0-9]+)").find(entry.episode)
+                val label =
+                    if (numbers != null) "S${numbers.groupValues[1]} · E${numbers.groupValues[2]}"
+                    else if (m.media == "movies") m.tr("Film", "Movie") else entry.title
+                val metadataText = label + " · ${entry.position / 60000} min"
+                Column(modifier = Modifier.width(200.dp).height(180.dp)) {
+                    ShelfImageCard(
+                        modifier = Modifier.width(200.dp).height(120.dp).testTag("continue_card"),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                        motionIndex = index,
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            ContinueArtwork(m, entry)
+                            if (entry.duration > 0) {
+                                val progress =
+                                    (entry.position.toFloat() / entry.duration).coerceIn(0f, 1f)
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier =
+                                        Modifier.fillMaxWidth()
+                                            .height(4.dp)
+                                            .align(Alignment.BottomCenter),
+                                    color = Ocean,
+                                    trackColor = Color.White.copy(alpha = 0.3f),
+                                )
+                            }
                         }
                     }
-                }
 
-                Column(
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .height(60.dp)
-                            .padding(top = 8.dp, start = 4.dp, end = 4.dp),
-                    verticalArrangement = Arrangement.Top,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = itemName,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        lineHeight = 16.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    if (metadataText.isNotBlank()) {
+                    Column(
+                        modifier =
+                            Modifier.fillMaxWidth()
+                                .height(60.dp)
+                                .padding(top = 8.dp, start = 4.dp, end = 4.dp),
+                        verticalArrangement = Arrangement.Top,
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
                         Text(
-                            text = metadataText,
-                            color = Color.White.copy(alpha = 0.7f),
-                            fontSize = 12.sp,
+                            text = itemName,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            lineHeight = 16.sp,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Spacer(modifier = Modifier.height(4.dp))
+
+                        if (metadataText.isNotBlank()) {
+                            Text(
+                                text = metadataText,
+                                color = Color.White.copy(alpha = 0.7f),
+                                fontSize = 12.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
             }
@@ -354,10 +428,11 @@ internal fun TrendingSection(
     m: PhoneModel,
     title: String,
     items: List<Anime>,
+    modifier: Modifier = Modifier,
 ) {
     if (items.isEmpty()) return
     val topCount = if (m.media == "movies") 16 else 10
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -535,10 +610,12 @@ internal fun FavoriteSection(
     showArrow: Boolean = !tvUi,
     hint: String? = null,
     onItemLongClick: ((Anime) -> Unit)? = null,
+    tvEntry: String? = null,
+    modifier: Modifier = Modifier,
     onViewAllClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
+    Column(modifier = modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -573,7 +650,7 @@ internal fun FavoriteSection(
         }
 
         if (tvUi) {
-            TitelReihe(m, items, title, ranked = false, onItemLongClick = onItemLongClick)
+            TitelReihe(m, items, title, ranked = false, onItemLongClick = onItemLongClick, tvEntry = tvEntry)
         } else LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),

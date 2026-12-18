@@ -23,8 +23,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -78,8 +81,11 @@ internal fun HomeCollectionSettings(m: PhoneModel) {
     val animeFavorites = homeFavorites(m, "anime").orEmpty()
     val seriesFavorites = homeFavorites(m, "series").orEmpty()
     val movieFavorites = homeFavorites(m, "movies").orEmpty()
-    val animePinned = animeFavorites.count { m.homeCollectionPinned("anime", it.key) }
-    val seriesPinned = seriesFavorites.count { m.homeCollectionPinned("series", it.key) }
+    val catalogs = listOf(
+        Triple("anime", "Anime", animeFavorites),
+        Triple("series", m.tr("Serien", "Series"), seriesFavorites),
+        Triple("movies", m.tr("Filme", "Movies"), movieFavorites),
+    )
     Column(modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
         Text(
             text = m.tr("Sammlungen auf der Startseite", "Collections on home"),
@@ -87,31 +93,33 @@ internal fun HomeCollectionSettings(m: PhoneModel) {
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(bottom = 8.dp),
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            HomeCollectionCatalogButton(
-                label = "Anime",
-                pinnedCount = animePinned,
-                tag = "home_collections_anime_button",
-                modifier = Modifier.weight(1f),
-                onClick = { m.dialog = PhoneDialog.HomeCollectionPicker("anime") },
-            )
-            HomeCollectionCatalogButton(
-                label = m.tr("Serien", "Series"),
-                pinnedCount = seriesPinned,
-                tag = "home_collections_series_button",
-                modifier = Modifier.weight(1f),
-                onClick = { m.dialog = PhoneDialog.HomeCollectionPicker("series") },
-            )
-            HomeCollectionCatalogButton(
-                label = m.tr("Filme", "Movies"),
-                pinnedCount = movieFavorites.count { m.homeCollectionPinned("movies", it.key) },
-                tag = "home_collections_movies_button",
-                modifier = Modifier.weight(1f),
-                onClick = { m.dialog = PhoneDialog.HomeCollectionPicker("movies") },
-            )
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val labelStyle = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            val measurer = rememberTextMeasurer()
+            val labelWidth = with(LocalDensity.current) {
+                catalogs.maxOf { (_, label, _) -> measurer.measure(label, labelStyle, maxLines = 1).size.width }.toDp()
+            }
+            val stack = !tvUi && (maxWidth - 20.dp) / 3 < labelWidth + 24.dp
+            val buttons: @Composable (Modifier) -> Unit = { buttonModifier ->
+                catalogs.forEach { (catalog, label, favorites) ->
+                    HomeCollectionCatalogButton(
+                        label = label,
+                        pinnedCount = favorites.count { m.homeCollectionPinned(catalog, it.key) },
+                        tag = "home_collections_${catalog}_button",
+                        modifier = buttonModifier,
+                        onClick = { m.dialog = PhoneDialog.HomeCollectionPicker(catalog) },
+                    )
+                }
+            }
+            if (stack) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    buttons(Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    buttons(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -144,30 +152,26 @@ private fun HomeCollectionCatalogButton(
                     else Color.White.copy(alpha = 0.1f),
             ),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
+        val symbol: @Composable () -> Unit = {
             Box(
-                modifier =
-                    Modifier.size(30.dp)
-                        .background(Ocean.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
+                modifier = Modifier.size(30.dp)
+                    .background(Ocean.copy(alpha = 0.14f), RoundedCornerShape(9.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Glyph("library", Ocean, null, Modifier.size(16.dp))
             }
-            Spacer(Modifier.width(9.dp))
+        }
+        val name: @Composable () -> Unit = {
             Text(
                 text = label,
                 style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
                 fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
+        }
+        val count: @Composable () -> Unit = {
             if (pinnedCount > 0) {
-                Spacer(Modifier.width(7.dp))
                 Surface(
                     shape = RoundedCornerShape(50),
                     color = Ocean.copy(alpha = 0.18f),
@@ -180,6 +184,28 @@ private fun HomeCollectionCatalogButton(
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
+            }
+        }
+        val contentModifier = Modifier.fillMaxWidth().padding(12.dp)
+        if (tv) {
+            Row(
+                modifier = contentModifier,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            ) {
+                symbol()
+                name()
+                count()
+            }
+        } else {
+            Column(
+                modifier = contentModifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                symbol()
+                name()
+                count()
             }
         }
     }
@@ -359,12 +385,12 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
 }
 
 @Composable
-internal fun HomeCollectionShelves(m: PhoneModel) {
+internal fun homeCollectionShelves(m: PhoneModel): List<Pair<String, List<app.cinekano.core.Models.Anime>>> {
     val catalog = m.media
-    homeFavorites(m, catalog)
+    return homeFavorites(m, catalog)
         .orEmpty()
         .filter { m.homeCollectionPinned(catalog, it.key) }
-        .forEach { entry ->
+        .mapNotNull { entry ->
             key(catalog, entry.key, m.collectionListRevision) {
                 val titles by
                     produceState(emptyList(), entry) {
@@ -377,7 +403,7 @@ internal fun HomeCollectionShelves(m: PhoneModel) {
                                 emptyList()
                             }
                     }
-                if (titles.isNotEmpty()) FavoriteSection(m, entry.title, titles, showArrow = false) {}
+                if (titles.isEmpty()) null else entry.title to titles
             }
         }
 }

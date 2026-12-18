@@ -8,9 +8,12 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -47,6 +50,7 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
             m = m,
             title = "Watchlist",
             items = m.libraryItems,
+            tvEntry = "library",
             hint = holdHint,
             onItemLongClick = if (isLocal) {
                 { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) }
@@ -82,8 +86,11 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
     }
     item {
         PagePadding {
-            Tile(m.tr("Eigene Sammlungen", "My collections"), icon = "library") {
-                m.openLibrary("collections", localCollections = true)
+            val collectionsFocus = remember { FocusRequester() }
+            FocusTvEntry(m, "library", collectionsFocus, m.libraryItems.isEmpty() && !m.busy)
+            Tile(m.tr("Eigene Sammlungen", "My collections"), icon = "library",
+                modifier = Modifier.focusRequester(collectionsFocus)) {
+                m.openLibrary("collections")
             }
         }
     }
@@ -199,7 +206,23 @@ internal fun LazyListScope.listAll(m: PhoneModel, tvUiForCollections: Boolean = 
             if (m.canEditCollections) {
                 item {
                     PagePadding {
-                        Action(m.tr("Neue Sammlung", "New collection"), true) { m.editCollection(null) }
+                        val createFocus = remember { FocusRequester() }
+                        var restoreFocus by remember { mutableStateOf(false) }
+                        LaunchedEffect(m.dialog) {
+                            if (tvUiForCollections && restoreFocus && m.dialog == null) {
+                                withFrameNanos { }
+                                createFocus.requestFocus()
+                                restoreFocus = false
+                            }
+                        }
+                        RoundIcon(
+                            "plus",
+                            m.tr("Neue Sammlung", "New collection"),
+                            Modifier.align(Alignment.CenterHorizontally).focusRequester(createFocus),
+                        ) {
+                            restoreFocus = tvUiForCollections
+                            m.editCollection(null)
+                        }
                     }
                 }
             }
@@ -221,6 +244,7 @@ internal fun LazyListScope.listAll(m: PhoneModel, tvUiForCollections: Boolean = 
                             ) {
                                 Glyph("library", Ocean, null, Modifier.size(32.dp))
                                 Text(value.title, fontSize = 13.sp, textAlign = TextAlign.Center)
+                                Text(if (value.id < 0) m.tr("Lokal", "Local") else m.tr("Konto", "Account"), fontSize = 11.sp, color = Muted)
                                 Text(
                                     "${value.count} " + m.categoryTitle(m.media),
                                     fontSize = 11.sp,
@@ -300,12 +324,14 @@ internal fun LazyListScope.collection(m: PhoneModel) {
     item {
         PagePadding {
             Title(value.title, "")
-            if (!m.remoteSeriesCollections) {
+            if (value.id < 0 || m.accountActive) {
                 Action(
                     if (m.ownCollectionFavorite(value.id)) m.tr("Favorit entfernen", "Remove favorite")
                     else m.tr("Als Favorit speichern", "Save as favorite"),
                 ) { m.toggleOwnCollectionFavorite(value.id) }
-                Action(m.tr("Sammlung bearbeiten", "Edit collection")) { m.editCollection(value) }
+                if (value.id < 0 || m.accountAnime) {
+                    Action(m.tr("Sammlung bearbeiten", "Edit collection")) { m.editCollection(value) }
+                }
             }
         }
     }

@@ -9,8 +9,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -19,7 +22,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cinekano.core.ContentIds
+import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.Episode
+import app.cinekano.ui.jellycine.SettingsItem
+import app.cinekano.ui.jellycine.SettingsSection
+import java.net.URI
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -64,22 +71,80 @@ internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
     }
     items(m.notifications, key = { it.id }) { notice ->
         PagePadding {
-            Tile(
-                notice.title,
-                notice.episode.replace(Regex(".*?/staffel-(\\d+)/episode-(\\d+).*"), "S$1 · E$2"),
-                "play",
-            ) {
-                play(
-                    Episode(notice.title, notice.episode, "", ""),
-                    ContentIds.rootUrl(notice.episode),
-                    notice.poster,
-                    m.preferredTrack,
-                    notice.title,
-                )
-            }
+            SettingsSection { NotificationEpisode(m, notice, play) }
         }
     }
     item { PagePadding { Action(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) } } }
+}
+
+@Composable
+internal fun TvNotifications(m: PhoneModel, play: PlayEpisode) {
+    CinekanoDialogShell(
+        title = m.tr("Neue Folgen", "New episodes"),
+        onDismiss = { m.dialog = null },
+        buttons = {
+            ModernDialogSecondaryButton(m.tr("Schließen", "Close")) { m.dialog = null }
+            ModernDialogPrimaryButton(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) }
+        },
+    ) {
+        androidx.compose.foundation.lazy.LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 240.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (m.notifications.isEmpty()) item {
+                Text(m.tr("Noch keine neuen Folgen.", "No new episodes yet."), color = Muted)
+            }
+            items(m.notifications, key = { it.id }) { notice ->
+                NotificationEpisode(m, notice, play) { m.dialog = null }
+            }
+        }
+    }
+}
+
+private val notificationEpisodeNumber = Regex("/staffel-(\\d+)/episode-(\\d+)")
+
+@Composable
+private fun NotificationEpisode(
+    m: PhoneModel,
+    notice: SubscriptionFeed.Notice,
+    play: PlayEpisode,
+    onOpen: () -> Unit = {},
+) {
+    val root = ContentIds.rootUrl(notice.episode)
+    val sourceId = if (ContentIds.seriesKey(root).startsWith("series:")) "series" else "anime"
+    val catalog = m.artworkSource(sourceId)
+    val artworkTitle = remember(root, notice.title, catalog) {
+        Anime(catalog.url(root), notice.title, "", "", "", "")
+    }
+    val poster = remember(notice.poster, notice.episode) {
+        if (notice.poster.isBlank()) ""
+        else runCatching { URI.create(notice.episode).resolve(notice.poster).toString() }.getOrDefault("")
+    }
+    val episodeNumber = notificationEpisodeNumber.find(notice.episode)?.destructured
+        ?.let { (season, episode) -> "S$season · E$episode" }.orEmpty()
+    SettingsItem(
+        icon = {},
+        title = notice.title,
+        subtitle = episodeNumber,
+        onClick = {
+            onOpen()
+            play(Episode(notice.title, notice.episode, "", ""), root, poster, m.preferredTrack, notice.title)
+        },
+        leading = {
+            Artwork(
+                url = "",
+                description = null,
+                modifier = Modifier.width(48.dp).height(66.dp).clip(RoundedCornerShape(8.dp)),
+                size = 180,
+                anime = artworkTitle,
+                site = m.site,
+                source = catalog,
+                fallbackUrl = poster,
+                media = sourceId,
+                en = m.en,
+            )
+        },
+    )
 }
 
 @Composable
@@ -234,6 +299,8 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
                 PhoneBrandLogo(wide = false, modifier = Modifier.size(148.dp))
             }
             Spacer(Modifier.height(if (tvUi) 10.dp else 18.dp))
+            val accountFocus = androidx.compose.runtime.remember { androidx.compose.ui.focus.FocusRequester() }
+            FocusTvEntry(m, "account", accountFocus)
             Tile(
                 "AniWorld",
                 if (m.signedIn) {
@@ -242,7 +309,7 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
                     m.tr("Konto anmelden & verwalten", "Sign in & manage account")
                 },
                 "account",
-                modifier = Modifier.testTag("settings_aniworld_button"),
+                modifier = Modifier.focusRequester(accountFocus).testTag("settings_aniworld_button"),
             ) {
                 m.navigate("aniworld")
             }

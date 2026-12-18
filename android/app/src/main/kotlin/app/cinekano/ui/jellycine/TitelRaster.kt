@@ -44,7 +44,7 @@ internal fun LazyListScope.TitelRaster(
             val breite = (maxWidth - rand * 2 - abstand * (columns - 1)) / columns
             val selected = selection.index.coerceIn(0, eintraege.lastIndex)
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = rand, vertical = 18.dp),
+                Modifier.fillMaxWidth().tvTitleRow().padding(horizontal = rand, vertical = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(abstand),
             ) {
                 val start = row * columns
@@ -59,6 +59,7 @@ internal fun LazyListScope.TitelRaster(
                         width = breite,
                         columns = columns,
                         rank = null,
+                        tvEntry = "search".takeIf { i == 0 && m.route == "search" },
                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
                     )
                 }

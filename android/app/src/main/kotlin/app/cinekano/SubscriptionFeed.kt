@@ -75,8 +75,12 @@ internal class SubscriptionFeed(c: Context, scope: String) {
                     for (episode in episodes) {
                         if (episode.released && root == ContentIds.seriesKey(episode.url)) {
                             val id = episode.url
-                            if (id !in known && initialized) {
-                                inbox[id] = Notice(id, anime.title, episode.url, anime.poster, true)
+                            val poster = episode.poster.ifBlank { anime.poster }
+                            val existing = inbox[id]
+                            if (existing != null && poster.isNotBlank() && existing.poster.isBlank()) {
+                                inbox[id] = existing.copy(poster = poster)
+                            } else if (existing == null && id !in known && initialized) {
+                                inbox[id] = Notice(id, anime.title, episode.url, poster, true)
                             }
                             known.add(id)
                         }

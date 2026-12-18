@@ -43,8 +43,9 @@ internal fun CinekanoDialogShell(
     icon: ImageVector = Icons.Rounded.Info,
     iconTint: Color = Ocean,
     dismissible: Boolean = true,
+    headerAction: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
-    buttons: @Composable RowScope.() -> Unit,
+    buttons: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tv = tvUi
@@ -106,7 +107,8 @@ internal fun CinekanoDialogShell(
                             )
                         }
                     }
-                    if (dismissible) {
+                    if (headerAction != null) headerAction()
+                    else if (dismissible) {
                         IconButton(
                             onClick = onDismiss,
                             modifier = Modifier.tvFocus(CircleShape),
@@ -123,7 +125,7 @@ internal fun CinekanoDialogShell(
 
                 Column(modifier = Modifier.fillMaxWidth(), content = content)
 
-                Row(
+                if (buttons != null) Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -198,14 +200,15 @@ internal fun RowScope.ModernDialogSecondaryButton(
 }
 
 @Composable
-internal fun ModernPhoneDialogs(m: PhoneModel) {
+internal fun ModernPhoneDialogs(m: PhoneModel, play: PlayEpisode) {
     when (val dialog = m.dialog) {
         null -> Unit
+        PhoneDialog.Notifications -> TvNotifications(m, play)
         is PhoneDialog.Info -> ModernInfoDialog(dialog) { m.dialog = null }
         is PhoneDialog.Confirm -> ModernConfirmDialog(m, dialog) { m.dialog = null }
         is PhoneDialog.Choices -> ModernChoicesDialog(m, dialog) { m.dialog = null }
         is PhoneDialog.CollectionPicker -> ModernCollectionPickerDialog(m, dialog) { m.dialog = null }
-        is PhoneDialog.EditCollection -> ModernEditCollectionDialog(m, dialog) { m.dialog = null }
+        is PhoneDialog.EditCollection -> ModernEditCollectionDialog(m, dialog, m::dismissCollectionEditor)
         is PhoneDialog.HomeCollectionPicker -> {
             val title =
                 m.tr(

@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -46,17 +48,6 @@ internal fun LazyListScope.detail(
                 else anime.title
             }
         val logo = external?.logo.orEmpty()
-        val categoryLabel = m.mediaBadgeLabel()
-        val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
-        val quickStats = buildList {
-            add(categoryLabel)
-            val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
-            if (yearText.isNotBlank()) add(yearText)
-            if (external != null) {
-                if (external.rating.isNotBlank()) add("★ ${external.rating}")
-                if (external.runtimeMinutes > 0) add("${external.runtimeMinutes} min")
-            }
-        }.joinToString(" · ")
         val mergedGenres =
             (anime.label.split(" · ") + external?.genres.orEmpty())
                 .map { it.trim() }
@@ -85,13 +76,6 @@ internal fun LazyListScope.detail(
                 )
             },
             content = {
-                Text(
-                    quickStats,
-                    modifier = Modifier.detailEntrance(.35f),
-                    fontSize = 11.sp,
-                    color = Ocean,
-                    fontWeight = FontWeight.SemiBold,
-                )
                 if (logo.isNotBlank()) {
                     Box(Modifier.detailEntrance(.30f).widthIn(max = if (isTv) 280.dp else 360.dp)) {
                         HeroTitle(displayTitle, logo)
@@ -124,44 +108,50 @@ internal fun LazyListScope.detail(
             }
         val effectivePoster = external?.poster.orEmpty().ifBlank { anime.poster }
         val effectiveDescription = anime.description.ifBlank { external?.overview.orEmpty() }
+        val categoryLabel = m.mediaBadgeLabel()
+        val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
+        val quickStats = buildList {
+            add(categoryLabel)
+            val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
+            if (yearText.isNotBlank()) add(yearText)
+            if (external != null) {
+                if (external.rating.isNotBlank()) add("★ ${external.rating}")
+                if (external.runtimeMinutes > 0) add("${external.runtimeMinutes} min")
+            }
+        }.joinToString(" · ")
 
         Box(Modifier.detailEntrance(.44f)) {
             PagePadding {
                 @Suppress("UNUSED_VARIABLE")
                 val revision = m.revision
-                val last = m.lastEpisode()
+                val last = m.lastEpisode()?.takeUnless { progress ->
+                    data.episodes.any { it.url == progress.episode && !it.available }
+                }
                 val first = data.episodes.firstOrNull { it.available }
+                val episode = last?.let { Episode(it.title, it.episode, "", "") } ?: first
 
+                Text(
+                    quickStats,
+                    modifier = Modifier.padding(top = 12.dp, bottom = 6.dp),
+                    fontSize = 11.sp,
+                    color = Ocean,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Row(
-                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (last != null || first != null) {
-                        DetailPlayActionButton(
-                            text =
-                                if (last != null) m.tr("Fortsetzen", "Resume")
-                                else m.tr("Abspielen", "Play"),
-                            isPartiallyWatched = last != null && last.duration > 0,
-                            resumeProgress =
-                                if (last != null && last.duration > 0)
-                                    last.position.toFloat() / last.duration
-                                else 0f,
-                            onClick = {
-                                val ep =
-                                    if (last != null) Episode(last.title, last.episode, "", "")
-                                    else first!!
-                                play(
-                                    ep,
-                                    anime.url,
-                                    effectivePoster,
-                                    m.preferredTrack,
-                                    title,
-                                )
-                            },
-                            modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp),
-                        )
-                    }
+                    DetailPlayActionButton(
+                        text = if (last != null) m.tr("Fortsetzen", "Resume") else m.tr("Abspielen", "Play"),
+                        enabled = episode != null,
+                        isPartiallyWatched = last != null && last.duration > 0,
+                        resumeProgress = if (last != null && last.duration > 0) last.position.toFloat() / last.duration else 0f,
+                        onClick = {
+                            episode?.let { play(it, anime.url, effectivePoster, m.preferredTrack, title) }
+                        },
+                        modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp),
+                    )
                     if (m.canEditCollections) {
                         IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(CircleShape), enabled = !m.actionBusy) {
                             Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
@@ -255,6 +245,7 @@ internal fun LazyListScope.detail(
 @Composable
 private fun DetailPlayActionButton(
     text: String,
+    enabled: Boolean,
     isPartiallyWatched: Boolean,
     resumeProgress: Float,
     onClick: () -> Unit,
@@ -263,14 +254,14 @@ private fun DetailPlayActionButton(
     if (tvUi) {
         val shape = RoundedCornerShape(24.dp)
         Box(
-            modifier.tvFocus(shape)
-                .background(if (isPartiallyWatched) Panel else TvLight, shape)
-                .tvFocusAction(onClick),
+            modifier
+                .background(if (enabled && !isPartiallyWatched) TvLight else Panel, shape)
+                .then(if (enabled) Modifier.tvFocus(shape).tvFocusAction(onClick) else Modifier.semantics { disabled() }),
         ) {
             DetailPlayActionButtonContent(
                 text = text,
-                iconTint = if (isPartiallyWatched) TvLight else Color.Black,
-                textColor = if (isPartiallyWatched) TvLight else Color.Black,
+                iconTint = if (!enabled) Muted else if (isPartiallyWatched) TvLight else Color.Black,
+                textColor = if (!enabled) Muted else if (isPartiallyWatched) TvLight else Color.Black,
                 modifier = Modifier.fillMaxSize(),
             )
             if (isPartiallyWatched) {
@@ -288,6 +279,7 @@ private fun DetailPlayActionButton(
     }
     Button(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.tvFocus(RoundedCornerShape(24.dp)),
         shape = RoundedCornerShape(24.dp),
         colors =
@@ -311,8 +303,8 @@ private fun DetailPlayActionButton(
 
             DetailPlayActionButtonContent(
                 text = text,
-                iconTint = if (isPartiallyWatched) Color.White else Color.Black,
-                textColor = if (isPartiallyWatched) Color.White else Color.Black,
+                iconTint = if (!enabled) Muted else if (isPartiallyWatched) Color.White else Color.Black,
+                textColor = if (!enabled) Muted else if (isPartiallyWatched) Color.White else Color.Black,
                 modifier = Modifier.fillMaxSize(),
             )
 

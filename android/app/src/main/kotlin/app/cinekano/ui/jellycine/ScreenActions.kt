@@ -147,6 +147,6 @@ internal fun LazyListScope.heading(title: String, more: (() -> Unit)? = null) {
 }
 
 @Composable
-internal fun PhoneDialogs(m: PhoneModel) {
-    ModernPhoneDialogs(m)
+internal fun PhoneDialogs(m: PhoneModel, play: PlayEpisode) {
+    ModernPhoneDialogs(m, play)
 }
