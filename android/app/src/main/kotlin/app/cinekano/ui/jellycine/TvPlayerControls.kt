@@ -46,6 +46,8 @@ import kotlinx.coroutines.delay
 internal fun TvPlayerControls(host: PlayerActivity) {
     val playFocus = remember { FocusRequester() }
     val hiddenFocus = remember { FocusRequester() }
+    val seekBarFocus = remember { FocusRequester() }
+    var focusSeekBar by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var activity by remember { mutableLongStateOf(now) }
     var shown by remember { mutableStateOf(true) }
@@ -67,13 +69,19 @@ internal fun TvPlayerControls(host: PlayerActivity) {
     val position = player?.currentPosition?.coerceAtLeast(0) ?: 0L
     val duration = player?.duration?.coerceAtLeast(0) ?: 0L
     fun seek(offset: Long) {
-        player?.seekTo((position + offset).coerceIn(0, duration))
+        // Read the position from the player, the one above is only refreshed every 250 ms and would
+        // drop skips when the remote repeats the key.
+        val engine = host.engine() ?: return
+        val length = engine.duration
+        if (length > 0L) engine.seekTo((engine.currentPosition + offset).coerceIn(0L, length))
     }
     val pickerOpen = host.trackPicker.isOpen
     LaunchedEffect(shown, pickerOpen) {
         if (!pickerOpen) {
             activity = SystemClock.elapsedRealtime()
-            if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
+            if (shown && focusSeekBar) runCatching { seekBarFocus.requestFocus() }
+            else if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
+            focusSeekBar = false
         }
     }
     BackHandler(enabled = shown && !pickerOpen) { shown = false }
@@ -99,6 +107,17 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                 return@onPreviewKeyEvent false
             activity = SystemClock.elapsedRealtime()
             if (!shown) {
+                // Left and right skip 10 s right away and bring up the controls on the progress bar,
+                // where further presses keep skipping.
+                val skip = when (it.key) {
+                    Key.DirectionLeft -> -10000L
+                    Key.DirectionRight -> 10000L
+                    else -> 0L
+                }
+                if (skip != 0L && duration > 0L) {
+                    seek(skip)
+                    focusSeekBar = true
+                }
                 shown = true
                 true
             } else false
@@ -224,6 +243,7 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                 Box(
                     modifier = Modifier.fillMaxWidth()
                         .height(20.dp)
+                        .focusRequester(seekBarFocus)
                         .tvFocus(CircleShape)
                         .onPreviewKeyEvent {
                             if (duration <= 0L || it.type != KeyEventType.KeyDown) false
