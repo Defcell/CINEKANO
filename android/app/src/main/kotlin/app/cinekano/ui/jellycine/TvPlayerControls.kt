@@ -2,6 +2,7 @@
 package app.cinekano
 
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -75,8 +76,26 @@ internal fun TvPlayerControls(host: PlayerActivity) {
             if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
         }
     }
+    // Back first hides the controls, a second press leaves the player.
+    BackHandler(enabled = shown && !pickerOpen) { shown = false }
     Box(
         Modifier.fillMaxSize().onPreviewKeyEvent {
+            if (it.key == Key.MediaPlayPause || it.key == Key.MediaPlay || it.key == Key.MediaPause) {
+                // The remote's play/pause key pauses or resumes right away, and shows where playback stands.
+                if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
+                    val engine = host.engine()
+                    when {
+                        engine == null -> {}
+                        it.key == Key.MediaPlay -> engine.play()
+                        it.key == Key.MediaPause -> engine.pause()
+                        engine.isPlaying -> engine.pause()
+                        else -> engine.play()
+                    }
+                    activity = SystemClock.elapsedRealtime()
+                    shown = true
+                }
+                return@onPreviewKeyEvent true
+            }
             if (it.type != KeyEventType.KeyDown || it.key == Key.Back)
                 return@onPreviewKeyEvent false
             activity = SystemClock.elapsedRealtime()
