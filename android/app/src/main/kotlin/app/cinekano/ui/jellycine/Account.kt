@@ -74,7 +74,18 @@ internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
             SettingsSection { NotificationEpisode(m, notice, play) }
         }
     }
-    item { PagePadding { Action(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) } } }
+    item {
+        PagePadding {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ModernDialogPrimaryButton(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) }
+                ModernDialogSecondaryButton(
+                    m.tr("Löschen", "Delete"),
+                    enabled = m.notifications.isNotEmpty(),
+                    onClick = m::clearNotifications,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -83,7 +94,7 @@ internal fun TvNotifications(m: PhoneModel, play: PlayEpisode) {
         title = m.tr("Neue Folgen", "New episodes"),
         onDismiss = { m.dialog = null },
         buttons = {
-            ModernDialogSecondaryButton(m.tr("Schließen", "Close")) { m.dialog = null }
+            ModernDialogSecondaryButton(m.tr("Löschen", "Delete"), onClick = m::clearNotifications)
             ModernDialogPrimaryButton(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) }
         },
     ) {

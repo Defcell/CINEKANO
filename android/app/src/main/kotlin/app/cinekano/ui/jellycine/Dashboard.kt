@@ -2,7 +2,8 @@
 package app.cinekano
 
 import androidx.compose.foundation.gestures.BringIntoViewSpec
-import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 
 import androidx.compose.foundation.shape.CircleShape
@@ -31,6 +32,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -107,6 +110,23 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
         heroFocused -> TvHeroScrollSpec
         else -> TvTitleScrollSpec
     }
+    LaunchedEffect(heroFocused, m.media) {
+        if (!heroFocused) return@LaunchedEffect
+        if (state.firstVisibleItemIndex != 0) {
+            state.animateScrollToItem(0)
+        } else {
+            // A focus-driven scroll for the previously selected shelf may still be running.
+            state.scroll(MutatePriority.PreventUserInput) {
+                val distance = -state.firstVisibleItemScrollOffset.toFloat()
+                if (distance != 0f) {
+                    var consumed = 0f
+                    animate(0f, distance, animationSpec = TvVerticalSpring) { value, _ ->
+                        consumed += scrollBy(value - consumed)
+                    }
+                }
+            }
+        }
+    }
     val returnToDetails: (() -> Unit)? = if (tv && !discover && featured.isNotEmpty()) {
         {
             if (state.layoutInfo.visibleItemsInfo.any { it.index == 0 }) {
@@ -114,7 +134,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
             } else {
                 scope.launch {
                     state.animateScrollToItem(0)
-                    androidx.compose.runtime.withFrameNanos { }
+                    withFrameNanos { }
                     detailsFocus.requestFocus()
                 }
             }
@@ -136,11 +156,6 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                 item {
                     if (tv) TvFeatureTab(m, featured, detailsFocus) { focused ->
                         heroFocused = focused
-                        if (focused) scope.launch {
-                            val hero = state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 0 }
-                            if (hero == null) state.animateScrollToItem(0)
-                            else if (hero.offset != 0) state.animateScrollBy(hero.offset.toFloat(), TvVerticalSpring)
-                        }
                     }
                     else {
                         FeatureTab(m, data?.featured.orEmpty()) {

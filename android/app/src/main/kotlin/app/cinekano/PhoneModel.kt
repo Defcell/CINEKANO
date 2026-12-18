@@ -2170,6 +2170,13 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         checkFeed(false)
     }
 
+    fun clearNotifications() {
+        if (activeProfile == null) return
+        SubscriptionFeed(app, notificationScope()).clearNotices()
+        notifications = emptyList()
+        revision++
+    }
+
     fun checkFeed(force: Boolean) {
         if (activeProfile == null) return
         if (feedBusy || (!force && feedAt > 0 && SystemClock.elapsedRealtime() - feedAt < 600000)) {
