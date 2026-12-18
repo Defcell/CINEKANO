@@ -23,19 +23,21 @@ Browse catalogs, manage lists and play videos.</p>
 
 ## Screenshots
 
-### 📱 Android phones
+<p align="center">
+  <img alt="Phone home screen" src="docs/screenshots/phone-home.png" width="210">
+  <img alt="Title details on a phone" src="docs/screenshots/phone-details.png" width="210">
+  <img alt="Search and genre filters on a phone" src="docs/screenshots/phone-search.png" width="210">
+</p>
 
-| Home | Title details | Search and genres |
-| :---: | :---: | :---: |
-| <img alt="Phone home screen" src="https://github.com/user-attachments/assets/7348bbae-6232-4321-a479-47ca6a80e92e" width="210" /> | <img alt="Title details on a phone" src="https://github.com/user-attachments/assets/b154a8f1-8460-49a8-b231-c4ff88faefbb" width="210" /> | <img alt="Search and genre filters on a phone" src="https://github.com/user-attachments/assets/e3de7a6a-97e9-41d4-92aa-ec6e9ac7109f" width="210" /> |
+<p align="center">
+  <img alt="TV home screen" src="docs/screenshots/tv-home.png" width="430">
+  <img alt="Title details on TV" src="docs/screenshots/tv-details.png" width="430">
+</p>
 
-### 📺 Android TV & Fire TV
-
-| Home | **Title details** |
-| :---: | :---: |
-| <img alt="TV home screen" src="https://github.com/user-attachments/assets/6e4b4ce6-1920-4270-a943-8099b3666484" width="430" /> | <img alt="Title details on TV" src="https://github.com/user-attachments/assets/70310c1a-2b99-462c-a846-eeb67e68b353" width="430" /> |
-| **Full-screen player** | **Search and genres** |
-| <img alt="Full-screen playback controls on TV" src="https://github.com/user-attachments/assets/96d76397-1cc1-4cb9-b204-bbc28b12c1ec" width="430" /> | <img alt="Search and genre filters on TV" src="https://github.com/user-attachments/assets/4bf607f9-d21f-4d76-a1e0-4c2e70e14167" width="430" /> |
+<p align="center">
+  <img alt="Full-screen playback controls on TV" src="docs/screenshots/tv-player.png" width="430">
+  <img alt="Search and genre filters on TV" src="docs/screenshots/tv-search.png" width="430">
+</p>
 
 ## Downloads
 
