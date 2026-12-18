@@ -123,7 +123,9 @@ class PlayerActivity : ComponentActivity() {
     private var seenAttempted = false
     private var stopped = false
     private var fullscreen = false
-    private var zoomToFill = false
+    // 0 = original (fit), 1 = zoom (crop to fill), 2 = stretch (fill, ignoring the aspect ratio)
+    private var resizeMode = 0
+    private var autoplay = false
     private var compactOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     private var position = 0L
@@ -173,8 +175,9 @@ class PlayerActivity : ComponentActivity() {
         val profilePrefs = ProfileStore.preferences(this)
         requestedHeight = saved?.getInt("videoHeight")
             ?: profilePrefs.getInt("videoHeight", 0)
-        zoomToFill = saved?.getBoolean("zoomToFill", false)
-            ?: profilePrefs.getBoolean("playerZoomToFill", false)
+        resizeMode = saved?.getInt("resizeMode", 0)
+            ?: profilePrefs.getInt("playerResizeMode", if (profilePrefs.getBoolean("playerZoomToFill", false)) 1 else 0)
+        autoplay = profilePrefs.getBoolean("playerAutoplay", false)
 
         if (saved != null) {
             episodeUrl = saved.getString("episodeUrl", episodeUrl)
@@ -344,8 +347,12 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         view.resizeMode =
-            if (fullscreen && zoomToFill && !isInPictureInPictureMode) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            if (!fullscreen || isInPictureInPictureMode) AspectRatioFrameLayout.RESIZE_MODE_FIT
+            else when (resizeMode) {
+                1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
     }
 
     internal fun engine(): ExoPlayer? = player
@@ -358,7 +365,22 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun expanded(): Boolean = fullscreen
 
-    internal fun cropped(): Boolean = zoomToFill
+    internal fun cropped(): Boolean = resizeMode != 0
+
+    internal fun resizeModeIndex(): Int = resizeMode
+
+    internal fun resizeModeLabel(mode: Int = resizeMode): String = when (mode) {
+        1 -> "Zoom"
+        2 -> tr("Strecken", "Stretch")
+        else -> "Original"
+    }
+
+    internal fun autoplayEnabled(): Boolean = autoplay
+
+    internal fun toggleAutoplay() {
+        autoplay = !autoplay
+        ProfileStore.preferences(this).edit().putBoolean("playerAutoplay", autoplay).apply()
+    }
 
     internal fun currentMainTitle(): String {
         var custom = CustomTitles.get(this, series.ifBlank { episodeUrl })
@@ -391,8 +413,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     internal fun toggleResize() {
-        zoomToFill = !zoomToFill
-        ProfileStore.preferences(this).edit().putBoolean("playerZoomToFill", zoomToFill).apply()
+        resizeMode = (resizeMode + 1) % 3
+        ProfileStore.preferences(this).edit().putInt("playerResizeMode", resizeMode).apply()
         layoutVideo(fullscreen)
     }
 
@@ -626,6 +648,10 @@ class PlayerActivity : ComponentActivity() {
                 busy.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 if (state == Player.STATE_READY) {
                     duration = if (exo.duration > 0) exo.duration else 0
+                }
+                if (state == Player.STATE_ENDED && autoplay) {
+                    // Switch on the next frame, not inside the callback of the player that is released by it.
+                    main.post { if (!isFinishing && player === exo && autoplay) changeEpisode(nextEpisode) }
                 }
                 updatePip()
             }
@@ -941,7 +967,7 @@ class PlayerActivity : ComponentActivity() {
         state.putInt("videoHeight", requestedHeight)
         state.putBoolean("seen", seenAttempted)
         state.putBoolean("fullscreen", fullscreen)
-        state.putBoolean("zoomToFill", zoomToFill)
+        state.putInt("resizeMode", resizeMode)
         state.putInt("compactOrientation", compactOrientation)
         super.onSaveInstanceState(state)
     }
