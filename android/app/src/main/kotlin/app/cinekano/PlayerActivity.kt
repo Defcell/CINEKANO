@@ -28,6 +28,10 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.OptIn
@@ -123,7 +127,9 @@ class PlayerActivity : ComponentActivity() {
     private var seenAttempted = false
     private var stopped = false
     private var fullscreen = false
-    private var zoomToFill = false
+    // 0 = original (fit), 1 = zoom (crop to fill), 2 = stretch (fill, ignoring the aspect ratio)
+    private var resizeMode by mutableIntStateOf(0)
+    private var autoplay by mutableStateOf(false)
     private var compactOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
 
     private var position = 0L
@@ -173,8 +179,12 @@ class PlayerActivity : ComponentActivity() {
         val profilePrefs = ProfileStore.preferences(this)
         requestedHeight = saved?.getInt("videoHeight")
             ?: profilePrefs.getInt("videoHeight", 0)
-        zoomToFill = saved?.getBoolean("zoomToFill", false)
+        val previousZoom = saved?.takeIf { it.containsKey("zoomToFill") }?.getBoolean("zoomToFill")
             ?: profilePrefs.getBoolean("playerZoomToFill", false)
+        val preferredResize = profilePrefs.getInt("playerResizeMode", if (previousZoom) 1 else 0)
+        resizeMode = (saved?.getInt("resizeMode", preferredResize) ?: preferredResize)
+            .takeIf { it in 0..2 } ?: 0
+        autoplay = tv && profilePrefs.getBoolean("playerAutoplay", false)
 
         if (saved != null) {
             episodeUrl = saved.getString("episodeUrl", episodeUrl)
@@ -344,8 +354,12 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         view.resizeMode =
-            if (fullscreen && zoomToFill && !isInPictureInPictureMode) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            else AspectRatioFrameLayout.RESIZE_MODE_FIT
+            if (!fullscreen || isInPictureInPictureMode) AspectRatioFrameLayout.RESIZE_MODE_FIT
+            else when (resizeMode) {
+                1 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                2 -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
     }
 
     internal fun engine(): ExoPlayer? = player
@@ -358,7 +372,20 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun expanded(): Boolean = fullscreen
 
-    internal fun cropped(): Boolean = zoomToFill
+    internal fun resizeModeIndex(): Int = resizeMode
+
+    internal fun resizeModeLabel(mode: Int = resizeMode): String = when (mode) {
+        1 -> "Zoom"
+        2 -> tr("Strecken", "Stretch")
+        else -> "Original"
+    }
+
+    internal fun autoplayEnabled(): Boolean = autoplay
+
+    internal fun toggleAutoplay() {
+        autoplay = !autoplay
+        ProfileStore.preferences(this).edit().putBoolean("playerAutoplay", autoplay).apply()
+    }
 
     internal fun currentMainTitle(): String {
         var custom = CustomTitles.get(this, series.ifBlank { episodeUrl })
@@ -391,8 +418,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     internal fun toggleResize() {
-        zoomToFill = !zoomToFill
-        ProfileStore.preferences(this).edit().putBoolean("playerZoomToFill", zoomToFill).apply()
+        resizeMode = (resizeMode + 1) % 3
+        ProfileStore.preferences(this).edit().putInt("playerResizeMode", resizeMode).apply()
         layoutVideo(fullscreen)
     }
 
@@ -627,6 +654,7 @@ class PlayerActivity : ComponentActivity() {
                 if (state == Player.STATE_READY) {
                     duration = if (exo.duration > 0) exo.duration else 0
                 }
+                if (state == Player.STATE_ENDED) advanceAfterPlayback(exo)
                 updatePip()
             }
 
@@ -941,7 +969,7 @@ class PlayerActivity : ComponentActivity() {
         state.putInt("videoHeight", requestedHeight)
         state.putBoolean("seen", seenAttempted)
         state.putBoolean("fullscreen", fullscreen)
-        state.putBoolean("zoomToFill", zoomToFill)
+        state.putInt("resizeMode", resizeMode)
         state.putInt("compactOrientation", compactOrientation)
         super.onSaveInstanceState(state)
     }
@@ -978,6 +1006,7 @@ class PlayerActivity : ComponentActivity() {
                     if (!stopped && !isDestroyed && request == navigationGeneration) {
                         previousEpisode = n.previous
                         nextEpisode = n.next
+                        player?.let(::advanceAfterPlayback)
                     }
                 }
             } catch (_: Exception) {
@@ -985,6 +1014,17 @@ class PlayerActivity : ComponentActivity() {
                     if (!stopped && request == navigationGeneration) navigationFailed = true
                 }
             }
+        }
+    }
+
+    private fun advanceAfterPlayback(engine: ExoPlayer) {
+        if (!autoplay || engine.playbackState != Player.STATE_ENDED) return
+        val target = nextEpisode ?: return
+        // Episode changes release the player and must run outside its callbacks.
+        main.post {
+            if (autoplay && !stopped && !isFinishing && !isDestroyed &&
+                player === engine && engine.playbackState == Player.STATE_ENDED && nextEpisode == target
+            ) changeEpisode(target)
         }
     }
 

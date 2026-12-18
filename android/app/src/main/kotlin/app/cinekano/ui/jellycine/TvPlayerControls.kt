@@ -13,7 +13,10 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
 import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.WidthFull
+import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.rounded.Pause
@@ -46,9 +49,13 @@ import kotlinx.coroutines.delay
 internal fun TvPlayerControls(host: PlayerActivity) {
     val playFocus = remember { FocusRequester() }
     val hiddenFocus = remember { FocusRequester() }
+    val seekBarFocus = remember { FocusRequester() }
+    var focusSeekBar by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var activity by remember { mutableLongStateOf(now) }
     var shown by remember { mutableStateOf(true) }
+    // Which of the top buttons has the focus, for the caption below them.
+    var topFocus by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(250)
@@ -66,14 +73,21 @@ internal fun TvPlayerControls(host: PlayerActivity) {
     val isPlaying = player?.isPlaying == true
     val position = player?.currentPosition?.coerceAtLeast(0) ?: 0L
     val duration = player?.duration?.coerceAtLeast(0) ?: 0L
-    fun seek(offset: Long) {
-        player?.seekTo((position + offset).coerceIn(0, duration))
+    fun seek(offset: Long): Boolean {
+        val engine = host.engine() ?: return false
+        val length = engine.duration
+        if (length <= 0L) return false
+        // Use the live position so repeated skips do not wait for the UI refresh.
+        engine.seekTo((engine.currentPosition + offset).coerceIn(0L, length))
+        return true
     }
     val pickerOpen = host.trackPicker.isOpen
     LaunchedEffect(shown, pickerOpen) {
         if (!pickerOpen) {
             activity = SystemClock.elapsedRealtime()
-            if (shown) playFocus.requestFocus() else hiddenFocus.requestFocus()
+            if (!shown) hiddenFocus.requestFocus()
+            else if (!focusSeekBar || !seekBarFocus.requestFocus()) playFocus.requestFocus()
+            focusSeekBar = false
         }
     }
     BackHandler(enabled = shown && !pickerOpen) { shown = false }
@@ -99,6 +113,14 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                 return@onPreviewKeyEvent false
             activity = SystemClock.elapsedRealtime()
             if (!shown) {
+                // Left and right skip 10 s right away and bring up the controls on the progress bar,
+                // where further presses keep skipping.
+                val skip = when (it.key) {
+                    Key.DirectionLeft -> -10000L
+                    Key.DirectionRight -> 10000L
+                    else -> 0L
+                }
+                focusSeekBar = skip != 0L && seek(skip)
                 shown = true
                 true
             } else false
@@ -195,24 +217,53 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     Spacer(Modifier.size(48.dp))
                 }
             }
-            Row(
+            Column(
                 Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 48.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                TvPlaybackButton(
-                    Icons.Outlined.AspectRatio,
-                    host.tr("Bildformat", "Aspect ratio"),
-                    action = host::toggleResize,
-                )
-                TvPlaybackButton(
-                    Icons.Outlined.Settings,
-                    host.tr("Videoqualität", "Video quality"),
-                    action = host::chooseQuality,
-                )
-                TvPlaybackButton(
-                    Icons.Outlined.Audiotrack,
-                    host.tr("Sprache", "Language"),
-                    action = host::chooseSource,
+                val autoplayLabel = "Autoplay: " +
+                    if (host.autoplayEnabled()) host.tr("An", "On") else host.tr("Aus", "Off")
+                val resizeLabel = host.tr("Bildformat", "Aspect ratio") + ": " + host.resizeModeLabel()
+                val qualityLabel = host.tr("Videoqualität", "Video quality")
+                val languageLabel = host.tr("Sprache", "Language")
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
+                    TvPlaybackButton(
+                        Icons.AutoMirrored.Outlined.PlaylistPlay,
+                        autoplayLabel,
+                        dimmed = !host.autoplayEnabled(),
+                        onFocus = { if (it) topFocus = 0 else if (topFocus == 0) topFocus = -1 },
+                        action = host::toggleAutoplay,
+                    )
+                    TvPlaybackButton(
+                        when (host.resizeModeIndex()) {
+                            1 -> Icons.Outlined.ZoomOutMap
+                            2 -> Icons.Outlined.WidthFull
+                            else -> Icons.Outlined.AspectRatio
+                        },
+                        resizeLabel,
+                        onFocus = { if (it) topFocus = 1 else if (topFocus == 1) topFocus = -1 },
+                        action = host::toggleResize,
+                    )
+                    TvPlaybackButton(
+                        Icons.Outlined.Settings,
+                        qualityLabel,
+                        onFocus = { if (it) topFocus = 2 else if (topFocus == 2) topFocus = -1 },
+                        action = host::chooseQuality,
+                    )
+                    TvPlaybackButton(
+                        Icons.Outlined.Audiotrack,
+                        languageLabel,
+                        onFocus = { if (it) topFocus = 3 else if (topFocus == 3) topFocus = -1 },
+                        action = host::chooseSource,
+                    )
+                }
+                // The buttons only show icons, so name the focused one and its current state.
+                Text(
+                    listOf(autoplayLabel, resizeLabel, qualityLabel, languageLabel).getOrElse(topFocus) { "" },
+                    color = TvLight,
+                    fontSize = 13.sp,
+                    maxLines = 1,
                 )
             }
             Column(
@@ -224,18 +275,13 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                 Box(
                     modifier = Modifier.fillMaxWidth()
                         .height(20.dp)
+                        .focusRequester(seekBarFocus)
                         .tvFocus(CircleShape)
                         .onPreviewKeyEvent {
-                            if (duration <= 0L || it.type != KeyEventType.KeyDown) false
+                            if (it.type != KeyEventType.KeyDown) false
                             else when (it.key) {
-                                Key.DirectionLeft -> {
-                                    seek(-10000)
-                                    true
-                                }
-                                Key.DirectionRight -> {
-                                    seek(10000)
-                                    true
-                                }
+                                Key.DirectionLeft -> seek(-10000)
+                                Key.DirectionRight -> seek(10000)
                                 else -> false
                             }
                         }
@@ -263,19 +309,29 @@ private fun TvPlaybackButton(
     label: String,
     modifier: Modifier = Modifier,
     large: Boolean = false,
+    dimmed: Boolean = false,
+    onFocus: (Boolean) -> Unit = {},
     action: () -> Unit,
 ) {
     var focused by remember { mutableStateOf(false) }
     Box(
         modifier
             .size(if (large) 64.dp else 48.dp)
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                if (it.isFocused != focused) onFocus(it.isFocused)
+                focused = it.isFocused
+            }
             .background(Color.White.copy(alpha = if (focused) .25f else .10f), CircleShape)
             .tvFocus(CircleShape)
             .tvFocusAction(action),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, label, tint = TvLight, modifier = Modifier.size(if (large) 42.dp else 26.dp))
+        Icon(
+            icon,
+            label,
+            tint = if (dimmed) TvLight.copy(alpha = 0.45f) else TvLight,
+            modifier = Modifier.size(if (large) 42.dp else 26.dp),
+        )
     }
 }
 

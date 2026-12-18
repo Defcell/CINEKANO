@@ -265,7 +265,7 @@ internal fun LazyListScope.listAll(m: PhoneModel, tvUiForCollections: Boolean = 
                                 "Sammlungen kannst du mit deinem Konto verbinden.",
                                 "Connect your account to access collections.",
                             )
-                        else "Coming soon",
+                        else m.tr("Demnächst verfügbar", "Coming soon"),
                         color = Muted,
                     )
                     if (m.media == "anime")
