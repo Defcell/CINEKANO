@@ -46,12 +46,12 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     CinekanoDialogShell(
-        title = "What’s new?",
+        title = m.tr("Was ist neu?", "What’s new?"),
         subtitle = "CINEKANO " + BuildConfig.VERSION_NAME +
-            if (tv) "  ·  ↑ ↓ to scroll" else "",
+            if (tv) m.tr("  ·  ↑ ↓ zum Blättern", "  ·  ↑ ↓ to scroll") else "",
         onDismiss = dismiss,
         buttons = {
-            ModernDialogPrimaryButton("Got it",
+            ModernDialogPrimaryButton(m.tr("Verstanden", "Got it"),
                 modifier = Modifier.focusRequester(ok).testTag("news-ok").onPreviewKeyEvent { event ->
                     if (!tv || event.key !in listOf(Key.DirectionDown, Key.DirectionUp)) return@onPreviewKeyEvent false
                     val down = event.key == Key.DirectionDown
@@ -77,13 +77,25 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
         ) {
             if (tv) {
                 NewsSection(
-                    "TV hotfix",
-                    "Remote Play/Pause controls playback directly. Back hides the controls before leaving the player.",
-                    "Title pages open with Play or Resume focused when playback is available.",
-                    "Turn off Tilt cards in Settings for all rows and grids in the current profile.",
+                    m.tr("TV-Hotfix", "TV hotfix"),
+                    m.tr(
+                        "Play/Pause auf der Fernbedienung steuert die Wiedergabe direkt. Zurück blendet erst die Steuerung aus und verlässt dann den Player.",
+                        "Remote Play/Pause controls playback directly. Back hides the controls before leaving the player.",
+                    ),
+                    m.tr(
+                        "Titelseiten öffnen mit Fokus auf Abspielen oder Fortsetzen, wenn eine Wiedergabe möglich ist.",
+                        "Title pages open with Play or Resume focused when playback is available.",
+                    ),
+                    m.tr(
+                        "Mit „Karten neigen“ in den Einstellungen bleiben alle Reihen und Raster im aktuellen Profil gerade.",
+                        "Turn off Tilt cards in Settings for all rows and grids in the current profile.",
+                    ),
                 )
             } else {
-                NewsSection("Hotfix", "This release includes fixes for the TV edition.")
+                NewsSection(
+                    "Hotfix",
+                    m.tr("Diese Version enthält Korrekturen für die TV-Ausgabe.", "This release includes fixes for the TV edition."),
+                )
             }
         }
     }

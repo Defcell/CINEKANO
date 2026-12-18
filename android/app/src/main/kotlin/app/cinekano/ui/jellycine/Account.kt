@@ -369,11 +369,11 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
         fontWeight = FontWeight.SemiBold,
     )
     HomeCollectionSettings(m)
-    Tile(m.tr("Farbschema", "Color theme"), m.phoneBrand.label, "settings") {
+    Tile(m.tr("Farbschema", "Color theme"), m.phoneBrand.label(m.en), "settings") {
         val themes = PhoneBrand.entries
         m.dialog = PhoneDialog.Choices(
             m.tr("Farbschema", "Color theme"),
-            themes.map { it.label },
+            themes.map { it.label(m.en) },
             m.phoneBrand.ordinal,
         ) { index -> m.changePhoneBrand(themes[index]) }
     }
@@ -387,11 +387,11 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
             }
         }
     }
-    Tile(m.tr("Sprache", "Language"), if (m.en) "English" else "German", "account") {
+    Tile(m.tr("Sprache", "Language"), if (m.en) "English" else "Deutsch", "account") {
         m.dialog =
             PhoneDialog.Choices(
                 m.tr("App-Sprache", "App language"),
-                listOf("German", "English"),
+                listOf("Deutsch", "English"),
                 if (m.en) 1 else 0,
                 m::changeLanguage,
             )

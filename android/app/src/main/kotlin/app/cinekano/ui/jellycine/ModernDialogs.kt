@@ -305,7 +305,7 @@ private fun ModernChoicesDialog(
     val tv = tvUi
     val initialFocus = remember { FocusRequester() }
     val initialIndex = dialog.selected.coerceIn(0, dialog.labels.lastIndex.coerceAtLeast(0))
-    val brandLabels = remember { PhoneBrand.entries.map { it.label } }
+    val brandLabels = remember(m.en) { PhoneBrand.entries.map { it.label(m.en) } }
     val isBrandChoices = dialog.labels == brandLabels
     val headerIcon =
         when {
