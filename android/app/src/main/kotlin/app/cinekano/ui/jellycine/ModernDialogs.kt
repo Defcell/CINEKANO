@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,7 +55,9 @@ internal fun CinekanoDialogShell(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f),
+            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f)
+                // A dialog opened by a long press must not take the rest of that press as a confirmation.
+                .onPreviewKeyEvent { TvHeldConfirmKey.consume(it) },
             shape = RoundedCornerShape(24.dp),
             color = if (tv) Color.Black else Color(0xFF111318),
             border =
