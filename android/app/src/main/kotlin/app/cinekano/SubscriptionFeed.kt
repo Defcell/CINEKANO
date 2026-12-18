@@ -44,7 +44,7 @@ internal class SubscriptionFeed(c: Context, scope: String) {
 
     fun unread(): Int = notices().count { it.unread }
 
-    fun read() {
+    fun read() = synchronized(prefs) {
         try {
             val a = JSONArray(prefs.getString("notices", "[]"))
             for (i in 0 until a.length()) {
@@ -55,11 +55,15 @@ internal class SubscriptionFeed(c: Context, scope: String) {
         }
     }
 
-    fun reset(series: String) {
+    fun clearNotices() = synchronized(prefs) {
+        prefs.edit().remove("notices").apply()
+    }
+
+    fun reset(series: String) = synchronized(prefs) {
         prefs.edit().remove("known/${ContentIds.seriesKey(series)}").apply()
     }
 
-    fun scan(following: List<Anime>, calendar: Map<String, List<CalendarEpisode>>) {
+    fun scan(following: List<Anime>, calendar: Map<String, List<CalendarEpisode>>) = synchronized(prefs) {
         val inbox = LinkedHashMap<String, Notice>()
         for (n in notices()) inbox[n.id] = n
         val previousIds = inbox.keys.toHashSet()
