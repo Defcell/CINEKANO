@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 37
+    private const val release = 38
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
@@ -77,13 +77,18 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
         ) {
             if (tv) {
                 NewsSection(
-                    "TV hotfix",
-                    "Remote Play/Pause controls playback directly. Back hides the controls before leaving the player.",
-                    "Title pages open with Play or Resume focused when playback is available.",
-                    "Turn off Tilt cards in Settings for all rows and grids in the current profile.",
+                    "TV playback and controls",
+                    "Skip 10 seconds with Left or Right while the player controls are hidden.",
+                    "Enable Autoplay to continue to the next episode. The player also offers a Stretch mode.",
+                    "Holding OK to remove a title leaves the confirmation open after release.",
+                    "In-app updates support signature verification on Android 9 and 10.",
                 )
             } else {
-                NewsSection("Hotfix", "This release includes fixes for the TV edition.")
+                NewsSection(
+                    "Player and language",
+                    "The full-screen player now offers Original, Zoom, and Stretch.",
+                    "More settings and messages follow your app language.",
+                )
             }
         }
     }

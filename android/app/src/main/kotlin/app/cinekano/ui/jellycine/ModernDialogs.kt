@@ -23,6 +23,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -54,7 +55,9 @@ internal fun CinekanoDialogShell(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f),
+            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f)
+                // A dialog opened by a long press must not take the rest of that press as a confirmation.
+                .onPreviewKeyEvent { tv && TvHeldConfirmKey.consume(it) },
             shape = RoundedCornerShape(24.dp),
             color = if (tv) Color.Black else Color(0xFF111318),
             border =
@@ -305,7 +308,7 @@ private fun ModernChoicesDialog(
     val tv = tvUi
     val initialFocus = remember { FocusRequester() }
     val initialIndex = dialog.selected.coerceIn(0, dialog.labels.lastIndex.coerceAtLeast(0))
-    val brandLabels = remember { PhoneBrand.entries.map { it.label } }
+    val brandLabels = remember(m.en) { PhoneBrand.entries.map { it.label(m.en) } }
     val isBrandChoices = dialog.labels == brandLabels
     val headerIcon =
         when {

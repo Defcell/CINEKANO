@@ -27,6 +27,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -261,6 +262,31 @@ private fun TvSidebarItem(
     }
 }
 
+/**
+ * After a long press has opened something, the rest of that press (key repeats and the release) belongs to it and
+ * must not confirm whatever now has the focus, such as a button in the dialog the long press opened.
+ */
+internal object TvHeldConfirmKey {
+    private var swallow = false
+
+    fun start() {
+        swallow = true
+    }
+
+    fun consume(event: KeyEvent): Boolean {
+        if (!swallow || !event.key.isTvConfirmKey) return false
+        if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+            // A new press: the held one ended without its release reaching us.
+            swallow = false
+            return false
+        }
+        // When the dialog takes the window focus, the screen behind it gets a cancelled release. The real
+        // release still follows in the dialog, so only that one ends the held press.
+        if (event.type == KeyEventType.KeyUp && !event.nativeKeyEvent.isCanceled) swallow = false
+        return true
+    }
+}
+
 internal fun Modifier.tvFocusAction(action: () -> Unit): Modifier =
     tvFocusAction(action, null)
 
@@ -283,6 +309,7 @@ internal fun Modifier.tvFocusAction(
         }
     }.onPreviewKeyEvent { event ->
         val longClick = latestLongClick
+        if (TvHeldConfirmKey.consume(event)) return@onPreviewKeyEvent true
         when {
             event.key == Key.Menu && longClick != null -> {
                 if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) longClick()
@@ -302,6 +329,7 @@ internal fun Modifier.tvFocusAction(
                             )
                         if (longClick != null && confirmedDown && held && !longPressTriggered) {
                             longPressTriggered = true
+                            TvHeldConfirmKey.start()
                             longClick()
                         }
                         true
