@@ -60,10 +60,7 @@ internal fun LazyListScope.notifications(m: PhoneModel, play: PlayEpisode) {
         item {
             PagePadding {
                 Text(
-                    m.tr(
-                        "Noch keine neuen Folgen. Beim Öffnen und Aktualisieren wird erneut geprüft.",
-                        "No new episodes yet. Checks run when you open or refresh the app.",
-                    ),
+                    m.tr("Noch keine neuen Folgen.", "No new episodes yet."),
                     color = Muted,
                 )
             }

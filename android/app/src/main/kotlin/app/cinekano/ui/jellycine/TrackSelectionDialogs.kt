@@ -14,7 +14,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
@@ -71,6 +70,7 @@ internal class TrackPicker {
                 } else if (en) "Video quality" else "Videoqualität",
             helperText = "",
             itemCountLabel = if (en) "options" else "Optionen",
+            closeLabel = if (en) "Close" else "Schließen",
             icon = if (value.audio) Icons.Outlined.Audiotrack else Icons.Outlined.Settings,
             accentColor = Ocean,
             tracks = value.labels.indices.toList(),
@@ -96,6 +96,7 @@ private fun <T> TrackSelectionDialog(
     accentColor: Color,
     tracks: List<T>,
     currentTrack: T?,
+    closeLabel: String,
     onTrackSelected: (String) -> Unit,
     onDismiss: () -> Unit,
     trackKey: (T) -> String,
@@ -155,7 +156,6 @@ private fun <T> TrackSelectionDialog(
                             icon = icon,
                             accentColor = accentColor,
                             trackCount = tracks.size,
-                            onClose = onDismiss,
                         )
 
                         HorizontalDivider(
@@ -165,7 +165,7 @@ private fun <T> TrackSelectionDialog(
                         if (tracks.isNotEmpty()) {
                             LazyColumn(
                                 state = rememberLazyListState(initialFirstVisibleItemIndex = if (tv) initialIndex else 0),
-                                modifier = Modifier.heightIn(max = listMaxHeight),
+                                modifier = Modifier.weight(1f, fill = false).heightIn(max = listMaxHeight),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 itemsIndexed(
@@ -192,6 +192,9 @@ private fun <T> TrackSelectionDialog(
                                     }
                                 }
                             }
+                        }
+                        Row(Modifier.fillMaxWidth()) {
+                            ModernDialogSecondaryButton(closeLabel, onClick = onDismiss)
                         }
                     }
                 }
@@ -223,68 +226,32 @@ private fun DialogHeader(
     icon: ImageVector,
     accentColor: Color,
     trackCount: Int,
-    onClose: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        Box(
+            modifier = Modifier.size(36.dp)
+                .background(accentColor.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
+                .border(1.dp, accentColor.copy(alpha = 0.34f), RoundedCornerShape(12.dp)),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier =
-                    Modifier.size(36.dp)
-                        .background(
-                            color = accentColor.copy(alpha = 0.12f),
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                        .border(
-                            width = 1.dp,
-                            color = accentColor.copy(alpha = 0.34f),
-                            shape = RoundedCornerShape(12.dp),
-                        ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                val helperLine =
-                    if (helperText.isBlank()) {
-                        "$trackCount $itemCountLabel"
-                    } else {
-                        "$trackCount $itemCountLabel - $helperText"
-                    }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = helperLine,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
         }
-
-        IconButton(onClick = onClose, modifier = Modifier.tvFocus(CircleShape)) {
-            Icon(
-                imageVector = Icons.Default.Close,
-                contentDescription = "Close",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val count = "$trackCount $itemCountLabel"
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (helperText.isBlank()) count else "$count · $helperText",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -357,8 +324,8 @@ private fun TrackRow(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = if (tvUi) 1 else Int.MAX_VALUE,
+                        overflow = if (tvUi) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )
                 }
 
@@ -368,8 +335,8 @@ private fun TrackRow(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = if (tvUi) 1 else Int.MAX_VALUE,
+                        overflow = if (tvUi) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )
                 }
 
@@ -378,8 +345,8 @@ private fun TrackRow(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        maxLines = if (tvUi) 1 else Int.MAX_VALUE,
+                        overflow = if (tvUi) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )
                 }
             }

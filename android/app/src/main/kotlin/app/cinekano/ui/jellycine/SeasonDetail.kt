@@ -89,6 +89,7 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
         title = model.seasonLabel(season),
         subtitle = seriesTitle,
         onDismiss = { model.back() },
+        buttons = { ModernDialogSecondaryButton(model.tr("Schließen", "Close")) { model.back() } },
     ) {
         if (model.pendingSeason.isNotEmpty()) {
             CircularProgressIndicator()
