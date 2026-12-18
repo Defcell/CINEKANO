@@ -58,9 +58,12 @@ internal class TvTitleNavigation {
 
 internal val LocalTvTitleNavigation = compositionLocalOf<TvTitleNavigation?> { null }
 
+internal val LocalTvCoverTilt = compositionLocalOf { true }
+
 internal fun Modifier.tvTitleFocus(shape: Shape, index: Int): Modifier = composed {
     if (!tvUi) return@composed this
     val navigation = LocalTvTitleNavigation.current
+    val tiltEnabled = LocalTvCoverTilt.current
     val accent = Ocean
     var entered by rememberSaveable { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
@@ -77,7 +80,13 @@ internal fun Modifier.tvTitleFocus(shape: Shape, index: Int): Modifier = compose
             entered = true
         }
     }
-    LaunchedEffect(tilt) {
+    LaunchedEffect(tilt, tiltEnabled) {
+        if (!tiltEnabled) {
+            tilt = null
+            rotationX.snapTo(0f)
+            rotationY.snapTo(0f)
+            return@LaunchedEffect
+        }
         val (move, arrived) = tilt ?: return@LaunchedEffect
         val direction = move.direction * if (arrived) -1f else 1f
         launch {
@@ -102,7 +111,7 @@ internal fun Modifier.tvTitleFocus(shape: Shape, index: Int): Modifier = compose
     )
     tvRememberFocus().onFocusChanged { state ->
         if (focused != state.isFocused) {
-            navigation?.recentMove()?.let { tilt = it to state.isFocused }
+            if (tiltEnabled) navigation?.recentMove()?.let { tilt = it to state.isFocused }
             focused = state.isFocused
         }
         if (!focused) {
@@ -138,8 +147,8 @@ internal fun Modifier.tvTitleFocus(shape: Shape, index: Int): Modifier = compose
                 val limitedScale = scale.coerceIn(1f - growth, 1f + growth)
                 layer.scaleX = limitedScale
                 layer.scaleY = limitedScale
-                layer.rotationX = rotationX.value
-                layer.rotationY = rotationY.value
+                layer.rotationX = if (tiltEnabled) rotationX.value else 0f
+                layer.rotationY = if (tiltEnabled) rotationY.value else 0f
                 layer.cameraDistance = distance
                 layer.alpha = arrival
                 drawLayer(layer)

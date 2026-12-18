@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -123,6 +124,7 @@ internal fun CinekanoPhone(
                                 val scrollSpec = LocalBringIntoViewSpec.current
                                 CompositionLocalProvider(
                                     LocalTvTitleNavigation provides titleNavigation,
+                                    LocalTvCoverTilt provides (isTv && m.coverTilt),
                                     LocalBringIntoViewSpec provides when {
                                         !isTv -> scrollSpec
                                         route == "detail" -> TvDetailScrollSpec
@@ -184,12 +186,24 @@ internal fun CinekanoPhone(
                                             else -> {
                                             val nested = route !in listOf("account", "library")
                                             val backFocus = remember { FocusRequester() }
+                                            val playFocus = remember { FocusRequester() }
                                             val titleHeader = isTv && route == "detail" &&
                                                 !m.busy && m.failure == null && m.detail != null
-                                            val tvBack: @Composable () -> Unit = {
-                                                LaunchedEffect(backFocus) {
+                                            val listState = LocalDetailList.current ?: rememberLazyListState()
+                                            if (titleHeader) {
+                                                LaunchedEffect(m.detail?.anime?.url) {
+                                                    if (listState.firstVisibleItemIndex != 0) listState.scrollToItem(0)
                                                     withFrameNanos { }
-                                                    backFocus.requestFocus()
+                                                    val focusedPlay = runCatching { playFocus.requestFocus() }.getOrDefault(false)
+                                                    if (!focusedPlay) backFocus.requestFocus()
+                                                }
+                                            }
+                                            val tvBack: @Composable () -> Unit = {
+                                                if (!titleHeader) {
+                                                    LaunchedEffect(backFocus) {
+                                                        withFrameNanos { }
+                                                        backFocus.requestFocus()
+                                                    }
                                                 }
                                                 RoundIcon(
                                                     "back",
@@ -199,7 +213,7 @@ internal fun CinekanoPhone(
                                             }
                                             LazyColumn(
                                                 Modifier.fillMaxSize().testTag("phone-content"),
-                                                state = LocalDetailList.current ?: androidx.compose.foundation.lazy.rememberLazyListState(),
+                                                state = listState,
                                                     contentPadding = PaddingValues(
                                                     top = when {
                                                         titleHeader -> 0.dp
@@ -233,7 +247,13 @@ internal fun CinekanoPhone(
                                                     else ->
                                                         when (route) {
                                                             "detail" -> {
-                                                                detail(m, play, if (titleHeader) tvBack else null)
+                                                                detail(
+                                                                    m,
+                                                                    play,
+                                                                    if (titleHeader) tvBack else null,
+                                                                    playFocus.takeIf { titleHeader },
+                                                                    backFocus.takeIf { titleHeader },
+                                                                )
                                                             }
                                                             "listAll" -> listAll(m, isTv)
                                                             "library" -> library(m)
