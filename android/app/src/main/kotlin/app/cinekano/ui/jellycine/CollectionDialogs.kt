@@ -1,5 +1,7 @@
 package app.cinekano
 
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -7,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -17,9 +18,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +41,11 @@ internal fun ModernCollectionPickerDialog(
         subtitle = m.displayTitle(dialog.anime),
         icon = Icons.Rounded.Bookmarks,
         onDismiss = onDismiss,
+        headerAction = {
+            RoundIcon("plus", m.tr("Neue Sammlung", "New collection")) {
+                if (!m.actionBusy) m.editCollection(null)
+            }
+        },
         buttons = {
             ModernDialogPrimaryButton(m.tr("Fertig", "Done"), onClick = onDismiss)
         },
@@ -48,43 +57,6 @@ internal fun ModernCollectionPickerDialog(
                     .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (m.media == "series") {
-                val createShape = RoundedCornerShape(14.dp)
-                val createClick = { m.editCollection(null) }
-                Surface(
-                    shape = createShape,
-                    color = Ocean.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = 50.dp)
-                            .clip(createShape)
-                            .then(
-                                if (tv) Modifier.tvFocus(createShape).tvFocusAction(createClick)
-                                else Modifier.clickable(onClick = createClick)
-                            ),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Add,
-                            contentDescription = null,
-                            tint = Ocean,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            text = m.tr("Neue Sammlung erstellen", "Create new collection"),
-                            color = Ocean,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-
             if (dialog.collections.isEmpty()) {
                 Text(
                     text = m.tr("Noch keine Sammlungen vorhanden.", "No collections yet."),
@@ -126,7 +98,7 @@ internal fun ModernCollectionPickerDialog(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
-                            text = collection.title,
+                            text = collection.title + " · " + if (collection.id < 0) m.tr("Lokal", "Local") else m.tr("Konto", "Account"),
                             color = if (checked) Color.White else Color.White.copy(alpha = 0.88f),
                             fontSize = 15.sp,
                             fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
@@ -163,6 +135,9 @@ internal fun ModernEditCollectionDialog(
         mutableStateOf(dialog.details?.isPublic ?: false)
     }
 
+    val cancelFocus = remember { FocusRequester() }
+    val focusCancel = tvUi && dialog.collection == null
+
     CinekanoDialogShell(
         title =
             if (dialog.collection == null) m.tr("Neue Sammlung", "New collection")
@@ -174,11 +149,12 @@ internal fun ModernEditCollectionDialog(
             ModernDialogSecondaryButton(
                 label = m.tr("Abbrechen", "Cancel"),
                 enabled = !m.actionBusy,
+                modifier = if (focusCancel) Modifier.focusRequester(cancelFocus) else Modifier,
                 onClick = onDismiss,
             )
             ModernDialogPrimaryButton(
                 label = m.tr("Speichern", "Save"),
-                enabled = !m.actionBusy && name.isNotBlank(),
+                enabled = !m.actionBusy && name.trim().length >= 2,
             ) {
                 m.saveCollection(
                     dialog.collection,
@@ -189,34 +165,43 @@ internal fun ModernEditCollectionDialog(
             }
         },
     ) {
+        if (focusCancel) {
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                cancelFocus.requestFocus()
+            }
+        }
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            LoginTextInput("collection-name") { field, showKeyboard ->
+            dialog.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            ConfirmedTextInput("collection-name", m.tr("Name der Sammlung", "Collection name"), name) { field, finishEditing ->
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(160) },
                     label = { Text(m.tr("Name der Sammlung", "Collection name")) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus = showKeyboard),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { finishEditing() }),
                     modifier = field,
                 )
             }
-            LoginTextInput("collection-description") { field, showKeyboard ->
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it.take(500) },
-                    label = { Text(m.tr("Beschreibung (optional)", "Description (optional)")) },
-                    minLines = if (tvUi) 1 else 2,
-                    maxLines = if (tvUi) 2 else 4,
-                    shape = RoundedCornerShape(14.dp),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(showKeyboardOnFocus = showKeyboard),
-                    modifier = field,
-                )
+            if (m.media != "series" || !m.accountActive || dialog.initial == null) {
+                ConfirmedTextInput("collection-description", m.tr("Beschreibung (optional)", "Description (optional)"), description) { field, _ ->
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it.take(500) },
+                        label = { Text(m.tr("Beschreibung (optional)", "Description (optional)")) },
+                        minLines = if (tvUi) 1 else 2,
+                        maxLines = if (tvUi) 2 else 4,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = field,
+                    )
+                }
             }
-            if (m.accountAnime && !m.isLocalCollectionView && dialog.initial == null) {
+            if (m.accountAnime && dialog.collection?.id?.let { it > 0 } != false) {
                 val toggleShape = RoundedCornerShape(14.dp)
                 val togglePublic = { public = !public }
                 Surface(

@@ -43,6 +43,7 @@ internal fun SearchContainer(m: PhoneModel) {
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val listState = rememberLazyListState()
+    FocusTvEntry(m, "search", requester, m.matches.isEmpty() && !m.busy && !m.searchLoading)
     var filters by remember { mutableStateOf(m.query to m.selectedGenre) }
     LaunchedEffect(m.query, m.selectedGenre) {
         val next = m.query to m.selectedGenre

@@ -3,11 +3,16 @@
 package app.cinekano
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -15,6 +20,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.*
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -74,11 +81,14 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
     val detail = model.detail ?: return
     val isTv = tvUi
     val seriesTitle = catalogueDisplayTitle(model, detail.anime)
+    val episodes = rememberLazyListState()
+    val scroll = rememberCoroutineScope()
+    val scrollStep = with(LocalDensity.current) { 90.dp.toPx() }
+    val lastPlayable = detail.episodes.indexOfLast { it.available }
     CinekanoDialogShell(
         title = model.seasonLabel(season),
         subtitle = seriesTitle,
         onDismiss = { model.back() },
-        buttons = { ModernDialogSecondaryButton(model.tr("Schließen", "Close")) { model.back() } },
     ) {
         if (model.pendingSeason.isNotEmpty()) {
             CircularProgressIndicator()
@@ -86,15 +96,58 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
             Text(model.tr("Keine Folgen verfügbar.", "No episodes available."), color = Muted)
         } else {
             androidx.compose.foundation.lazy.LazyColumn(
-                Modifier.fillMaxWidth().heightIn(max = if (isTv) 220.dp else 420.dp),
+                Modifier.fillMaxWidth().heightIn(max = if (isTv) 300.dp else 420.dp)
+                    .then(
+                        if (isTv && lastPlayable == -1) Modifier
+                            .onPreviewKeyEvent { event ->
+                                val direction = when (event.key) {
+                                    Key.DirectionDown -> 1
+                                    Key.DirectionUp -> -1
+                                    else -> 0
+                                }
+                                val canScroll = if (direction > 0) episodes.canScrollForward else episodes.canScrollBackward
+                                if (event.type != KeyEventType.KeyDown || direction == 0 || !canScroll) {
+                                    false
+                                } else {
+                                    scroll.launch {
+                                        val layout = episodes.layoutInfo
+                                        episodes.animateScrollBy(direction * (layout.viewportEndOffset - layout.viewportStartOffset) * .65f)
+                                    }
+                                    true
+                                }
+                            }.focusable()
+                        else Modifier
+                    ),
+                state = episodes,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                itemsIndexed(detail.episodes, key = { index, episode -> "${episode.url}:$index" }) { _, episode ->
+                itemsIndexed(detail.episodes, key = { index, episode -> "${episode.url}:$index" }) { index, episode ->
+                    val languages = Languages.formatEpisodeLanguages(
+                        episode.languages,
+                        model.en,
+                        defaultJapaneseOrigin = model.media == "anime",
+                    )
+                    val episodeInfo = listOf(
+                        episode.number,
+                        languages,
+                        if (episode.available) "" else model.tr("Demnächst", "Upcoming"),
+                        if (episode.available) "" else episode.releasedAt,
+                    ).filter { it.isNotBlank() }.joinToString(" · ")
                     Tile(
                         episode.title,
-                        if (episode.available) episode.number else model.tr("Demnächst", "Upcoming"),
+                        episodeInfo,
                         "play",
                         enabled = episode.available,
+                        modifier = if (isTv && index == lastPlayable) Modifier.onPreviewKeyEvent { event ->
+                            if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown ||
+                                index == detail.episodes.lastIndex || !episodes.canScrollForward
+                            ) {
+                                false
+                            } else {
+                                scroll.launch { episodes.animateScrollBy(scrollStep) }
+                                true
+                            }
+                        } else Modifier,
                     ) {
                         model.back()
                         play(episode, detail.anime.url, detail.anime.poster, model.preferredTrack,

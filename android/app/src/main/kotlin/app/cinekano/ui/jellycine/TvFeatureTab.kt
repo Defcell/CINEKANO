@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -33,7 +34,12 @@ import app.cinekano.core.Models.Anime
 import kotlinx.coroutines.delay
 
 @Composable
-internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocused: () -> Unit) {
+internal fun TvFeatureTab(
+    m: PhoneModel,
+    featured: List<Anime>,
+    detailsFocus: FocusRequester,
+    onControlsFocused: (Boolean) -> Unit,
+) {
     var profile by remember { mutableStateOf(false) }
     val height = (LocalConfiguration.current.screenHeightDp.dp * .63f).coerceIn(240.dp, 520.dp)
     Box(Modifier.fillMaxWidth().height(if (featured.isEmpty()) 72.dp else height)) {
@@ -42,6 +48,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocuse
             val activeIndex = page.mod(featured.size)
             val currentItem = featured[activeIndex]
             val anchor = rememberCover(currentItem.url)
+            FocusTvEntry(m, "home", detailsFocus)
             LaunchedEffect(m.media, currentItem.url, featured, m.route) {
                 if (m.route == "detail") return@LaunchedEffect
                 if (featured.size > 1) {
@@ -101,7 +108,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocuse
                 )
                 Column(
                     Modifier.align(Alignment.BottomStart)
-                        .widthIn(max = 460.dp)
+                        .fillMaxWidth()
                         .padding(start = 42.dp, end = 20.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -112,20 +119,20 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocuse
                     ) { item ->
                         val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url))
                         LaunchedEffect(item.url) { m.prepareFeatured(item) }
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(Modifier.widthIn(max = 460.dp)) {
                             HeroTitle(
                                 title = artwork?.title.orEmpty().ifBlank { item.title },
                                 logo = artwork?.logo.orEmpty(),
                             )
-                            val heroLabel = heroMetadataLabel(
-                                m.mediaBadgeLabel(),
-                                artwork,
-                                m.featuredInfo[item.url]?.label.orEmpty().ifBlank { item.label },
-                            )
-                            if (heroLabel.isNotBlank()) Text(heroLabel, color = Muted)
                         }
                     }
-                    Row(Modifier.onFocusChanged { if (it.hasFocus) onControlsFocused() }.focusGroup(),
+                    val artwork = heroMetadata(currentItem, m.media, m.en, m.customTitle(currentItem.url))
+                    val heroLabel = heroMetadataLabel(
+                        m.mediaBadgeLabel(), artwork,
+                        m.featuredInfo[currentItem.url]?.label.orEmpty().ifBlank { currentItem.label },
+                    )
+                    Row(Modifier.onFocusChanged { onControlsFocused(it.hasFocus) }.focusGroup(),
+                        verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (featured.size > 1) {
                             TvHeroArrow(m.tr("Vorheriger Titel", "Previous title"), "left") {
@@ -136,7 +143,7 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocuse
                             shape = CircleShape,
                             color = Ocean,
                             contentColor = Color.Black,
-                            modifier = Modifier.focusRequester(anchor.focus).tvFocus(CircleShape)
+                            modifier = Modifier.focusRequester(detailsFocus).focusRequester(anchor.focus).tvFocus(CircleShape)
                                 .testTag("tv-hero-details")
                                 .tvFocusAction { anchor.open(m, currentItem.url) },
                         ) {
@@ -148,6 +155,13 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocuse
                                 page = (activeIndex + 1) % featured.size
                             }
                         }
+                        Text(
+                            heroLabel,
+                            modifier = Modifier.weight(1f).padding(start = 4.dp),
+                            color = Muted,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
                     }
                 }
             }
@@ -160,10 +174,12 @@ internal fun TvFeatureTab(m: PhoneModel, featured: List<Anime>, onControlsFocuse
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                listOf("anime", "movies", "series").forEach { category ->
+                listOf("anime", "series", "movies").forEach { category ->
                     val selected = category == m.media
+                    val categoryFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+                    FocusTvEntry(m, "home", categoryFocus, featured.isEmpty() && !m.busy && selected)
                     Column(
-                        Modifier.tvFocus(RoundedCornerShape(50))
+                        Modifier.focusRequester(categoryFocus).tvFocus(RoundedCornerShape(50))
                             .testTag("tv-category-" + category)
                             .tvFocusAction { m.navigate(category) }
                             .padding(horizontal = 12.dp, vertical = 6.dp),

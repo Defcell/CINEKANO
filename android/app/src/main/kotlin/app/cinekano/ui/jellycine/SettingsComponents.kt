@@ -49,6 +49,7 @@ internal fun SettingsItem(
     isDestructive: Boolean = false,
     accentColor: Color = MaterialTheme.colorScheme.primary,
     trailing: @Composable (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val tv = tvUi
@@ -66,7 +67,8 @@ internal fun SettingsItem(
             .padding(horizontal = if (tv) 10.dp else 16.dp, vertical = if (tv) 6.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
+        if (leading != null) leading()
+        else Box(
             modifier = Modifier
                 .size(if (tv) 32.dp else 42.dp)
                 .background(

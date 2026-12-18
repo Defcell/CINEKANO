@@ -72,7 +72,6 @@ internal fun CinekanoPhone(
                                     editingProfile = null,
                                     isOnboarding = true,
                                     extraTopPadding = 56.dp,
-                                    onCancel = { m.back() },
                                 )
                                 Box(Modifier.padding(top = 12.dp, start = 12.dp)) {
                                     RoundIcon("back", m.tr("Zurück", "Back")) { m.back() }
@@ -90,7 +89,6 @@ internal fun CinekanoPhone(
                                     editingProfile = target,
                                     isOnboarding = false,
                                     extraTopPadding = 56.dp,
-                                    onCancel = { m.back() },
                                 )
                                 Box(Modifier.padding(top = 12.dp, start = 12.dp)) {
                                     RoundIcon("back", m.tr("Zurück", "Back")) { m.back() }
@@ -125,7 +123,12 @@ internal fun CinekanoPhone(
                                 val scrollSpec = LocalBringIntoViewSpec.current
                                 CompositionLocalProvider(
                                     LocalTvTitleNavigation provides titleNavigation,
-                                    LocalBringIntoViewSpec provides if (isTv && route == "detail") TvDetailScrollSpec else scrollSpec,
+                                    LocalBringIntoViewSpec provides when {
+                                        !isTv -> scrollSpec
+                                        route == "detail" -> TvDetailScrollSpec
+                                        route in setOf("search", "library", "localLibrary", "listAll", "localListAll", "shelf", "collection", "community") -> TvTitleScrollSpec
+                                        else -> scrollSpec
+                                    },
                                 ) {
                                     val pages = rememberSaveableStateHolder()
                                     val page = "${m.activeProfileId}:${m.media}:${route}"
@@ -152,7 +155,7 @@ internal fun CinekanoPhone(
                                                                 editingProfile = null,
                                                                 isOnboarding = false,
                                                                 extraTopPadding = extraTop,
-                                                                onCancel = { m.back() },
+
                                                             )
                                                         else -> {
                                                             val target =
@@ -164,7 +167,7 @@ internal fun CinekanoPhone(
                                                                 editingProfile = target,
                                                                 isOnboarding = false,
                                                                 extraTopPadding = extraTop,
-                                                                onCancel = { m.back() },
+
                                                             )
                                                         }
                                                     }
@@ -276,14 +279,17 @@ internal fun CinekanoPhone(
                                     )
                                 }
                             }
-                            if (showProfileMenu) {
-                                AccountOverview(m) { showProfileMenu = false }
+                            if (showProfileMenu || m.showReturnedProfileMenu) {
+                                AccountOverview(m) {
+                                    showProfileMenu = false
+                                    m.dismissReturnedProfileMenu()
+                                }
                             }
                         }
                     }
                 }
             }
-            PhoneDialogs(m)
+            PhoneDialogs(m, play)
             updateDialog()
             LaunchedEffect(m.notice) {
                 if (m.notice.isNotBlank()) {

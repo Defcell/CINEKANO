@@ -283,10 +283,11 @@ class SeriesCatalog(
             }
         }
         val ordered = seasons.values.sortedBy { number(it.url, "staffel") }
-        val episodes = ArrayList<Episode>()
-        val seen = HashSet<String>()
+        val episodes = LinkedHashMap<String, Episode>()
         val onclickLocationRegex = Regex("(?:window\\.)?location(?:\\.href)?\\s*=\\s*['\"]([^'\"]+)['\"]")
-        for (row in doc.select(".episode-row")) {
+        val upcomingLabel = Regex("""\b(?:demnächst|coming soon)\b""", RegexOption.IGNORE_CASE)
+        val today = java.time.LocalDate.now()
+        for (row in doc.select(".episode-row, tr.episode-unavailable, tr.is-unreleased, tr.upcoming")) {
             var target = if (row.hasAttr("href")) row.absUrl("href") else ""
             if (target.isBlank()) {
                 target = row.selectFirst("a[href*=episode-]")?.absUrl("href").orEmpty()
@@ -294,30 +295,36 @@ class SeriesCatalog(
             if (target.isBlank()) {
                 target = onclickLocationRegex.find(row.attr("onclick"))?.groupValues?.get(1).orEmpty()
             }
-            target = url(target)
-            var epNum = CatalogMarkup.text(row, ".episode-number-cell,th")
-            if (epNum.isBlank()) epNum = number(target, "episode").toString()
-            var epTitle = CatalogMarkup.text(row, ".episode-title-ger")
-            if (epTitle.isBlank()) epTitle = CatalogMarkup.text(row, ".episode-title-eng,.episode-title-cell")
-            val key = target.ifBlank { epNum }
-            if (!seen.add(key)) continue
+            target = url(target).takeIf { number(it, "episode") > 0 && ContentIds.seriesKey(it) == ContentIds.seriesKey(root) }.orEmpty()
+            val epNum = CatalogMarkup.text(row, ".episode-number-cell,th")
+                .ifBlank { row.attr("data-episode-number") }
+                .ifBlank { number(target, "episode").takeIf { it > 0 }?.toString().orEmpty() }
+            val key = epNum.toIntOrNull()?.toString() ?: epNum
+            if (key.isBlank()) continue
+            val epTitle = CatalogMarkup.text(row, ".episode-title-ger")
+                .ifBlank { CatalogMarkup.text(row, ".episode-title-eng") }
+            val releaseBadge = CatalogMarkup.text(row, ".badge-release")
+            val releasedAt = CatalogMarkup.releasedAt(row).ifBlank { releaseBadge }
+            val futureDate = releasedAt.takeIf { it.isNotBlank() }
+                ?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+                ?.isAfter(today) == true
             val available = target.isNotBlank() &&
-                !row.hasClass("disabled") &&
-                !row.hasClass("unavailable") &&
-                !row.hasAttr("data-unavailable")
-            episodes.add(
-                Episode(
-                    title = epTitle.ifBlank { "Episode $epNum" },
-                    url = target,
-                    number = epNum,
-                    languages = CatalogMarkup.episodeLanguages(row, animeCatalog = false),
-                    available = available,
-                    seen = false,
-                    releasedAt = CatalogMarkup.releasedAt(row)
-                )
+                !row.`is`(".disabled,.unavailable,.episode-unavailable,.is-unreleased,.upcoming,[data-unavailable],[aria-disabled=true],[data-released=0],[data-released=false]") &&
+                row.selectFirst(".episode-unavailable,.is-unreleased,.upcoming,.badge-upcoming,[aria-disabled=true]") == null &&
+                !upcomingLabel.containsMatchIn(row.text()) &&
+                !futureDate
+            val episode = Episode(
+                title = epTitle.ifBlank { "Episode $epNum" },
+                url = target,
+                number = epNum,
+                languages = CatalogMarkup.episodeLanguages(row, animeCatalog = false),
+                available = available,
+                seen = false,
+                releasedAt = releasedAt
             )
+            if (episodes[key]?.available != true) episodes[key] = episode
         }
-        return Detail(anime, ordered, episodes.toList())
+        return Detail(anime, ordered, episodes.values.toList())
     }
 
     @Throws(IOException::class)

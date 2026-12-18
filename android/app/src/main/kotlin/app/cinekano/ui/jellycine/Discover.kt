@@ -329,13 +329,15 @@ internal fun LazyListScope.discoverCalendar(m: PhoneModel, play: PlayEpisode) {
                 items = visibleEpisodes,
                 key = { ep -> "$day#${ep.url}#${ep.time}#${ep.language}#${ep.title}" },
             ) { episode ->
-                CalendarEpisodeCard(m, episode, play)
+                CalendarEpisodeCard(m, episode, play, first = day == visibleDates.firstOrNull() && episode == visibleEpisodes.firstOrNull())
             }
         }
     }
 
     if (renderedCount == 0) {
         item(key = "calendar-empty") {
+            val refreshFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+            FocusTvEntry(m, "discover", refreshFocus, !m.busy)
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 48.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -357,6 +359,10 @@ internal fun LazyListScope.discoverCalendar(m: PhoneModel, play: PlayEpisode) {
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center,
                 )
+                if (tvUi && !m.busy) {
+                    Tile(m.tr("Kalender aktualisieren", "Refresh calendar"), icon = "refresh",
+                        modifier = Modifier.focusRequester(refreshFocus)) { m.refresh() }
+                }
             }
         }
     }
@@ -445,6 +451,7 @@ private fun CalendarEpisodeCard(
     m: PhoneModel,
     episode: CalendarEpisode,
     play: PlayEpisode,
+    first: Boolean,
 ) {
     val resolvedUrl = m.artworkSource().url(episode.url)
     val seriesUrl =
@@ -472,6 +479,7 @@ private fun CalendarEpisodeCard(
             )
         }
     val anchor = rememberCover(seriesUrl)
+    if (first) FocusTvEntry(m, "discover", anchor.focus)
     val custom = m.customTitle(seriesUrl)
     val cardMeta = cardMetadata(calendarAnime, m.media, m.en, custom)
     val fallbackTitle = localizeCalendarText(episode.title, m.en)

@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.*
@@ -23,6 +22,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -79,6 +80,16 @@ internal fun HeaderProfileAndNotificationButtons(
 ) {
     val active = m.activeProfile
     val unreadCount = m.unreadNotificationCount()
+    val television = tvUi
+    val bellFocus = remember { FocusRequester() }
+    var returnToBell by remember { mutableStateOf(false) }
+    LaunchedEffect(m.dialog) {
+        if (television && returnToBell && m.dialog != PhoneDialog.Notifications) {
+            withFrameNanos { }
+            bellFocus.requestFocus()
+            returnToBell = false
+        }
+    }
     val glassGradient =
         Brush.horizontalGradient(
             colors = listOf(Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0.06f))
@@ -93,8 +104,11 @@ internal fun HeaderProfileAndNotificationButtons(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         IconButton(
-            onClick = { m.navigate("notifications") },
-            modifier = Modifier.size(48.dp).tvFocus(CircleShape).testTag("notifications_button"),
+            onClick = {
+                returnToBell = television
+                m.openNotifications(television)
+            },
+            modifier = Modifier.size(48.dp).focusRequester(bellFocus).tvFocus(CircleShape).testTag("notifications_button"),
         ) {
             Box(
                 modifier =
@@ -153,7 +167,6 @@ internal fun ProfileSetupScreen(
     editingProfile: UserProfile?,
     isOnboarding: Boolean,
     extraTopPadding: Dp = 0.dp,
-    onCancel: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val initialName =
@@ -210,7 +223,7 @@ internal fun ProfileSetupScreen(
                     top = if (isOnboarding) 24.dp else (12.dp + extraTopPadding),
                     bottom = 32.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             item(key = "profile_setup_header") {
                 Column(
@@ -278,30 +291,65 @@ internal fun ProfileSetupScreen(
                         )
                     }
 
-                    LoginTextInput("profile_name_input", formWidth) { field, showKeyboard ->
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { if (it.length <= 32) name = it },
-                            singleLine = true,
-                            label = { Text(m.tr("Profilname", "Profile name")) },
-                            placeholder = { Text(editingProfile?.name ?: initialName) },
-                            shape = RoundedCornerShape(16.dp),
-                            colors =
-                                OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = Ocean,
-                                    unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
-                                    focusedLabelColor = Ocean,
-                                    unfocusedLabelColor = Muted,
-                                    focusedTextColor = Color.White,
-                                    unfocusedTextColor = Color.White,
-                                    cursorColor = Ocean,
-                                    focusedContainerColor = Color.White.copy(alpha = 0.04f),
-                                    unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+                    Row(
+                        modifier = formWidth,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (editingProfile != null) {
+                            val canDelete = editingProfile.id != m.activeProfileId && !m.actionBusy
+                            FilledTonalIconButton(
+                                onClick = { m.deleteProfile(editingProfile.id) },
+                                enabled = canDelete,
+                                modifier = Modifier.size(48.dp)
+                                    .then(if (canDelete) Modifier.tvFocus(CircleShape) else Modifier)
+                                    .testTag("profile_delete_button"),
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.error.copy(alpha = 0.16f),
+                                    contentColor = MaterialTheme.colorScheme.error,
                                 ),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, showKeyboardOnFocus = showKeyboard),
-                            keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-                            modifier = field,
-                        )
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, m.tr("Profil löschen", "Delete profile"))
+                            }
+                        }
+                        ConfirmedTextInput(
+                            tag = "profile_name_input",
+                            label = m.tr("Profilname", "Profile name"),
+                            value = name,
+                            modifier = Modifier.weight(1f),
+                        ) { field, finishEditing ->
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = { if (it.length <= 32) name = it },
+                                singleLine = true,
+                                label = { Text(m.tr("Profilname", "Profile name")) },
+                                placeholder = { Text(editingProfile?.name ?: initialName) },
+                                shape = RoundedCornerShape(16.dp),
+                                colors =
+                                    OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = Ocean,
+                                        unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+                                        focusedLabelColor = Ocean,
+                                        unfocusedLabelColor = Muted,
+                                        focusedTextColor = Color.White,
+                                        unfocusedTextColor = Color.White,
+                                        cursorColor = Ocean,
+                                        focusedContainerColor = Color.White.copy(alpha = 0.04f),
+                                        unfocusedContainerColor = Color.White.copy(alpha = 0.03f),
+                                    ),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { finishEditing() }),
+                                modifier = field,
+                            )
+                        }
+                        FilledIconButton(
+                            onClick = saveProfile,
+                            modifier = Modifier.size(48.dp).tvFocus(CircleShape).testTag("profile_save_button"),
+                            colors = IconButtonDefaults.filledIconButtonColors(containerColor = Ocean, contentColor = Color.Black),
+                        ) {
+                            Icon(Icons.Rounded.Check, if (editingProfile == null) m.tr("Profil erstellen", "Create profile")
+                                else m.tr("Änderungen speichern", "Save changes"))
+                        }
                     }
                 }
             }
@@ -314,94 +362,7 @@ internal fun ProfileSetupScreen(
                 onSelect = { selectedAvatar = it },
             )
 
-            item(key = "profile_setup_actions") {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Button(
-                        onClick = saveProfile,
-                        shape = RoundedCornerShape(16.dp),
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                containerColor = Ocean,
-                                contentColor = Color.Black,
-                            ),
-                        modifier =
-                            formWidth
-                                .heightIn(min = if (isTv) 42.dp else 52.dp)
-                                .tvFocus(RoundedCornerShape(16.dp))
-                                .testTag("profile_save_button"),
-                    ) {
-                        Text(
-                            text =
-                                if (editingProfile != null) {
-                                    m.tr("Änderungen speichern", "Save changes")
-                                } else {
-                                    m.tr("Profil erstellen", "Create profile")
-                                },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
 
-                    if (onCancel != null && (!isOnboarding || m.profiles.isNotEmpty())) {
-                        OutlinedButton(
-                            onClick = onCancel,
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                            colors =
-                                ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color.White.copy(alpha = 0.04f),
-                                    contentColor = Color.White,
-                                ),
-                            modifier =
-                                formWidth
-                                    .heightIn(min = if (isTv) 40.dp else 48.dp)
-                                    .tvFocus(RoundedCornerShape(16.dp))
-                                    .testTag("profile_cancel_button"),
-                        ) {
-                            Text(
-                                text = m.tr("Abbrechen", "Cancel"),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                    }
-
-                    if (editingProfile != null) {
-                        val errorColor = MaterialTheme.colorScheme.error
-                        OutlinedButton(
-                            onClick = { m.deleteProfile(editingProfile.id) },
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, errorColor.copy(alpha = 0.45f)),
-                            colors =
-                                ButtonDefaults.outlinedButtonColors(
-                                    containerColor = errorColor.copy(alpha = 0.1f),
-                                    contentColor = errorColor,
-                                ),
-                            modifier =
-                                formWidth
-                                    .heightIn(min = if (isTv) 40.dp else 48.dp)
-                                    .tvFocus(RoundedCornerShape(16.dp))
-                                    .testTag("profile_delete_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = m.tr("Profil löschen", "Delete profile"),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -507,17 +468,16 @@ internal fun ProfilesManagementScreen(
                     end = 16.dp,
                     top = when {
                         isOnboardingChooser -> 28.dp
-                        tvUi -> 16.dp
                         else -> 12.dp + extraTopPadding
                     },
                     bottom = 36.dp,
                 ),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         ) {
             item(key = "profiles_header") {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = if (isOnboardingChooser) Alignment.CenterHorizontally else Alignment.Start,
+                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (isOnboardingChooser) {
@@ -528,7 +488,7 @@ internal fun ProfilesManagementScreen(
                         color = Color.White,
                         fontSize = if (tvUi) 21.sp else 26.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = if (isOnboardingChooser) TextAlign.Center else TextAlign.Start,
+                        textAlign = TextAlign.Center,
                     )
                     Text(
                         text =
@@ -545,7 +505,7 @@ internal fun ProfilesManagementScreen(
                             },
                         color = Muted,
                         fontSize = 14.sp,
-                        textAlign = if (isOnboardingChooser) TextAlign.Center else TextAlign.Start,
+                        textAlign = TextAlign.Center,
                     )
                 }
             }
@@ -554,33 +514,33 @@ internal fun ProfilesManagementScreen(
                 count = rows.size,
                 key = { idx -> "profile_row_$idx" },
             ) { rowIdx ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                ) {
-                    rows[rowIdx].forEach { item ->
-                        if (item != null) {
-                            ProfileGridCard(
-                                profile = item,
-                                isActive = !isOnboardingChooser && item.id == activeId,
-                                en = m.en,
-                                modifier = Modifier.weight(1f),
-                                onSelect = {
-                                    if (isOnboardingChooser) m.finishOnboardingWithProfile(item.id)
-                                    else m.switchProfile(item.id)
-                                },
-                                onEdit = { m.openEditProfile(item.id, "profiles") },
-                            )
-                        } else {
-                            AddProfileGridCard(
-                                label = m.tr("Profil hinzufügen", "Add profile"),
-                                modifier = Modifier.weight(1f),
-                                onClick = { m.openCreateProfile("profiles") },
-                            )
+                BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val cardWidth = (maxWidth - 14.dp * (columns - 1)) / columns
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                    ) {
+                        rows[rowIdx].forEach { item ->
+                            if (item != null) {
+                                ProfileGridCard(
+                                    profile = item,
+                                    isActive = !isOnboardingChooser && item.id == activeId,
+                                    en = m.en,
+                                    modifier = Modifier.width(cardWidth),
+                                    onSelect = {
+                                        if (isOnboardingChooser) m.finishOnboardingWithProfile(item.id)
+                                        else m.switchProfile(item.id)
+                                    },
+                                    onEdit = { m.openEditProfile(item.id, "profiles") },
+                                )
+                            } else {
+                                AddProfileGridCard(
+                                    label = m.tr("Profil hinzufügen", "Add profile"),
+                                    modifier = Modifier.width(cardWidth),
+                                    onClick = { m.openCreateProfile("profiles") },
+                                )
+                            }
                         }
-                    }
-                    repeat(columns - rows[rowIdx].size) {
-                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
@@ -605,94 +565,76 @@ private fun ProfileGridCard(
             Modifier.clickable(onClick = onSelect)
         }
 
-    Surface(
-        modifier = modifier.clip(cardShape).then(interaction).testTag("profile_card_${profile.id}"),
-        shape = cardShape,
-        color = if (isActive) Ocean.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f),
-        border =
-            BorderStroke(
-                width = if (isActive) 2.dp else 1.dp,
-                color = if (isActive) Ocean else Color.White.copy(alpha = 0.12f),
-            ),
-    ) {
-        Box(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Box(
-                    modifier = Modifier.size(92.dp),
-                    contentAlignment = Alignment.Center,
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().clip(cardShape).then(interaction).testTag("profile_card_${profile.id}"),
+            shape = cardShape,
+            color = if (isActive) Ocean.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.05f),
+            border =
+                BorderStroke(
+                    width = if (isActive) 2.dp else 1.dp,
+                    color = if (isActive) Ocean else Color.White.copy(alpha = 0.12f),
+                ),
+        ) {
+            Box(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    ProfileAvatarImage(
-                        avatar = profile.avatar,
-                        en = en,
-                        modifier =
-                            Modifier.fillMaxSize()
-                                .border(
-                                    width = if (isActive) 2.dp else 1.dp,
-                                    color = if (isActive) Ocean else Color.White.copy(alpha = 0.2f),
-                                    shape = RoundedCornerShape(22.dp),
-                                ),
-                        shape = RoundedCornerShape(22.dp),
-                    )
-                }
-
-                Text(
-                    text = profile.name,
-                    color = Color.White,
-                    fontSize = 15.sp,
-                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-
-                if (isActive) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Ocean.copy(alpha = 0.18f),
-                        border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
+                    Box(
+                        modifier = Modifier.size(92.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(
-                            text = if (en) "Active" else "Aktiv",
-                            color = Ocean,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                        ProfileAvatarImage(
+                            avatar = profile.avatar,
+                            en = en,
+                            modifier =
+                                Modifier.fillMaxSize()
+                                    .border(
+                                        width = if (isActive) 2.dp else 1.dp,
+                                        color = if (isActive) Ocean else Color.White.copy(alpha = 0.2f),
+                                        shape = RoundedCornerShape(22.dp),
+                                    ),
+                            shape = RoundedCornerShape(22.dp),
                         )
                     }
-                } else {
-                    Spacer(Modifier.height(22.dp))
-                }
-            }
 
-            IconButton(
-                onClick = onEdit,
-                modifier =
-                    Modifier.align(Alignment.TopEnd)
-                        .size(48.dp)
-                        .tvFocus(CircleShape)
-                        .testTag("edit_profile_${profile.id}"),
-            ) {
-                Box(
-                    modifier =
-                        Modifier.size(32.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.65f))
-                            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription =
-                            if (en) "Edit ${profile.name}" else "${profile.name} bearbeiten",
-                        tint = Color.White,
-                        modifier = Modifier.size(16.dp),
+                    Text(
+                        text = profile.name,
+                        color = Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
                     )
+
+                    if (isActive) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Ocean.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
+                        ) {
+                            Text(
+                                text = if (en) "Active" else "Aktiv",
+                                color = Ocean,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.height(22.dp))
+                    }
                 }
             }
+        }
+        TextButton(
+            onClick = onEdit,
+            modifier = Modifier.tvFocus(CircleShape).testTag("edit_profile_${profile.id}"),
+        ) {
+            Text(if (en) "Edit" else "Bearbeiten")
         }
     }
 }

@@ -411,10 +411,7 @@ internal fun CategoryChipMenu(
     onCategorySelected: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val menuOptions =
-        remember(selectedCategory) {
-            listOf("anime", "movies", "series").filterNot { it == selectedCategory }
-        }
+    val menuOptions = listOf("anime", "series", "movies").filterNot { it == selectedCategory }
     var expanded by remember { mutableStateOf(false) }
     val arrowRotation by
         animateFloatAsState(targetValue = if (expanded) 180f else 0f, label = "category_arrow")
@@ -511,6 +508,7 @@ internal fun PhoneModel.categoryTitle(id: String) =
 @Composable
 internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
     val active = m.activeProfile
+    val television = tvUi
     fun open(route: String) {
         onDismiss()
         m.navigate(route)
@@ -553,7 +551,7 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
                 modifier = Modifier.testTag("menu_edit_profile_button"),
             ) {
                 onDismiss()
-                m.openEditProfile()
+                m.openEditProfile(fromMenu = television)
             }
             AccountActionRow(
                 icon = Icons.Rounded.Group,
@@ -562,7 +560,7 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
                 modifier = Modifier.testTag("menu_profiles_button"),
             ) {
                 onDismiss()
-                m.openProfiles()
+                m.openProfiles(fromMenu = television)
             }
             AccountActionRow(
                 icon = Icons.Rounded.Settings,

@@ -89,7 +89,7 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
                 rail,
                 onMoveRight = { focusManager.moveFocus(FocusDirection.Right) },
                 onDestinationSelected = {
-                    m.navigate(if (it.route == "home") m.rootRoute else it.route)
+                    m.navigateFromTvRail(it.route)
                 },
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
@@ -113,7 +113,7 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
             memory?.restore(focusPage)
             if (!runCatching { page.requestFocus() }.getOrDefault(false) && showRail) rail.requestFocus()
             m.tvReturnFocus = false
-        } else if (showRail) rail.requestFocus()
+        } else if (showRail && m.tvEntryTarget == null) rail.requestFocus()
     }
 }
 
@@ -343,5 +343,23 @@ internal fun Modifier.tvFocusAction(
                     null
                 },
         )
+    }
+}
+
+/** A deliberate sidebar selection targets the first available content, independently of Back restoration. */
+@Composable
+internal fun FocusTvEntry(m: PhoneModel, target: String, requester: FocusRequester, enabled: Boolean = true) {
+    val requested = tvUi && enabled && m.tvEntryTarget == target
+    LaunchedEffect(requested, m.tvEntryGeneration, requester) {
+        if (requested) {
+            repeat(3) {
+                withFrameNanos { }
+                if (m.tvEntryTarget != target) return@LaunchedEffect
+                if (runCatching { requester.requestFocus() }.getOrDefault(false)) {
+                    m.completeTvEntry()
+                    return@LaunchedEffect
+                }
+            }
+        }
     }
 }

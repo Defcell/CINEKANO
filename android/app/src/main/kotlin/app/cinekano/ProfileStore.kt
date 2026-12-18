@@ -202,16 +202,13 @@ internal object ProfileStore {
     }
 
     @Synchronized
-    fun delete(context: Context, id: String): UserProfile? {
+    fun delete(context: Context, id: String): Boolean {
         val existing = all(context)
-        val remaining = existing.filterNot { it.id == id }
-        val currentActive = store(context).getString(KEY_ACTIVE, "").orEmpty()
-        val nextActive =
-            if (currentActive == id) remaining.firstOrNull()?.id.orEmpty()
-            else currentActive
-        saveAll(context, remaining, nextActive)
+        val currentActive = activeId(context)
+        if (id == currentActive || existing.none { it.id == id }) return false
+        saveAll(context, existing.filterNot { it.id == id }, currentActive)
         purgeProfileStorage(context, id)
-        return remaining.firstOrNull { it.id == nextActive }
+        return true
     }
 
     fun preferences(context: Context, profileId: String = activeId(context)): SharedPreferences {

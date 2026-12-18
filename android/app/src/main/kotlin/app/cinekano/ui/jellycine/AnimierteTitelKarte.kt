@@ -1,5 +1,7 @@
 package app.cinekano
 
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -291,6 +293,7 @@ internal class TitelAuswahl {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TitelReihe(
     m: PhoneModel,
@@ -298,6 +301,7 @@ internal fun TitelReihe(
     title: String,
     ranked: Boolean,
     onItemLongClick: ((Anime) -> Unit)? = null,
+    tvEntry: String? = null,
 ) {
     val tv = tvUi
     val breite = if (tv) 130.dp else 108.dp
@@ -312,24 +316,27 @@ internal fun TitelReihe(
             liste.animateScrollToItem(selected, -mitte.coerceAtLeast(0))
         }
     }
-    LazyRow(
-        state = liste,
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(if (ranked) 32.dp else 20.dp),
-    ) {
-        itemsIndexed(items, key = { i, item -> "${item.url}#$i" }) { i, item ->
-            TitelEintrag(
-                m = m,
-                item = item,
-                selection = selection,
-                i = i,
-                selected = selected,
-                width = breite,
-                columns = 0,
-                rank = if (ranked) i + 1 else null,
-                onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
-            )
+    CompositionLocalProvider(LocalBringIntoViewSpec provides TvShelfHorizontalScrollSpec) {
+        LazyRow(
+            state = liste,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (ranked) 32.dp else 20.dp),
+        ) {
+            itemsIndexed(items, key = { i, item -> "${item.url}#$i" }) { i, item ->
+                TitelEintrag(
+                    m = m,
+                    item = item,
+                    selection = selection,
+                    i = i,
+                    selected = selected,
+                    width = breite,
+                    columns = 0,
+                    rank = if (ranked) i + 1 else null,
+                    tvEntry = tvEntry.takeIf { i == 0 },
+                    onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
+                )
+            }
         }
     }
 }
@@ -345,10 +352,12 @@ internal fun TitelEintrag(
     columns: Int,
     rank: Int?,
     onLongClick: (() -> Unit)? = null,
+    tvEntry: String? = null,
 ) {
     val tv = tvUi
     val scope = rememberCoroutineScope()
     val anchor = rememberCover(item.url)
+    if (tvEntry != null) FocusTvEntry(m, tvEntry, anchor.focus)
     val meta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
     val name = catalogueDisplayTitle(m, item)
     val active = !tv || selection.focusedIndex >= 0 || selection.opening != null
