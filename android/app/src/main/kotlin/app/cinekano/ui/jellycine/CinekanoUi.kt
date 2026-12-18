@@ -181,12 +181,17 @@ internal fun CinekanoPhone(
                                             else -> {
                                             val nested = route !in listOf("account", "library")
                                             val backFocus = remember { FocusRequester() }
+                                            val playFocus = remember { FocusRequester() }
                                             val titleHeader = isTv && route == "detail" &&
                                                 !m.busy && m.failure == null && m.detail != null
                                             val tvBack: @Composable () -> Unit = {
                                                 LaunchedEffect(backFocus) {
                                                     withFrameNanos { }
-                                                    backFocus.requestFocus()
+                                                    // A title page opens on its play button, back is the fallback
+                                                    // when there is nothing to play.
+                                                    val onPlay = titleHeader &&
+                                                        runCatching { playFocus.requestFocus() }.getOrDefault(false)
+                                                    if (!onPlay) backFocus.requestFocus()
                                                 }
                                                 RoundIcon(
                                                     "back",
@@ -230,7 +235,7 @@ internal fun CinekanoPhone(
                                                     else ->
                                                         when (route) {
                                                             "detail" -> {
-                                                                detail(m, play, if (titleHeader) tvBack else null)
+                                                                detail(m, play, if (titleHeader) tvBack else null, playFocus)
                                                             }
                                                             "listAll" -> listAll(m, isTv)
                                                             "library" -> library(m)
