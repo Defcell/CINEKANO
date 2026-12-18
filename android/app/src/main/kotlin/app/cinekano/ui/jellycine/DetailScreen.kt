@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -33,6 +35,7 @@ internal fun LazyListScope.detail(
     m: PhoneModel,
     play: PlayEpisode,
     back: (@Composable () -> Unit)? = null,
+    playFocus: FocusRequester? = null,
 ) {
     val data = m.detail ?: return
     val anime = data.anime
@@ -159,7 +162,8 @@ internal fun LazyListScope.detail(
                                     title,
                                 )
                             },
-                            modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp),
+                            modifier = (if (tvUi) Modifier.width(176.dp) else Modifier.weight(1f)).height(48.dp)
+                                .then(if (playFocus != null) Modifier.focusRequester(playFocus) else Modifier),
                         )
                     }
                     if (m.canEditCollections) {
