@@ -22,8 +22,7 @@ import androidx.compose.ui.unit.sp
 internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
     if (header) {
         item {
-            if (tvUi) CompactProfileHeader(m, m.tr("Meine Liste", "My list"), false)
-            else CompactPageHeader(title = m.tr("Meine Liste", "My list"), includeStatusBarsPadding = false)
+            CompactPageHeader(title = m.tr("Meine Liste", "My list"), includeStatusBarsPadding = false)
         }
     }
     if (header && m.media != "movies" && m.accountActive) {

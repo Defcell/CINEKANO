@@ -93,6 +93,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
     var tick by remember { mutableLongStateOf(0) }
     var interaction by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var shown by remember { mutableStateOf(true) }
+    var introVisible by remember { mutableStateOf(false) }
     var scrub by remember { mutableStateOf<Float?>(null) }
     fun touch() {
         interaction = SystemClock.elapsedRealtime()
@@ -100,7 +101,8 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
     LaunchedEffect(Unit) {
         while (true) {
             tick = SystemClock.elapsedRealtime()
-            if (tick - interaction > 3000 && scrub == null && host.engine()?.isPlaying == true) {
+            introVisible = host.showIntroSkip(shown && !host.trackPicker.isOpen)
+            if (tick - interaction > 3000 && scrub == null && !introVisible && host.engine()?.isPlaying == true) {
                 shown = false
             }
             delay(250)
@@ -367,6 +369,13 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     .align(Alignment.BottomCenter),
             verticalArrangement = Arrangement.Bottom,
         ) {
+            if (introVisible && !host.trackPicker.isOpen) {
+                IntroSkipButton(host, Modifier.align(Alignment.End).padding(bottom = 6.dp)) {
+                    host.skipIntro()
+                    introVisible = false
+                    touch()
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -400,6 +409,24 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
+}
+
+@Composable
+internal fun IntroSkipButton(host: PlayerActivity, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = if (tvUi) 48.dp else 36.dp).tvFocus(shape),
+        shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = Ocean, contentColor = Color.Black),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+    ) {
+        Text(
+            host.tr("Intro überspringen", "Skip intro"),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 

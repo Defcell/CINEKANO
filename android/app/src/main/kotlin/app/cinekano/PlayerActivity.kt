@@ -135,10 +135,20 @@ class PlayerActivity : ComponentActivity() {
     private var position = 0L
     private var duration = 0L
     private var watched = 0L
-    private var lastTick = 0L
+    private var sampleAt = 0L
+    private var samplePosition = 0L
+    private var sampleWasPlaying = false
+    private var unrecordedViewing = 0L
+    private val movieSegments = ArrayList<LongRange>()
     private var lastSavedAt = 0L
     private var episode: EpisodePage? = null
     private var active: Provider? = null
+
+    private var introLookup: Future<*>? = null
+    private var introRequested = false
+    private var introMarker: AnimeIntroTimes.Marker? = null
+    private var introDeadline = 0L
+    private var introDismissed = false
 
     private var playbackOverlay: View? = null
     private var commentsPanel: View? = null
@@ -363,6 +373,47 @@ class PlayerActivity : ComponentActivity() {
     }
 
     internal fun engine(): ExoPlayer? = player
+
+    private fun loadIntroTimes(length: Long) {
+        if (sourceId != "anime" || introRequested || length <= 0L) return
+        val page = episode ?: return
+        if (page.seasonNumber < 1 || page.episodeNumber < 1 || seriesTitle.isBlank()) return
+        introRequested = true
+        val url = episodeUrl
+        val anime = seriesTitle
+        introLookup = work.submit {
+            val marker = AnimeIntroTimes.find(anime, page.seasonNumber, page.episodeNumber, length)
+            main.post {
+                if (!stopped && !isDestroyed && episodeUrl == url && player?.duration == length) {
+                    introMarker = marker
+                }
+            }
+        }
+    }
+
+    internal fun introAvailable(): Boolean {
+        val marker = introMarker ?: return false
+        val engine = player ?: return false
+        val positionMs = engine.currentPosition
+        return !introDismissed && !isInPictureInPictureMode && verification == null &&
+            positionMs >= marker.startMs && positionMs < marker.endMs && marker.endMs < engine.duration &&
+            (introDeadline == 0L || SystemClock.elapsedRealtime() < introDeadline)
+    }
+
+    internal fun showIntroSkip(controlsVisible: Boolean): Boolean {
+        if (!introAvailable()) return false
+        if (introDeadline == 0L && controlsVisible) {
+            introDeadline = SystemClock.elapsedRealtime() + 10_000L
+        }
+        return controlsVisible && introDeadline != 0L
+    }
+
+    internal fun skipIntro() {
+        val marker = introMarker ?: return
+        if (!introAvailable() || introDeadline == 0L) return
+        introDismissed = true
+        player?.seekTo(marker.endMs)
+    }
 
     internal fun hasPrevious(): Boolean = previousEpisode != null
 
@@ -635,6 +686,8 @@ class PlayerActivity : ComponentActivity() {
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
             .setPreferredAudioLanguage(preferredTrack.substringBefore("+"))
             .build()
+        sampleAt = 0L
+        sampleWasPlaying = false
         player = exo
         view.player = exo
         active?.let { setStatus(Languages.label(it.trackKey, it.language, en)) }
@@ -654,15 +707,28 @@ class PlayerActivity : ComponentActivity() {
                 if (state == Player.STATE_READY) {
                     duration = if (exo.duration > 0) exo.duration else 0
                 }
-                if (state == Player.STATE_ENDED) advanceAfterPlayback(exo)
+                if (state == Player.STATE_ENDED && player === exo) {
+                    save()
+                    advanceAfterPlayback(exo)
+                }
                 updatePip()
             }
 
             override fun onIsPlayingChanged(value: Boolean) {
-                lastTick = SystemClock.elapsedRealtime()
+                if (player === exo) sampleViewing(exo, playingNow = value)
                 updatePip()
                 if (value) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                if (player !== exo) return
+                sampleViewing(exo, oldPosition.positionMs)
+                samplePosition = newPosition.positionMs
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -690,7 +756,6 @@ class PlayerActivity : ComponentActivity() {
         exo.prepare()
         exo.playWhenReady = playing
         view.showController()
-        lastTick = SystemClock.elapsedRealtime()
         main.removeCallbacks(tick)
         main.postDelayed(tick, 1000)
     }
@@ -700,10 +765,10 @@ class PlayerActivity : ComponentActivity() {
             val currentPlayer = player
             if (currentPlayer == null || stopped) return
             val now = SystemClock.elapsedRealtime()
-            if (currentPlayer.isPlaying) watched += max(0L, min(2000L, now - lastTick))
-            lastTick = now
+            sampleViewing(currentPlayer)
             position = currentPlayer.currentPosition
             if (currentPlayer.duration > 0) duration = currentPlayer.duration
+            loadIntroTimes(currentPlayer.duration)
             val ep = episode
             if (
                 sourceId == "anime" &&
@@ -905,10 +970,41 @@ class PlayerActivity : ComponentActivity() {
         return super.onKeyDown(key, event)
     }
 
+    private fun sampleViewing(
+        engine: Player,
+        positionMs: Long = engine.currentPosition,
+        playingNow: Boolean = engine.isPlaying,
+    ) {
+        val now = SystemClock.elapsedRealtime()
+        val elapsed = (now - sampleAt).coerceAtLeast(0)
+        val advanced = positionMs - samplePosition
+        if (sampleWasPlaying && samplePosition >= 0 && advanced > 0 && elapsed > 0) {
+            val maxAdvance = elapsed * engine.playbackParameters.speed + 1_000
+            if (advanced <= maxAdvance) {
+                val viewed = min(elapsed, (advanced / engine.playbackParameters.speed).toLong())
+                watched += viewed
+                unrecordedViewing += viewed
+                if (sourceId == "movies") movieSegments.add(samplePosition..positionMs)
+            }
+        }
+        sampleAt = now
+        samplePosition = positionMs
+        sampleWasPlaying = playingNow
+    }
+
     private fun save() {
         player?.let {
+            sampleViewing(it)
             position = it.currentPosition
             if (it.duration > 0) duration = it.duration
+            val ended = it.playbackState == Player.STATE_ENDED
+            if (unrecordedViewing > 0 || ended) {
+                store?.recordViewing(
+                    episodeUrl, unrecordedViewing, sourceId == "movies", movieSegments, duration, ended,
+                )
+                unrecordedViewing = 0
+                movieSegments.clear()
+            }
         }
         val preview = player
         val now = android.os.SystemClock.elapsedRealtime()
@@ -946,6 +1042,8 @@ class PlayerActivity : ComponentActivity() {
         navigationGeneration++
         navigationTask?.cancel(true)
         pending?.cancel(true)
+        introLookup?.cancel(true)
+        if (introMarker == null) introRequested = false
         main.removeCallbacks(tick)
         player?.let {
             playing = it.playWhenReady
@@ -1039,6 +1137,11 @@ class PlayerActivity : ComponentActivity() {
             it.release()
             player = null
         }
+        introLookup?.cancel(true)
+        introRequested = false
+        introMarker = null
+        introDeadline = 0L
+        introDismissed = false
         episodeUrl = target.url
         title = target.title
         position = 0

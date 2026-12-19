@@ -128,17 +128,20 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                         model.en,
                         defaultJapaneseOrigin = model.media == "anime",
                     )
+                    val watched = model.episodeWatched(episode)
                     val episodeInfo = listOf(
                         episode.number,
                         languages,
+                        if (watched) model.tr("Gesehen", "Watched") else "",
                         if (episode.available) "" else model.tr("Demnächst", "Upcoming"),
                         if (episode.available) "" else episode.releasedAt,
                     ).filter { it.isNotBlank() }.joinToString(" · ")
                     Tile(
                         episode.title,
                         episodeInfo,
-                        "play",
+                        if (watched) "check" else "play",
                         enabled = episode.available,
+                        highlighted = watched,
                         modifier = if (isTv && index == lastPlayable) Modifier.onPreviewKeyEvent { event ->
                             if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown ||
                                 index == detail.episodes.lastIndex || !episodes.canScrollForward
@@ -189,6 +192,7 @@ internal fun LazyListScope.seasonEpisodes(
             val seriesTitle = catalogueDisplayTitle(model, anime)
             val effectivePoster = external?.poster.orEmpty().ifBlank { anime.poster }
             val effectiveThumb = external?.backdrop.orEmpty().ifBlank { anime.backdrop.ifBlank { effectivePoster } }
+            val watched = model.episodeWatched(episode)
             Card(
                 onClick = {
                     play(episode, anime.url, effectivePoster, model.preferredTrack, seriesTitle)
@@ -197,7 +201,7 @@ internal fun LazyListScope.seasonEpisodes(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).tvFocus(),
                 colors =
                     CardDefaults.cardColors(
-                        containerColor = Color.Transparent,
+                        containerColor = if (watched) Ocean.copy(alpha = .16f) else Color.Transparent,
                         disabledContainerColor = Color.Transparent,
                     ),
             ) {

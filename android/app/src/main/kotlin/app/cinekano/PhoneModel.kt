@@ -24,6 +24,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
+import java.net.UnknownHostException
 import java.util.Locale
 
 internal sealed interface PhoneDialog {
@@ -797,9 +798,14 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun message(e: Exception): String =
-        if (en) "The request could not be completed. Check your connection or sign in again."
-        else e.message ?: "Die Verbindung wurde unterbrochen."
+    private fun message(e: Exception): String = when {
+        generateSequence<Throwable>(e) { it.cause }.any { it is UnknownHostException } -> tr(
+            "Der Dienst ist gerade nicht erreichbar. Prüfe deine Internet- oder VPN-Verbindung.",
+            "The service is currently unreachable. Check your internet or VPN connection.",
+        )
+        en -> "The request could not be completed. Check your connection or sign in again."
+        else -> e.uiMessageOr("Der Dienst ist gerade nicht erreichbar. Bitte versuche es erneut.")
+    }
 
     private fun <T> load(block: () -> T, done: (T) -> Unit) {
         val ticket = ++epoch
@@ -2387,13 +2393,49 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
+    fun episodeWatched(episode: Episode): Boolean {
+        @Suppress("UNUSED_VARIABLE")
+        val playbackRevision = revision
+        return episode.available && PlaybackStore(app, playbackScope()).watched(episode.url)
+    }
+
+    suspend fun titleFullyWatched(data: Detail, seasonList: List<Link>): Boolean {
+        val store = PlaybackStore(app, playbackScope())
+        if (media == "movies") return store.movieCompleted(data.anime.url)
+
+        fun seasonWatched(season: Detail): Boolean =
+            season.episodes.isNotEmpty() && season.episodes.all { it.available && store.watched(it.url) }
+
+        if (!seasonWatched(data)) return false
+        val selected = source
+        val activeSeason = detailUrl
+        val titleKey = ContentIds.seriesKey(data.anime.url)
+        val page = epoch
+        for (link in seasonList) {
+            val url = selected.url(link.url)
+            if (url == activeSeason) continue
+            if (url.isBlank() || ContentIds.seriesKey(url) != titleKey) return false
+            val season = detailCache[url] ?: try {
+                withContext(Dispatchers.IO) { selected.detail(url) }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: IOException) {
+                return false
+            }
+            if (page != epoch || ContentIds.seriesKey(season.anime.url) != titleKey) return false
+            detailCache[url] = season
+            if (!seasonWatched(season)) return false
+        }
+        return true
+    }
+
     fun episodeStatus(episode: Episode): String {
         @Suppress("UNUSED_VARIABLE")
         val observed = revision
         val store = PlaybackStore(app, playbackScope())
         return when {
             !episode.available -> tr("Noch nicht verfügbar", "Not available yet")
-            episode.seen || store.seen(episode.url) -> tr("✓ Gesehen", "✓ Watched")
+            store.watched(episode.url) || episode.seen || store.seen(episode.url) -> tr("✓ Gesehen", "✓ Watched")
             store.started(episode.url) -> tr("◷ Begonnen", "◷ Started")
             else -> episode.languages
         }

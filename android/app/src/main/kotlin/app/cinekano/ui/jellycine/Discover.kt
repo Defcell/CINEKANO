@@ -98,24 +98,6 @@ fun CompactPageHeader(
 }
 
 @Composable
-internal fun CompactProfileHeader(m: PhoneModel, title: String, insets: Boolean = true) {
-    var profile by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxWidth()) {
-        CompactPageHeader(title = title, includeStatusBarsPadding = insets)
-        HeaderProfileAndNotificationButtons(
-            m = m,
-            onOpenProfileMenu = { profile = true },
-            pillStyle = false,
-            modifier =
-                Modifier.align(Alignment.TopEnd)
-                    .then(if (insets) Modifier.statusBarsPadding() else Modifier)
-                    .padding(end = 10.dp, top = 8.dp),
-        )
-    }
-    if (profile) AccountOverview(m) { profile = false }
-}
-
-@Composable
 internal fun DiscoverFeedPills(m: PhoneModel, feed: String, onFeedChange: (String) -> Unit) {
     val hasCalendar = m.media == "anime" || m.media == "series"
     val primaryTab = if (hasCalendar) "calendar" else "recommendations"

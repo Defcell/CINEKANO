@@ -281,7 +281,7 @@ internal class UpdateManager(private val activity: Activity) {
                     if (alive() && !cancelled.get()) {
                         uiState =
                             UpdateDialogState.Error(
-                                message = e.message ?: "Der Download ist fehlgeschlagen.",
+                                message = e.uiMessageOr("Der Update-Dienst ist gerade nicht erreichbar. Bitte versuche es erneut."),
                                 duringDownload = true,
                             )
                     }

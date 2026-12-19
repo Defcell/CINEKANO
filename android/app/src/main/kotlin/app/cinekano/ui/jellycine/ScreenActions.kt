@@ -117,9 +117,13 @@ internal fun Tile(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
+    highlighted: Boolean = false,
     onClick: () -> Unit,
 ) {
-    Box(modifier.fillMaxWidth().padding(bottom = 8.dp).alpha(if (enabled) 1f else .38f)) {
+    val highlight = if (highlighted && enabled) {
+        Modifier.background(Ocean.copy(alpha = .16f), RoundedCornerShape(16.dp))
+    } else Modifier
+    Box(modifier.fillMaxWidth().padding(bottom = 8.dp).alpha(if (enabled) 1f else .38f).then(highlight)) {
         app.cinekano.ui.jellycine.SettingsSection {
             app.cinekano.ui.jellycine.SettingsItem(
                 icon = { Glyph(icon, Ocean, null, Modifier.size(20.dp)) },

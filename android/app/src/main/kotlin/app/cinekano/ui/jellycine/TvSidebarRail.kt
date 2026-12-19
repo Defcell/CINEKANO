@@ -2,6 +2,7 @@
 package app.cinekano
 
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -53,6 +55,8 @@ internal data class TvDestination(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector = selectedIcon,
 )
+
+internal val TvHeaderHeight = 64.dp
 
 @Composable
 internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.() -> Unit) {
@@ -82,31 +86,50 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
             TvDestination("account", m.tr("Einstellungen", "Settings"), Icons.Rounded.Settings),
         )
     val showRail = destinations.any { it.route == current }
-    Row(Modifier.fillMaxSize()) {
-        if (showRail) {
-            TvSidebarRail(
-                destinations,
-                current,
-                rail,
-                onMoveRight = { focusManager.moveFocus(FocusDirection.Right) },
-                onDestinationSelected = {
-                    m.navigateFromTvRail(it.route)
-                },
-                modifier = Modifier.align(Alignment.CenterVertically),
-            )
-        }
-        Box(
-            Modifier.weight(1f).fillMaxHeight()
-                .focusProperties {
-                    onExit = {
-                        if (showRail && requestedFocusDirection == FocusDirection.Left && rail.requestFocus()) {
-                            cancelFocusChange()
+    Box(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxSize()) {
+            if (showRail) {
+                TvSidebarRail(
+                    destinations,
+                    current,
+                    rail,
+                    onMoveRight = { focusManager.moveFocus(FocusDirection.Right) },
+                    onDestinationSelected = { m.navigateFromTvRail(it.route) },
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+            Column(
+                Modifier.weight(1f).fillMaxHeight()
+                    .focusProperties {
+                        onExit = {
+                            if (showRail && requestedFocusDirection == FocusDirection.Left && rail.requestFocus()) {
+                                cancelFocusChange()
+                            }
                         }
                     }
+                    .focusRequester(page).focusRestorer().focusGroup(),
+            ) {
+                CompositionLocalProvider(LocalTvFocusPage provides focusPage) {
+                    when (current) {
+                        "home", "discover", "library" -> TvHeaderActions(m, showCategories = current == "home")
+                        "search", "account" -> Spacer(Modifier.height(TvHeaderHeight))
+                    }
+                    Box(Modifier.fillMaxWidth().weight(1f), content = content)
                 }
-                .focusRequester(page).focusRestorer().focusGroup(),
-            content = { CompositionLocalProvider(LocalTvFocusPage provides focusPage) { content() } },
-        )
+            }
+        }
+        if (showRail) {
+            Box(
+                Modifier.align(Alignment.TopStart).padding(start = 16.dp).height(TvHeaderHeight),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Image(
+                    painterResource(R.drawable.brand_wordmark),
+                    contentDescription = "CINEKANO",
+                    modifier = Modifier.width(116.dp).height(28.dp).testTag("tv_top_bar_logo"),
+                )
+            }
+        }
     }
     LaunchedEffect(current, showRail) {
         withFrameNanos { }

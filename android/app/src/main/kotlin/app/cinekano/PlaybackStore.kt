@@ -62,9 +62,6 @@ internal class PlaybackStore(context: Context, scope: String) {
                 .putString("last/$key", o.toString())
                 .putBoolean("started/${ContentIds.episodeKey(e.episode)}", true)
                 .remove("hidden-from-continue/$key")
-            if (e.duration > 0 && e.position >= e.duration * 0.9) {
-                metadata.putBoolean("seen/${ContentIds.episodeKey(e.episode)}", true)
-            }
             metadata.apply()
             selectSeason(key, seasonUrl(e.episode))
             val entries = all()
@@ -95,6 +92,63 @@ internal class PlaybackStore(context: Context, scope: String) {
 
     fun seen(episode: String): Boolean =
         seriesPrefs.getBoolean("seen/${ContentIds.episodeKey(episode)}", false)
+
+    fun watched(episode: String): Boolean =
+        seriesPrefs.getLong("watched-ms/${ContentIds.episodeKey(episode)}", 0) >= 90_000
+
+    fun movieCompleted(movie: String): Boolean =
+        seriesPrefs.getBoolean("movie-completed/${ContentIds.seriesKey(movie)}", false)
+
+    fun recordViewing(
+        url: String,
+        elapsed: Long,
+        movie: Boolean,
+        segments: List<LongRange>,
+        duration: Long,
+        ended: Boolean,
+    ) {
+        val key = ContentIds.episodeKey(url)
+        if (key.isBlank()) return
+        synchronized(viewingLock) {
+            if (!movie) {
+                val pref = "watched-ms/$key"
+                val previous = seriesPrefs.getLong(pref, 0)
+                if (previous < 90_000 && elapsed > 0) {
+                    seriesPrefs.edit().putLong(pref, (previous + elapsed).coerceAtMost(90_000)).apply()
+                }
+                return
+            }
+            if (duration <= 0 || movieCompleted(url) || (segments.isEmpty() && !ended)) return
+
+            val pref = "movie-coverage/$key/$duration"
+            val saved = seriesPrefs.getString(pref, "").orEmpty()
+            val ranges = (saved.split(';').mapNotNull { range ->
+                val first = range.substringBefore(':').toLongOrNull() ?: return@mapNotNull null
+                val last = range.substringAfter(':').toLongOrNull() ?: return@mapNotNull null
+                first..last
+            } + segments).sortedBy { it.first }
+            val merged = ArrayList<LongRange>()
+            for (range in ranges) {
+                val last = merged.lastOrNull()
+                if (last != null && range.first <= last.last) {
+                    merged[merged.lastIndex] = last.first..maxOf(last.last, range.last)
+                } else {
+                    merged.add(range)
+                }
+            }
+
+            val complete = ended && merged.singleOrNull()?.let {
+                it.first <= 500 && it.last >= duration - 1_000
+            } == true
+            val edit = seriesPrefs.edit()
+            if (complete) {
+                edit.putBoolean("movie-completed/${ContentIds.seriesKey(url)}", true).remove(pref)
+            } else {
+                edit.putString(pref, merged.joinToString(";") { "${it.first}:${it.last}" })
+            }
+            edit.apply()
+        }
+    }
 
     fun last(series: String): Entry? {
         val key = ContentIds.seriesKey(series)
@@ -169,6 +223,7 @@ internal class PlaybackStore(context: Context, scope: String) {
     }
 
     companion object {
+        private val viewingLock = Any()
         private val SEASON_PATTERN = Pattern.compile("^(.*?/staffel-\\d+)")
 
         fun seasonUrl(url: String): String {

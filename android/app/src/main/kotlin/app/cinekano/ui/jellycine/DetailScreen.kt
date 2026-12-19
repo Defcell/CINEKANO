@@ -129,8 +129,16 @@ internal fun LazyListScope.detail(
             PagePadding {
                 @Suppress("UNUSED_VARIABLE")
                 val revision = m.revision
+                val seasonList = m.seasons
+                val completed = key(data.anime.url, m.activeProfileId) {
+                    produceState(false, data, seasonList, revision) {
+                        value = false
+                        value = m.titleFullyWatched(data, seasonList)
+                    }.value
+                }
                 val last = m.lastEpisode()?.takeUnless { progress ->
-                    data.episodes.any { it.url == progress.episode && !it.available }
+                    (completed && m.media == "movies") ||
+                        data.episodes.any { it.url == progress.episode && !it.available }
                 }
                 val first = data.episodes.firstOrNull { it.available }
                 val episode = last?.let { Episode(it.title, it.episode, "", "") } ?: first
@@ -142,6 +150,21 @@ internal fun LazyListScope.detail(
                     color = Ocean,
                     fontWeight = FontWeight.SemiBold,
                 )
+                if (completed) {
+                    Row(
+                        Modifier.padding(bottom = 8.dp).testTag("title-fully-watched"),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Glyph("check", Ocean, null, Modifier.size(16.dp))
+                        Text(
+                            m.tr("Vollständig geschaut", "Fully watched"),
+                            color = Ocean,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
@@ -58,6 +60,8 @@ internal class StreamVerificationDialog(
         val cookies: String,
     )
 
+    private val tv = isTvDevice(activity)
+    private val brand = PhoneBrand.read(activity)
     private val dialog: AlertDialog
     private val browser: WebView
     private val main = Handler(Looper.getMainLooper())
@@ -89,16 +93,17 @@ internal class StreamVerificationDialog(
             contentRoot = this
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             orientation = LinearLayout.VERTICAL
+            val inset = dp(if (tv) 14f else 16f)
+            setPadding(inset, inset, inset, inset)
             background = GradientDrawable().apply {
-                setColor(0xff141414.toInt())
-                cornerRadius = dp(22f).toFloat()
-                setStroke(dp(1f), 0xff16435a.toInt())
+                setColor(if (tv) Color.BLACK else 0xff111318.toInt())
+                cornerRadius = dp(24f).toFloat()
+                setStroke(dp(1f), if (tv) 0x40ffffff else 0x1fffffff)
             }
             clipToOutline = true
         }
-        val heading = text(if (english) "Quick verification" else "Kurze Bestätigung", 19f).apply {
-            setPadding(dp(18f), dp(17f), dp(18f), dp(7f))
-        }
+        val heading = text(if (english) "Quick verification" else "Kurze Bestätigung", if (tv) 17f else 18f)
+        heading.setTypeface(heading.typeface, Typeface.BOLD)
         root.addView(heading)
 
         status = text(
@@ -107,21 +112,29 @@ internal class StreamVerificationDialog(
             13f,
         ).apply {
             setTextColor(0xffaaaab0.toInt())
-            setPadding(dp(18f), 0, dp(18f), dp(12f))
+            setPadding(0, dp(4f), 0, dp(12f))
         }
         root.addView(status)
 
-        val content = FrameLayout(activity)
-        root.addView(content, LinearLayout.LayoutParams(-1, 0, 1f))
+        val content = FrameLayout(activity).apply {
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12f).toFloat()
+                setColor(0xff141414.toInt())
+            }
+            clipToOutline = true
+        }
+        root.addView(content, LinearLayout.LayoutParams(-1, dp(160f), 1f))
 
         browser = WebView(activity).apply {
+            id = View.generateViewId()
+            if (tv) isFocusable = true
             setBackgroundColor(0xff141414.toInt())
             alpha = 0f
         }
         content.addView(browser, FrameLayout.LayoutParams(-1, -1))
 
         loading = ProgressBar(activity).apply {
-            indeterminateTintList = ColorStateList.valueOf(0xff831843.toInt())
+            indeterminateTintList = ColorStateList.valueOf(brand.accent)
         }
         content.addView(loading, FrameLayout.LayoutParams(dp(32f), dp(32f), Gravity.CENTER))
 
@@ -206,11 +219,9 @@ internal class StreamVerificationDialog(
         }
 
         val buttons = LinearLayout(activity).apply {
-            setPadding(dp(10f), dp(8f), dp(10f), dp(10f))
+            setPadding(0, dp(if (tv) 10f else 16f), 0, 0)
         }
-        val retry = Button(activity).apply {
-            text = if (english) "Reload" else "Neu laden"
-            applyTvButtonMotion()
+        val retry = actionButton(if (english) "Reload" else "Neu laden", primary = true).apply {
             setOnClickListener {
                 bootstrapped = false
                 shown = false
@@ -220,13 +231,17 @@ internal class StreamVerificationDialog(
                 browser.loadUrl(episode)
             }
         }
-        buttons.addView(retry, LinearLayout.LayoutParams(0, dp(48f), 1f))
-        val dismiss = Button(activity).apply {
-            text = if (english) "Cancel" else "Abbrechen"
-            applyTvButtonMotion()
-        }
-        buttons.addView(dismiss, LinearLayout.LayoutParams(0, dp(48f), 1f))
+        val dismiss = actionButton(if (english) "Cancel" else "Abbrechen", primary = false)
+        buttons.addView(dismiss, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10f) })
+        buttons.addView(retry, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(buttons)
+        if (tv) {
+            browser.nextFocusDownId = retry.id
+            retry.nextFocusUpId = browser.id
+            dismiss.nextFocusUpId = browser.id
+            dismiss.nextFocusRightId = retry.id
+            retry.nextFocusLeftId = dismiss.id
+        }
 
         dialog = AlertDialog.Builder(activity).create().apply {
             setView(root, 0, 0, 0, 0)
@@ -254,8 +269,8 @@ internal class StreamVerificationDialog(
             val metrics = activity.resources.displayMetrics
             val marginDp = if (activity.resources.configuration.screenWidthDp < 360) 8f else 24f
             window.setLayout(
-                min(metrics.widthPixels - dp(marginDp), dp(440f)),
-                min(metrics.heightPixels - dp(24f), dp(500f)),
+                min(metrics.widthPixels - dp(marginDp), dp(if (tv) 460f else 440f)),
+                min(metrics.heightPixels - dp(24f), dp(if (tv) 400f else 500f)),
             )
         }
         browser.loadUrl(episode)
@@ -358,6 +373,32 @@ internal class StreamVerificationDialog(
         (browser.parent as? ViewGroup)?.removeView(browser)
         browser.destroy()
         if (dialog.isShowing) dialog.dismiss()
+    }
+
+    private fun actionButton(label: String, primary: Boolean): Button = Button(activity).apply {
+        id = View.generateViewId()
+        text = label
+        isAllCaps = false
+        minHeight = dp(48f)
+        textSize = 14f
+        setTypeface(typeface, if (primary) Typeface.BOLD else Typeface.NORMAL)
+        setPadding(dp(10f), dp(8f), dp(10f), dp(8f))
+        if (tv) {
+            applyTvButtonMotion()
+        } else {
+            setTextColor(if (primary) Color.BLACK else Color.WHITE)
+            backgroundTintList = null
+            val surface = GradientDrawable().apply {
+                cornerRadius = dp(14f).toFloat()
+                setColor(if (primary) brand.accent else 0x0affffff)
+                if (!primary) setStroke(dp(1f), 0x29ffffff)
+            }
+            background = RippleDrawable(
+                ColorStateList.valueOf(if (primary) 0x26000000 else 0x26ffffff),
+                surface,
+                null,
+            )
+        }
     }
 
     private fun text(value: String, sp: Float) = TextView(activity).apply {

@@ -148,8 +148,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
         ) {
             if (discover) {
                 item {
-                    if (tvUi) CompactProfileHeader(m, m.tr("Entdecken", "Discover"))
-                    else CompactPageHeader(title = m.tr("Entdecken", "Discover"), includeStatusBarsPadding = false)
+                    CompactPageHeader(title = m.tr("Entdecken", "Discover"), includeStatusBarsPadding = false)
                 }
                 item { DiscoverFeedPills(m, m.feed, m::selectFeed) }
             } else {

@@ -5,7 +5,6 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -27,7 +26,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.cinekano.core.Models.Anime
@@ -40,9 +38,8 @@ internal fun TvFeatureTab(
     detailsFocus: FocusRequester,
     onControlsFocused: (Boolean) -> Unit,
 ) {
-    var profile by remember { mutableStateOf(false) }
     val height = (LocalConfiguration.current.screenHeightDp.dp * .63f).coerceIn(240.dp, 520.dp)
-    Box(Modifier.fillMaxWidth().height(if (featured.isEmpty()) 72.dp else height)) {
+    Box(Modifier.fillMaxWidth().height(if (featured.isEmpty()) 0.dp else height - TvHeaderHeight)) {
         if (featured.isNotEmpty()) {
             var page by remember(m.media, featured.map { it.url }) { mutableIntStateOf(0) }
             val activeIndex = page.mod(featured.size)
@@ -166,18 +163,23 @@ internal fun TvFeatureTab(
                 }
             }
         }
-        Row(
-            Modifier.align(Alignment.TopStart)
-                .fillMaxWidth()
-                .padding(start = 48.dp, end = 16.dp, top = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    }
+}
+
+@Composable
+internal fun TvHeaderActions(m: PhoneModel, showCategories: Boolean) {
+    var profile by remember { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().height(TvHeaderHeight).padding(end = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (showCategories) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 listOf("anime", "series", "movies").forEach { category ->
                     val selected = category == m.media
-                    val categoryFocus = remember { androidx.compose.ui.focus.FocusRequester() }
-                    FocusTvEntry(m, "home", categoryFocus, featured.isEmpty() && !m.busy && selected)
+                    val categoryFocus = remember { FocusRequester() }
+                    FocusTvEntry(m, "home", categoryFocus, m.home?.featured.isNullOrEmpty() && !m.busy && selected)
                     Column(
                         Modifier.focusRequester(categoryFocus).tvFocus(RoundedCornerShape(50))
                             .testTag("tv-category-" + category)
@@ -198,28 +200,8 @@ internal fun TvFeatureTab(
                     }
                 }
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(
-                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                        .testTag("tv_top_bar_logo"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Image(
-                        painterResource(R.drawable.brand_wordmark),
-                        "CINEKANO",
-                        Modifier.width(116.dp).height(28.dp),
-                    )
-                }
-                HeaderProfileAndNotificationButtons(
-                    m = m,
-                    onOpenProfileMenu = { profile = true },
-                    pillStyle = false,
-                )
-            }
         }
+        HeaderProfileAndNotificationButtons(m, onOpenProfileMenu = { profile = true }, pillStyle = false)
     }
     if (profile) AccountOverview(m) { profile = false }
 }

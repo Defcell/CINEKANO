@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 38
+    private const val release = 39
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
@@ -46,12 +46,12 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     CinekanoDialogShell(
-        title = "What’s new?",
+        title = m.tr("Was ist neu?", "What’s new?"),
         subtitle = "CINEKANO " + BuildConfig.VERSION_NAME +
-            if (tv) "  ·  ↑ ↓ to scroll" else "",
+            if (tv) m.tr("  ·  ↑ ↓ zum Scrollen", "  ·  ↑ ↓ to scroll") else "",
         onDismiss = dismiss,
         buttons = {
-            ModernDialogPrimaryButton("Got it",
+            ModernDialogPrimaryButton(m.tr("Verstanden", "Got it"),
                 modifier = Modifier.focusRequester(ok).testTag("news-ok").onPreviewKeyEvent { event ->
                     if (!tv || event.key !in listOf(Key.DirectionDown, Key.DirectionUp)) return@onPreviewKeyEvent false
                     val down = event.key == Key.DirectionDown
@@ -77,19 +77,43 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
         ) {
             if (tv) {
                 NewsSection(
-                    "TV playback and controls",
-                    "Skip 10 seconds with Left or Right while the player controls are hidden.",
-                    "Enable Autoplay to continue to the next episode. The player also offers a Stretch mode.",
-                    "Holding OK to remove a title leaves the confirmation open after release.",
-                    "In-app updates support signature verification on Android 9 and 10.",
-                )
-            } else {
-                NewsSection(
-                    "Player and language",
-                    "The full-screen player now offers Original, Zoom, and Stretch.",
-                    "More settings and messages follow your app language.",
+                    m.tr("TV-Bedienung", "TV controls"),
+                    m.tr(
+                        "Logo und Kopfzeile bleiben beim Öffnen der Seitenleiste und beim Scrollen sichtbar.",
+                        "The logo and top bar stay visible when opening the sidebar and scrolling.",
+                    ),
+                    m.tr(
+                        "Der TV-Player hat eine vereinfachte Kopfleiste. Das Prüffenster lässt sich mit der Fernbedienung bedienen.",
+                        "The TV player has a simpler top bar. The verification dialog supports remote navigation.",
+                    ),
                 )
             }
+            NewsSection(
+                m.tr("Player", "Playback"),
+                m.tr(
+                    "Bei Anime mit passenden Zeitmarken kannst du das Intro überspringen.",
+                    "Skip the intro on anime episodes with matching timestamps.",
+                ),
+                m.tr(
+                    "Nach 90 Sekunden Wiedergabe werden Folgen markiert. Vollständig geschauten Titeln wird ein Hinweis hinzugefügt.",
+                    "Episodes are marked after 90 seconds of playback. Finished titles show a fully watched badge.",
+                ),
+            )
+            NewsSection(
+                m.tr("Katalog und Verbindung", "Catalogue and connection"),
+                m.tr(
+                    "Der Filmkatalog verwendet die aktuelle Adresse.",
+                    "The movie catalogue uses its current address.",
+                ),
+                m.tr(
+                    "Bei Verbindungsfehlern zeigt die App verständliche Hinweise.",
+                    "Connection errors now use clearer messages.",
+                ),
+                if (tv) "" else m.tr(
+                    "Das Bestätigungsfenster übernimmt das Design der App.",
+                    "The verification dialog follows the app’s design.",
+                ),
+            )
         }
     }
 }
@@ -97,5 +121,5 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
 @Composable
 private fun NewsSection(title: String, vararg entries: String) {
     Text(title, color = Ocean, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-    entries.forEach { Text(it, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp) }
+    entries.filter { it.isNotBlank() }.forEach { Text(it, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp) }
 }
