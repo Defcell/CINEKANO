@@ -1,6 +1,7 @@
 package app.cinekano.core
 
 import app.cinekano.core.Models.Anime
+import com.google.gson.JsonObject
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
 import java.net.URI
@@ -11,6 +12,19 @@ internal object CatalogMarkup {
     private val seriesPathRegex = Regex("/serie/[^/]+/?")
     private val yearRegex = Regex("\\b(?:19|20)\\d{2}\\b")
     private val nextTextRegex = Regex("(?i).*(weiter|next|→|»).*")
+
+    private val trackPattern = Regex("[a-z]{2}(?:[+][a-z]{2})?")
+
+    fun calendarTrack(entry: JsonObject): String {
+        fun JsonObject.code(key: String) = get(key)?.takeIf { it.isJsonPrimitive }
+            ?.asString?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val key = entry.get("track")?.takeIf { it.isJsonObject }?.asJsonObject?.code("key").orEmpty()
+        if (trackPattern.matches(key)) return key
+        val audio = entry.code("audio_lang")
+        val sub = entry.code("subtitle_lang")
+        val combined = if (sub.isBlank()) audio else "$audio+$sub"
+        return combined.takeIf(trackPattern::matches).orEmpty()
+    }
 
     fun text(element: Element, selector: String): String =
         element.selectFirst(selector)?.text()?.trim().orEmpty()

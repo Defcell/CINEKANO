@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -113,14 +115,15 @@ internal fun HeaderProfileAndNotificationButtons(
             Box(
                 modifier =
                     Modifier.size(42.dp)
-                        .clip(CircleShape)
-                        .background(glassGradient)
+                        .background(glassGradient, CircleShape)
                         .border(1.dp, borderColor, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Notifications,
-                    contentDescription = m.tr("Benachrichtigungen", "Notifications"),
+                    contentDescription = if (unreadCount > 0) {
+                        m.tr("Benachrichtigungen, $unreadCount ungelesen", "Notifications, $unreadCount unread")
+                    } else m.tr("Benachrichtigungen", "Notifications"),
                     tint = if (pillStyle) Turquoise else Color.White,
                     modifier = Modifier.size(22.dp),
                 )
@@ -128,11 +131,11 @@ internal fun HeaderProfileAndNotificationButtons(
                     Box(
                         modifier =
                             Modifier.align(Alignment.TopEnd)
-                                .padding(7.dp)
-                                .size(8.dp)
-                                .clip(CircleShape)
-                                .background(Ocean)
-                                .border(1.dp, Color.Black, CircleShape)
+                                .padding(top = 2.dp, end = 2.dp)
+                                .size(if (television) 16.dp else 14.dp)
+                                .background(Color(0xFFFF303B), CircleShape)
+                                .border(1.5.dp, Color(0xFF16161C), CircleShape)
+                                .testTag("notifications_unread")
                     )
                 }
             }
@@ -159,6 +162,24 @@ internal fun HeaderProfileAndNotificationButtons(
             }
         }
     }
+}
+
+// Request focus once per screen entry, even when the target row starts off screen.
+@Composable
+private fun profileEntryFocus(list: LazyListState, row: Int, id: String?): Modifier {
+    if (!tvUi || row < 0) return Modifier
+    val target = remember(id) { FocusRequester() }
+    LaunchedEffect(target, list) {
+        withFrameNanos { }
+        if (list.layoutInfo.visibleItemsInfo.none { it.index == row }) {
+            list.scrollToItem(row)
+        }
+        repeat(3) {
+            withFrameNanos { }
+            if (runCatching { target.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    return Modifier.focusRequester(target)
 }
 
 @Composable
@@ -190,6 +211,9 @@ internal fun ProfileSetupScreen(
         }
     }
     val isTv = tvUi
+    val setupList = rememberLazyListState()
+    // Focus the resting control. ConfirmedTextInput enters edit mode only on OK.
+    val nameFocus = profileEntryFocus(setupList, 1, editingProfile?.id)
     val formWidth = if (isTv) Modifier.widthIn(max = 350.dp).fillMaxWidth() else Modifier.fillMaxWidth()
 
     val backgroundBrush =
@@ -215,6 +239,7 @@ internal fun ProfileSetupScreen(
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
+            state = setupList,
             modifier = Modifier.widthIn(max = if (isTv) 620.dp else 640.dp).fillMaxSize().testTag("profile_setup_screen"),
             contentPadding =
                 PaddingValues(
@@ -316,7 +341,7 @@ internal fun ProfileSetupScreen(
                             tag = "profile_name_input",
                             label = m.tr("Profilname", "Profile name"),
                             value = name,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.weight(1f).then(nameFocus),
                         ) { field, finishEditing ->
                             OutlinedTextField(
                                 value = name,
@@ -452,12 +477,17 @@ internal fun ProfilesManagementScreen(
     val columns = if (tvUi) 4 else 2
     val tiles: List<UserProfile?> = profiles + listOf<UserProfile?>(null)
     val rows = tiles.chunked(columns)
+    val profileList = rememberLazyListState()
+    val activeIndex = profiles.indexOfFirst { it.id == activeId }
+    val activeRow = if (activeIndex < 0) -1 else 1 + activeIndex / columns
+    val activeFocus = profileEntryFocus(profileList, activeRow, activeId)
 
     Box(
         modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars),
         contentAlignment = Alignment.TopCenter,
     ) {
         LazyColumn(
+            state = profileList,
             modifier =
                 Modifier.widthIn(max = if (tvUi) 580.dp else 680.dp)
                     .fillMaxSize()
@@ -524,6 +554,7 @@ internal fun ProfilesManagementScreen(
                             if (item != null) {
                                 ProfileGridCard(
                                     profile = item,
+                                    entryFocus = if (item.id == activeId) activeFocus else Modifier,
                                     isActive = !isOnboardingChooser && item.id == activeId,
                                     en = m.en,
                                     modifier = Modifier.width(cardWidth),
@@ -550,6 +581,7 @@ internal fun ProfilesManagementScreen(
 
 @Composable
 private fun ProfileGridCard(
+    entryFocus: Modifier,
     profile: UserProfile,
     isActive: Boolean,
     en: Boolean,
@@ -560,7 +592,7 @@ private fun ProfileGridCard(
     val cardShape = RoundedCornerShape(20.dp)
     val interaction =
         if (tvUi) {
-            Modifier.tvFocus(cardShape).tvFocusAction(onSelect)
+            entryFocus.tvFocus(cardShape).tvFocusAction(onSelect)
         } else {
             Modifier.clickable(onClick = onSelect)
         }

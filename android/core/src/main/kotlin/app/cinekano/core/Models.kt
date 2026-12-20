@@ -115,6 +115,7 @@ object Models {
         val url: String,
         val poster: String,
         val language: String,
-        val released: Boolean
+        val released: Boolean,
+        val trackKey: String = "",
     )
 }

@@ -230,7 +230,7 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                                 metadata,
                                                 full.label.ifBlank { item.label },
                                             ),
-                                            color = Turquoise,
+                                            color = MaterialTheme.colorScheme.onBackground,
                                             fontSize = 13.sp,
                                             maxLines = 2,
                                             textAlign = TextAlign.Center,

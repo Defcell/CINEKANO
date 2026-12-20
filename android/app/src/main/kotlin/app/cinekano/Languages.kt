@@ -45,7 +45,37 @@ internal object Languages {
         val trackKey: String,
     )
 
-    fun calendarBadges(
+    // A calendar entry represents one release. Keep "Deutsch · Untertitel" together.
+    fun calendarBadge(raw: String, trackKey: String, en: Boolean, anime: Boolean): CalendarBadge? {
+        val token = raw.trim()
+        val key = trackKey.ifBlank {
+            when {
+                token == "2" && !anime -> "en"
+                token.matches(Regex("[a-z]{2}[+][a-z]{2}")) -> token
+                else -> trackKeyForLanguage(token, "")
+            }
+        }
+        val code = key.substringAfter('+')
+        val flag = when (code) {
+            "de" -> "🇩🇪"
+            "en" -> "🇺🇸"
+            "ja" -> "🇯🇵"
+            else -> flags[code]
+        }
+        if (flag == null) {
+            val parsed = formatCalendarLanguage(token, en, anime) ?: return null
+            return parsed.takeIf { extractFlags(it.text).isNotEmpty() }
+        }
+        val mode = when {
+            '+' in key -> "Sub"
+            key == "ja" || token.contains("original", ignoreCase = true) -> "Original"
+            else -> "Dub"
+        }
+        val language = Locale.forLanguageTag(code).getDisplayLanguage(if (en) Locale.ENGLISH else Locale.GERMAN)
+        return CalendarBadge("$flag $mode", "$language $mode", key)
+    }
+
+    private fun episodeBadges(
         raw: String,
         en: Boolean,
         defaultJapaneseOrigin: Boolean = true,
@@ -62,7 +92,7 @@ internal object Languages {
         en: Boolean,
         defaultJapaneseOrigin: Boolean,
     ): String {
-        val badges = calendarBadges(raw, en, defaultJapaneseOrigin)
+        val badges = episodeBadges(raw, en, defaultJapaneseOrigin)
         return badges.joinToString(" · ") { it.text }
     }
 

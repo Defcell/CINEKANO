@@ -309,7 +309,7 @@ internal fun LazyListScope.discoverCalendar(m: PhoneModel, play: PlayEpisode) {
             renderedCount += visibleEpisodes.size
             items(
                 items = visibleEpisodes,
-                key = { ep -> "$day#${ep.url}#${ep.time}#${ep.language}#${ep.title}" },
+                key = { ep -> "$day#${ep.url}#${ep.time}#${ep.language}#${ep.trackKey}#${ep.title}" },
             ) { episode ->
                 CalendarEpisodeCard(m, episode, play, first = day == visibleDates.firstOrNull() && episode == visibleEpisodes.firstOrNull())
             }
@@ -443,12 +443,9 @@ private fun CalendarEpisodeCard(
     val isPlayableEpisode =
         episode.released && resolvedUrl.isNotBlank() && calendarEpisodeRegex.containsMatchIn(resolvedUrl)
     val shape = RoundedCornerShape(14.dp)
-    val badges =
-        Languages.calendarBadges(
-            raw = episode.language,
-            en = m.en,
-            defaultJapaneseOrigin = m.media == "anime",
-        )
+    val badge = remember(episode.language, episode.trackKey, m.en, m.media) {
+        Languages.calendarBadge(episode.language, episode.trackKey, m.en, m.media == "anime")
+    }
     val calendarAnime =
         remember(seriesUrl, episode.title, episode.poster) {
             Anime(
@@ -479,14 +476,7 @@ private fun CalendarEpisodeCard(
         if (episode.released) m.tr("Verfügbar", "Available") else m.tr("Geplant", "Upcoming")
     val timePillText =
         if (localizedTime.isNotBlank()) "$localizedTime · $statusLabel" else statusLabel
-    val defaultTrack =
-        badges.firstOrNull { it.trackKey == m.preferredTrack }?.trackKey
-            ?: badges.firstOrNull {
-                it.trackKey.startsWith("${m.preferredTrack}+") ||
-                    it.trackKey.endsWith("+${m.preferredTrack}")
-            }?.trackKey
-            ?: badges.firstOrNull { it.trackKey.isNotBlank() }?.trackKey
-            ?: Languages.trackKeyForLanguage(episode.language, m.preferredTrack)
+    val defaultTrack = badge?.trackKey?.takeIf { it.isNotBlank() } ?: m.preferredTrack
 
     AnimatedCard(
         onClick = {
@@ -598,7 +588,7 @@ private fun CalendarEpisodeCard(
                         }
                     }
 
-                    badges.forEach { badge ->
+                    if (badge != null) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = Color.White.copy(alpha = 0.08f),

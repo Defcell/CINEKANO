@@ -136,7 +136,8 @@ class SeriesCatalog(
                     title = title,
                     url = targetUrl,
                     poster = CatalogMarkup.asset(baseUrl, posterRaw),
-                    language = jsonString(e, "language"),
+                    language = jsonString(e, "language").ifBlank { jsonString(e, "language_id") },
+                    trackKey = CatalogMarkup.calendarTrack(e),
                     released = e.has("released") && !e.get("released").isJsonNull && e.get("released").asBoolean,
                 )
             }

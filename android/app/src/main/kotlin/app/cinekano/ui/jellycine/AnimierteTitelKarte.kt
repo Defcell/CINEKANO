@@ -42,8 +42,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import kotlin.math.hypot
 
 private const val AUSWAHL_GROESSE = 1.1f
@@ -98,7 +97,7 @@ internal fun AnimierteTitelKarte(
     // Übergang zwischen "ausgewählt" und "nicht ausgewählt"
     val uebergang = updateTransition(ausgewaehlt, label = "auswahl")
     val groesse by uebergang.animateFloat(
-        transitionSpec = { spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow) },
+        transitionSpec = { tween(155, easing = FastOutSlowInEasing) },
         label = "groesse"
     ) { if (it) AUSWAHL_GROESSE else 1f }
     val abdunkeln by uebergang.animateFloat(
@@ -106,12 +105,20 @@ internal fun AnimierteTitelKarte(
         label = "abdunkeln"
     ) { if (it) 0f else 0.5f }
     val zoom = remember { Animatable(1f) }
+    // Focus feedback stays immediate. Don't start looping effects on passing cards.
+    var settled by remember(ausgewaehlt) { mutableStateOf(false) }
     LaunchedEffect(ausgewaehlt) {
-        zoom.animateTo(if (ausgewaehlt) 1.12f else 1f, tween(if (ausgewaehlt) 4000 else 300))
+        if (ausgewaehlt) {
+            delay(180)
+            settled = true
+            zoom.animateTo(1.12f, tween(4000))
+        } else if (zoom.value != 1f) {
+            zoom.animateTo(1f, tween(150))
+        }
     }
     val kipp by animateOffsetAsState(
         targetValue = neigung,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 140f), // flüssig, kaum Nachfedern
+        animationSpec = tween(180, easing = FastOutSlowInEasing),
         label = "neigung"
     )
     val form = RoundedCornerShape(12.dp)
@@ -168,8 +175,10 @@ internal fun AnimierteTitelKarte(
                     .clip(form)
                     .drawWithContent {
                         drawContent()
-                        val w = welle()
-                        if (angeklickt && w > 0f) drawRect(Color.White, alpha = 0.7f * (1f - w))
+                        if (angeklickt) {
+                            val w = welle()
+                            if (w > 0f) drawRect(Color.White, alpha = 0.7f * (1f - w))
+                        }
                     }
             ) {
                 bild(
@@ -178,7 +187,7 @@ internal fun AnimierteTitelKarte(
                         .graphicsLayer { scaleX = zoom.value; scaleY = zoom.value }
                 )
                 Box(Modifier.matchParentSize().drawBehind { drawRect(Color.Black, alpha = abdunkeln) })
-                if (ausgewaehlt) Lichtreflex()
+                if (settled) Lichtreflex()
             }
             if (rang != null) {
                 Rangzahl(
@@ -194,7 +203,7 @@ internal fun AnimierteTitelKarte(
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             BasicText(
                 text = titel,
-                modifier = if (ausgewaehlt) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
+                modifier = if (settled) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier,
                 style = TextStyle(textFarbe, fontSize = if (tv) 15.sp else 12.sp, fontWeight = FontWeight.Bold),
                 maxLines = 1,
                 softWrap = false,
@@ -293,6 +302,13 @@ internal class TitelAuswahl {
     }
 }
 
+// Let the focus system retarget one scroll instead of starting a second scroll per key.
+@OptIn(ExperimentalFoundationApi::class)
+private object CenteredPosterScroll : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        offset - ((containerSize - size) / 2f).coerceAtLeast(0f)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun TitelReihe(
@@ -307,16 +323,7 @@ internal fun TitelReihe(
     val breite = if (tv) 130.dp else 108.dp
     val liste = rememberLazyListState()
     val selection = m.titleSelection("row:$title")
-    val selected = selection.index.coerceIn(0, items.lastIndex.coerceAtLeast(0))
-    val breitePx = with(LocalDensity.current) { breite.roundToPx() }
-    LaunchedEffect(selected, tv, items.isEmpty()) {
-        if (tv && items.isNotEmpty()) {
-            val sicht = snapshotFlow { liste.layoutInfo.viewportSize.width }.first { it > 0 }
-            val mitte = (sicht - breitePx) / 2 - liste.layoutInfo.beforeContentPadding
-            liste.animateScrollToItem(selected, -mitte.coerceAtLeast(0))
-        }
-    }
-    CompositionLocalProvider(LocalBringIntoViewSpec provides TvShelfHorizontalScrollSpec) {
+    CompositionLocalProvider(LocalBringIntoViewSpec provides CenteredPosterScroll) {
         LazyRow(
             state = liste,
             modifier = Modifier.fillMaxWidth(),
@@ -329,7 +336,7 @@ internal fun TitelReihe(
                     item = item,
                     selection = selection,
                     i = i,
-                    selected = selected,
+                    lastIndex = items.lastIndex,
                     width = breite,
                     columns = 0,
                     rank = if (ranked) i + 1 else null,
@@ -347,7 +354,7 @@ internal fun TitelEintrag(
     item: Anime,
     selection: TitelAuswahl,
     i: Int,
-    selected: Int,
+    lastIndex: Int,
     width: Dp,
     columns: Int,
     rank: Int?,
@@ -358,17 +365,31 @@ internal fun TitelEintrag(
     val scope = rememberCoroutineScope()
     val anchor = rememberCover(item.url)
     if (tvEntry != null) FocusTvEntry(m, tvEntry, anchor.focus)
-    val meta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
-    val name = catalogueDisplayTitle(m, item)
-    val active = !tv || selection.focusedIndex >= 0 || selection.opening != null
-    val tilt = if (!tv || !active || !m.coverTilt) Offset.Zero
-        else if (columns == 0) neigungZur(selected - i)
-        else neigungZur(selected % columns - i % columns, selected / columns - i / columns)
+    val own = remember(item.url, m.activeProfileId, m.revision) { m.customTitle(item.url) }
+    val meta = cardMetadata(item, m.media, m.en, own)
+    val name = own.ifBlank { meta?.title.orEmpty().ifBlank { item.title } }
+    val badge = remember(meta, item.label) { metadataBadgeLabel(meta).ifBlank { item.label } }
+    // Observe the visible result for this card, not the entire row/grid selection.
+    val selected by remember(selection, i, lastIndex) {
+        derivedStateOf { selection.index.coerceIn(0, lastIndex) == i }
+    }
+    val active by remember(selection) {
+        derivedStateOf { selection.focusedIndex >= 0 || selection.opening != null }
+    }
+    val tiltEnabled = tv && m.coverTilt && active
+    val tilt by remember(selection, i, columns, lastIndex, tiltEnabled) {
+        derivedStateOf {
+            val target = selection.index.coerceIn(0, lastIndex)
+            if (!tiltEnabled) Offset.Zero
+            else if (columns == 0) neigungZur(target - i)
+            else neigungZur(target % columns - i % columns, target / columns - i / columns)
+        }
+    }
     AnimierteTitelKarte(
         index = if (columns == 0) i else i % columns,
         titel = name,
-        info = metadataBadgeLabel(meta).ifBlank { item.label },
-        ausgewaehlt = active && selected == i,
+        info = badge,
+        ausgewaehlt = active && selected,
         onFocus = { focused ->
             if (focused) {
                 selection.focusedIndex = i
@@ -390,7 +411,7 @@ internal fun TitelEintrag(
         neigung = tilt,
         stoss = { selection.stoss.value },
         welle = { selection.welle.value },
-        restore = selection.restore && selected == i && m.route != "detail",
+        restore = selection.restore && selected && m.route != "detail",
         onRestored = { selection.restore = false },
         onLongClick = onLongClick,
     ) { bildModifier ->

@@ -79,6 +79,17 @@ private val plainShelfTitle =
         RegexOption.IGNORE_CASE,
     )
 
+// Do not inherit Android TV's pivot, which also scrolls fully visible items.
+@OptIn(ExperimentalFoundationApi::class)
+private object TvCalendarScrollSpec : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        when {
+            offset < 0f -> offset
+            size > containerSize -> offset
+            else -> (offset + size - containerSize).coerceAtLeast(0f)
+        }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 private object TvHeroScrollSpec : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
@@ -105,8 +116,17 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
     val hasContinueEntries = remember(m, m.media, m.activeProfileId, discover, revision) {
         !discover && m.continueEntries().isNotEmpty()
     }
+    val tvCalendar = tv && discover && (m.media == "anime" || m.media == "series") && m.feed != "watched"
+    if (tvCalendar) {
+        // Only reset on explicit sidebar entry. Back from details keeps the previous position.
+        LaunchedEffect(m.tvEntryGeneration, m.media) {
+            if (m.tvEntryTarget == "discover") state.scrollToItem(0)
+        }
+    }
     val scrollSpec = when {
+        // Keep fully visible calendar cards in place instead of aligning them at 28%.
         !tv -> LocalBringIntoViewSpec.current
+        tvCalendar -> TvCalendarScrollSpec
         heroFocused -> TvHeroScrollSpec
         else -> TvTitleScrollSpec
     }

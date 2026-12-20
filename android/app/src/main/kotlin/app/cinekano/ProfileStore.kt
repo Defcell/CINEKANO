@@ -147,14 +147,7 @@ internal object ProfileStore {
         all(context).firstOrNull { it.id == id }
 
     @Synchronized
-    fun nextDefaultName(context: Context): String {
-        val used = all(context).map { it.name.trim().lowercase() }.toSet()
-        var index = 1
-        while ("profile $index" in used || "profil $index" in used) {
-            index++
-        }
-        return "Profile $index"
-    }
+    fun nextDefaultName(context: Context): String = "Profile ${all(context).size + 1}"
 
     @Synchronized
     fun nextDefaultAvatar(context: Context): ProfileAvatar {

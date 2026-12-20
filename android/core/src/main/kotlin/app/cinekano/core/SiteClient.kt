@@ -521,7 +521,8 @@ class SiteClient(
                         title = string(e, "title"),
                         url = url,
                         poster = SiteParser.siteUrl(posterRaw),
-                        language = string(e, "language"),
+                        language = string(e, "language").ifBlank { string(e, "language_id") },
+                        trackKey = CatalogMarkup.calendarTrack(e),
                         released = e.has("released") && e.get("released").asBoolean
                     )
                 }

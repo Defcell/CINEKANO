@@ -42,7 +42,6 @@ internal fun LazyListScope.TitelRaster(
             val rand = if (schmal) 16.dp else 32.dp
             val abstand = if (schmal) 12.dp else 28.dp
             val breite = (maxWidth - rand * 2 - abstand * (columns - 1)) / columns
-            val selected = selection.index.coerceIn(0, eintraege.lastIndex)
             Row(
                 Modifier.fillMaxWidth().tvTitleRow().padding(horizontal = rand, vertical = 18.dp),
                 horizontalArrangement = Arrangement.spacedBy(abstand),
@@ -55,7 +54,7 @@ internal fun LazyListScope.TitelRaster(
                         item = item,
                         selection = selection,
                         i = i,
-                        selected = selected,
+                        lastIndex = eintraege.lastIndex,
                         width = breite,
                         columns = columns,
                         rank = null,
