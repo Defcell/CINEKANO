@@ -111,25 +111,14 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
             ) {
                 CompositionLocalProvider(LocalTvFocusPage provides focusPage) {
                     when (current) {
-                        "home", "discover", "library" -> TvHeaderActions(m, showCategories = current == "home")
+                        "discover", "library" -> TvHeaderActions(m, showCategories = false)
                         "search", "account" -> Spacer(Modifier.height(TvHeaderHeight))
                     }
                     Box(Modifier.fillMaxWidth().weight(1f), content = content)
                 }
             }
         }
-        if (showRail) {
-            Box(
-                Modifier.align(Alignment.TopStart).padding(start = 16.dp).height(TvHeaderHeight),
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Image(
-                    painterResource(R.drawable.brand_wordmark),
-                    contentDescription = "CINEKANO",
-                    modifier = Modifier.width(116.dp).height(28.dp).testTag("tv_top_bar_logo"),
-                )
-            }
-        }
+        if (showRail && current != "home") TvHeaderLogo(Modifier.align(Alignment.TopStart))
     }
     LaunchedEffect(current, showRail) {
         withFrameNanos { }
@@ -138,6 +127,20 @@ internal fun TvDashboardContainer(m: PhoneModel, content: @Composable BoxScope.(
             if (!runCatching { page.requestFocus() }.getOrDefault(false) && showRail) rail.requestFocus()
             m.tvReturnFocus = false
         } else if (showRail && m.tvEntryTarget == null) rail.requestFocus()
+    }
+}
+
+@Composable
+internal fun TvHeaderLogo(modifier: Modifier = Modifier) {
+    Box(
+        modifier.padding(start = 16.dp).height(TvHeaderHeight),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Image(
+            painterResource(R.drawable.brand_wordmark),
+            contentDescription = "CINEKANO",
+            modifier = Modifier.width(116.dp).height(28.dp).testTag("tv_top_bar_logo"),
+        )
     }
 }
 

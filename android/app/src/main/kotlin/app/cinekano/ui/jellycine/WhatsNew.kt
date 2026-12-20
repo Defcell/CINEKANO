@@ -122,8 +122,6 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
                     "Press left or right to skip back or forward ten seconds, even when the controls are hidden."),
                 m.tr("Die Navigation und die Fokusführung mit der Fernbedienung wurden verbessert.",
                     "Improved remote navigation and focus handling."),
-                m.tr("Logo und Kopfzeile bleiben beim Scrollen und Öffnen der Seitenleiste sichtbar.",
-                    "The logo and top bar stay visible when you scroll or open the sidebar."),
                 m.tr("Beim Entfernen eines zuletzt gesehenen Titels bleibt die Bestätigung nach dem Loslassen der OK-Taste geöffnet.",
                     "When removing a recently watched title, the confirmation stays open after you release OK."),
                 m.tr("Mit × schließt du die Benachrichtigungen.", "Select × to close notifications."),

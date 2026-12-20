@@ -39,7 +39,12 @@ internal fun TvFeatureTab(
     onControlsFocused: (Boolean) -> Unit,
 ) {
     val height = (LocalConfiguration.current.screenHeightDp.dp * .63f).coerceIn(240.dp, 520.dp)
-    Box(Modifier.fillMaxWidth().height(if (featured.isEmpty()) 0.dp else height - TvHeaderHeight)) {
+    Box(
+        Modifier.fillMaxWidth()
+            .height(if (featured.isEmpty()) TvHeaderHeight else height)
+            .onFocusChanged { onControlsFocused(it.hasFocus) }
+            .focusGroup(),
+    ) {
         if (featured.isNotEmpty()) {
             var page by remember(m.media, featured.map { it.url }) { mutableIntStateOf(0) }
             val activeIndex = page.mod(featured.size)
@@ -99,7 +104,10 @@ internal fun TvFeatureTab(
                     Modifier.fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Transparent, TvBackground)
+                                0f to Color.Black.copy(alpha = .55f),
+                                .3f to Color.Transparent,
+                                .5f to Color.Transparent,
+                                1f to TvBackground,
                             )
                         )
                 )
@@ -128,7 +136,7 @@ internal fun TvFeatureTab(
                         m.mediaBadgeLabel(), artwork,
                         m.featuredInfo[currentItem.url]?.label.orEmpty().ifBlank { currentItem.label },
                     )
-                    Row(Modifier.onFocusChanged { onControlsFocused(it.hasFocus) }.focusGroup(),
+                    Row(Modifier.focusGroup(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (featured.size > 1) {
@@ -163,6 +171,8 @@ internal fun TvFeatureTab(
                 }
             }
         }
+        // Keep the entire home header in the first scrolling item, including while loading.
+        TvHeaderActions(m, showCategories = true)
     }
 }
 
@@ -175,7 +185,8 @@ internal fun TvHeaderActions(m: PhoneModel, showCategories: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (showCategories) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            TvHeaderLogo()
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 listOf("anime", "series", "movies").forEach { category ->
                     val selected = category == m.media
                     val categoryFocus = remember { FocusRequester() }
