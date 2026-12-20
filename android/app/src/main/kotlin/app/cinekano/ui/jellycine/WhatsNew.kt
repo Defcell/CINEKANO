@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 49
+    private const val release = 48
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
