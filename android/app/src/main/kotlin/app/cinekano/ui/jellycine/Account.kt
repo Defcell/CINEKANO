@@ -428,6 +428,14 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
         modifier = Modifier.testTag("settings_updates_button"),
         onClick = updates,
     )
+    Tile(
+        m.tr("Was ist neu?", "What’s new?"),
+        "CINEKANO ${BuildConfig.VERSION_NAME}",
+        "info",
+        modifier = Modifier.testTag("settings_release_notes_button"),
+    ) {
+        m.dialog = PhoneDialog.ReleaseNotes
+    }
     if (PhoneMetadata.enabled) {
         Tile(
             m.tr("Bildnachweise", "Artwork credits"),

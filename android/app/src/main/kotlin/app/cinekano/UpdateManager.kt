@@ -16,6 +16,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -151,7 +152,6 @@ internal class UpdateManager(private val activity: Activity) {
     private fun findUpdate(): Candidate? {
         val releases = JSONArray(String(fetch(feed, false, 1024 * 1024), StandardCharsets.UTF_8))
         var best: Candidate? = null
-        var manifestFailed = false
         for (i in 0 until releases.length()) {
             val release = releases.getJSONObject(i)
             if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue
@@ -167,10 +167,8 @@ internal class UpdateManager(private val activity: Activity) {
             val manifest = try {
                 JSONObject(String(fetch(manifestUrl, true, 65536), StandardCharsets.UTF_8))
             } catch (_: IOException) {
-                manifestFailed = true
                 continue
             } catch (_: JSONException) {
-                manifestFailed = true
                 continue
             }
             if (manifest.optInt("schema") != 1 || manifest.optString("app") != "cinekano") continue
@@ -208,7 +206,6 @@ internal class UpdateManager(private val activity: Activity) {
                 if (listed && (best == null || c.versionCode > best.versionCode)) best = c
             }
         }
-        if (best == null && manifestFailed) throw IOException("Update manifest unavailable")
         return best
     }
 
@@ -372,8 +369,7 @@ internal class UpdateManager(private val activity: Activity) {
     }
 
     @Composable
-    fun DialogContent(model: PhoneModel) {
-        val en = model.en
+    fun DialogContent(en: Boolean) {
         val state = uiState ?: return
         fun tr(de: String, english: String) = if (en) english else de
 
@@ -428,11 +424,39 @@ internal class UpdateManager(private val activity: Activity) {
                 }
             }
 
-            UpdateDialogState.UpToDate -> WhatsNew(
-                model,
-                checkAgain = { check(true) },
-                dismiss = ::dismissUi,
-            )
+            UpdateDialogState.UpToDate -> {
+                CinekanoDialogShell(
+                    title = tr("Alles aktuell", "Up to date"),
+                    subtitle = tr("Version ${BuildConfig.VERSION_NAME}", "Version ${BuildConfig.VERSION_NAME}"),
+                    icon = Icons.Rounded.CheckCircle,
+                    onDismiss = ::dismissUi,
+                    buttons = {
+                        ModernDialogSecondaryButton(tr("Erneut prüfen", "Check again")) {
+                            check(true)
+                        }
+                        ModernDialogPrimaryButton("OK", onClick = ::dismissUi)
+                    },
+                ) {
+                    Surface(
+                        color = Ocean.copy(alpha = 0.1f),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, Ocean.copy(alpha = 0.35f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text =
+                                tr(
+                                    "Du nutzt bereits die neueste verfügbare Ausgabe von CINEKANO.",
+                                    "You are already using the latest available edition of CINEKANO.",
+                                ),
+                            color = Color.White.copy(alpha = 0.9f),
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            modifier = Modifier.padding(14.dp),
+                        )
+                    }
+                }
+            }
 
             is UpdateDialogState.Downloading -> {
                 val versionLabel =

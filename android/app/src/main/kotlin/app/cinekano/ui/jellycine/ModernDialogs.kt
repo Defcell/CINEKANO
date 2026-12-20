@@ -190,6 +190,7 @@ internal fun ModernPhoneDialogs(m: PhoneModel, play: PlayEpisode) {
     when (val dialog = m.dialog) {
         null -> Unit
         PhoneDialog.Notifications -> TvNotifications(m, play)
+        PhoneDialog.ReleaseNotes -> WhatsNew(m, fromSettings = true) { m.dialog = null }
         is PhoneDialog.Info -> ModernInfoDialog(dialog) { m.dialog = null }
         is PhoneDialog.Confirm -> ModernConfirmDialog(m, dialog) { m.dialog = null }
         is PhoneDialog.Choices -> ModernChoicesDialog(m, dialog) { m.dialog = null }

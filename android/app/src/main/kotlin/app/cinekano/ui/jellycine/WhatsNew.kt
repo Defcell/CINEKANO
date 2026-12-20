@@ -4,9 +4,6 @@ import android.content.Context
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -43,42 +40,32 @@ internal object ReleaseNews {
 }
 
 @Composable
-internal fun WhatsNew(m: PhoneModel, checkAgain: (() -> Unit)? = null, dismiss: () -> Unit) {
+internal fun WhatsNew(m: PhoneModel, fromSettings: Boolean = false, dismiss: () -> Unit) {
     val tv = tvUi
     val ok = remember { FocusRequester() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
-    val newsTitle = m.tr("Was ist neu?", "What’s new?")
-    val scrollKeys = Modifier.onPreviewKeyEvent { event ->
-        if (!tv || event.key !in listOf(Key.DirectionDown, Key.DirectionUp)) return@onPreviewKeyEvent false
-        val down = event.key == Key.DirectionDown
-        if (!down && scroll.value == 0) return@onPreviewKeyEvent false
-        if (event.type == KeyEventType.KeyDown) {
-            val step = (scroll.viewportSize * .7f).toInt()
-            scope.launch { scroll.animateScrollTo(scroll.value + if (down) step else -step) }
-        }
-        true
-    }
     CinekanoDialogShell(
-        title = if (checkAgain == null) newsTitle else m.tr("Alles aktuell", "Up to date"),
-        icon = if (checkAgain == null) Icons.Rounded.Info else Icons.Rounded.CheckCircle,
+        title = m.tr("Was ist neu?", "What’s new?"),
         subtitle = "CINEKANO " + BuildConfig.VERSION_NAME +
             if (tv) m.tr("  ·  ↑ ↓ zum Scrollen", "  ·  ↑ ↓ to scroll") else "",
         onDismiss = dismiss,
         buttons = {
-            if (checkAgain != null) {
-                ModernDialogSecondaryButton(m.tr("Erneut prüfen", "Check again"),
-                    modifier = scrollKeys, onClick = checkAgain)
-            }
-            ModernDialogPrimaryButton(
-                if (checkAgain == null) m.tr("Verstanden", "Got it") else "OK",
-                modifier = Modifier.focusRequester(ok).testTag("news-ok").then(scrollKeys),
-                onClick = dismiss,
-            )
+            ModernDialogPrimaryButton(if (fromSettings) m.tr("Schließen", "Close") else m.tr("Verstanden", "Got it"),
+                modifier = Modifier.focusRequester(ok).testTag("news-ok").onPreviewKeyEvent { event ->
+                    if (!tv || event.key !in listOf(Key.DirectionDown, Key.DirectionUp)) return@onPreviewKeyEvent false
+                    val down = event.key == Key.DirectionDown
+                    if (!down && scroll.value == 0) return@onPreviewKeyEvent false
+                    if (event.type == KeyEventType.KeyDown) {
+                        val step = (scroll.viewportSize * .7f).toInt()
+                        scope.launch { scroll.animateScrollTo(scroll.value + if (down) step else -step) }
+                    }
+                    true
+                }, onClick = dismiss)
         },
     ) {
         LaunchedEffect(Unit) {
-            if (checkAgain == null) ReleaseNews.markSeen(m.app)
+            if (!fromSettings) ReleaseNews.markSeen(m.app)
             if (tv) {
                 withFrameNanos { }
                 ok.requestFocus()
@@ -88,14 +75,6 @@ internal fun WhatsNew(m: PhoneModel, checkAgain: (() -> Unit)? = null, dismiss: 
             Modifier.heightIn(max = if (tv) 210.dp else 300.dp).verticalScroll(scroll).testTag("news-list"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (checkAgain != null) {
-                Text(
-                    m.tr("Du nutzt bereits die neueste verfügbare Ausgabe von CINEKANO.",
-                        "You are already using the latest available edition of CINEKANO."),
-                    color = Color.White, fontSize = 14.sp, lineHeight = 20.sp,
-                )
-                Text(newsTitle, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            }
             NewsSection(
                 m.tr("Wiedergabe", "Playback"),
                 if (tv) m.tr("Bei unterstützten Anime kannst du Intro und Outro mit der Fernbedienung überspringen.",
@@ -176,8 +155,8 @@ internal fun WhatsNew(m: PhoneModel, checkAgain: (() -> Unit)? = null, dismiss: 
                 m.tr("Allgemeine Verbesserungen", "General improvements"),
                 m.tr("Die App speichert Titeldaten bis zu 15 Tage, bündelt identische Anfragen und pausiert bei einem Anfragelimit nur den betroffenen Dienst.",
                     "The app caches title details for up to 15 days, combines duplicate requests and pauses only the service that reached its rate limit."),
-                m.tr("Wenn deine App aktuell ist, kannst du nach der manuellen Update-Prüfung die Neuerungen erneut lesen.",
-                    "When your app is up to date, check for updates to read the release notes again."),
+                m.tr("Unter „System & Info“ kannst du über „Was ist neu?“ jederzeit die Neuerungen nachlesen.",
+                    "Open “What’s new?” under “System & Info” to read the release notes at any time."),
                 m.tr("Übersetzungen von Einstellungen und Meldungen wurden verbessert.",
                     "Improved translations for settings and messages."),
                 m.tr("Übersichtlichere Dialogfenster und verständlichere Fehlermeldungen.",

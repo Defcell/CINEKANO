@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 updateDialog = {
                     if (model.activeProfile != null && !model.onboardingProfileChooser && showNews && (!playIntro || startup?.closed == true) && model.dialog == null) {
                         WhatsNew(model) { showNews = false }
-                    } else if (model.activeProfile != null && !model.onboardingProfileChooser && !showNews) updates?.DialogContent(model)
+                    } else if (model.activeProfile != null && !model.onboardingProfileChooser && !showNews) updates?.DialogContent(model.en)
                 },
             )
             LaunchedEffect(startup, model.busy, model.home, model.failure, model.activeProfile, model.onboardingProfileChooser) {

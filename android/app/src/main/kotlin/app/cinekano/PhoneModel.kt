@@ -29,6 +29,8 @@ import java.net.UnknownHostException
 import java.util.Locale
 
 internal sealed interface PhoneDialog {
+    data object ReleaseNotes : PhoneDialog
+
 
     data class Info(val title: String, val message: String) : PhoneDialog
 
