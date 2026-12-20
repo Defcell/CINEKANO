@@ -41,18 +41,33 @@ internal object ReleaseNews {
 
 @Composable
 internal fun WhatsNew(m: PhoneModel, fromSettings: Boolean = false, dismiss: () -> Unit) {
+    var important by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    key(important) {
+        ReleaseDialog(m, fromSettings, important) {
+            if (important) {
+                if (!fromSettings) ReleaseNews.markSeen(m.app)
+                dismiss()
+            } else {
+                important = true
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReleaseDialog(m: PhoneModel, fromSettings: Boolean, important: Boolean, dismiss: () -> Unit) {
     val tv = tvUi
     val ok = remember { FocusRequester() }
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     CinekanoDialogShell(
-        title = m.tr("Was ist neu?", "What’s new?"),
+        title = if (important) "Important" else m.tr("Was ist neu?", "What’s new?"),
         subtitle = "CINEKANO " + BuildConfig.VERSION_NAME +
             if (tv) m.tr("  ·  ↑ ↓ zum Scrollen", "  ·  ↑ ↓ to scroll") else "",
         onDismiss = dismiss,
         buttons = {
-            ModernDialogPrimaryButton(if (fromSettings) m.tr("Schließen", "Close") else m.tr("Verstanden", "Got it"),
-                modifier = Modifier.focusRequester(ok).testTag("news-ok").onPreviewKeyEvent { event ->
+            ModernDialogPrimaryButton(if (!important) m.tr("Weiter", "Continue") else if (fromSettings) m.tr("Schließen", "Close") else m.tr("Verstanden", "Got it"),
+                modifier = Modifier.focusRequester(ok).testTag(if (important) "dns-ok" else "news-ok").onPreviewKeyEvent { event ->
                     if (!tv || event.key !in listOf(Key.DirectionDown, Key.DirectionUp)) return@onPreviewKeyEvent false
                     val down = event.key == Key.DirectionDown
                     if (!down && scroll.value == 0) return@onPreviewKeyEvent false
@@ -65,16 +80,28 @@ internal fun WhatsNew(m: PhoneModel, fromSettings: Boolean = false, dismiss: () 
         },
     ) {
         LaunchedEffect(Unit) {
-            if (!fromSettings) ReleaseNews.markSeen(m.app)
             if (tv) {
                 withFrameNanos { }
                 ok.requestFocus()
             }
         }
         Column(
-            Modifier.heightIn(max = if (tv) 210.dp else 300.dp).verticalScroll(scroll).testTag("news-list"),
+            Modifier.heightIn(max = if (tv) 210.dp else 300.dp).verticalScroll(scroll).testTag(if (important) "dns-list" else "news-list"),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+            if (important) {
+                Text(
+                    m.tr("Um CINEKANO voll zu nutzen, empfehlen wir bei Verbindungsproblemen einen der folgenden DNS-Dienste. Verwende beide Adressen desselben Anbieters.",
+                        "To get the most out of CINEKANO, we recommend trying one of these DNS services if you have connection issues. Use both addresses from the same provider."),
+                    color = Color.White, fontSize = 14.sp, lineHeight = 19.sp,
+                )
+                DnsProvider(m, "Google DNS", "8.8.8.8", "8.8.4.4")
+                DnsProvider(m, "Cloudflare DNS", "1.1.1.1", "1.0.0.1")
+                Text(m.tr("Optional. Die App ändert deine Netzwerkeinstellungen nicht.",
+                    "Optional. The app does not change your network settings."),
+                    color = Color.LightGray, fontSize = 13.sp, lineHeight = 18.sp)
+                return@Column
+            }
             NewsSection(
                 m.tr("Wiedergabe", "Playback"),
                 if (tv) m.tr("Bei unterstützten Anime kannst du Intro und Outro mit der Fernbedienung überspringen.",
@@ -166,6 +193,8 @@ internal fun WhatsNew(m: PhoneModel, fromSettings: Boolean = false, dismiss: () 
                     "Improved translations for settings and messages."),
                 m.tr("Übersichtlichere Dialogfenster und verständlichere Fehlermeldungen.",
                     "Clearer dialogs and easier-to-understand error messages."),
+                m.tr("Nach den Neuerungen findest du Empfehlungen zu DNS-Servern bei Verbindungsproblemen.",
+                    "The next screen lists recommended DNS servers for connection issues."),
                 m.tr("Verschiedene Fehler wurden behoben.", "Various bug fixes."),
             )
         }
@@ -176,4 +205,20 @@ internal fun WhatsNew(m: PhoneModel, fromSettings: Boolean = false, dismiss: () 
 private fun NewsSection(title: String, vararg entries: String) {
     Text(title, color = Ocean, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     entries.forEach { Text(it, color = Color.White, fontSize = 14.sp, lineHeight = 19.sp) }
+}
+
+@Composable
+private fun DnsProvider(m: PhoneModel, name: String, primary: String, secondary: String) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(name, color = Ocean, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(m.tr("Primär", "Primary") to primary, m.tr("Sekundär", "Secondary") to secondary)
+                .forEach { (label, address) ->
+                    Column(Modifier.weight(1f)) {
+                        Text(label, color = Color.LightGray, fontSize = 13.sp)
+                        Text(address, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+        }
+    }
 }
