@@ -164,6 +164,8 @@ private fun ReleaseDialog(m: PhoneModel, fromSettings: Boolean, important: Boole
             )
             if (tv) NewsSection(
                 m.tr("TV-Oberfläche und Bedienung", "TV interface and controls"),
+                m.tr("Im Bestätigungsfenster bewegst du den Zeiger mit den Pfeiltasten und klickst mit OK. Halte ↑ oder ↓ am Rand zum Scrollen. Nach der Bestätigung führt ↓ am Seitenende zu Fertig.",
+                    "Use the D-pad to move the pointer and OK to click in the verification window. Hold ↑ or ↓ at the edge to scroll. Once verified, press ↓ at the bottom to reach Done."),
                 m.tr("In der überarbeiteten Player-Kopfleiste kannst du Autoplay für die nächste Folge ein- oder ausschalten.",
                     "Turn autoplay for the next episode on or off in the redesigned player toolbar."),
                 m.tr("Mit den Pfeiltasten links und rechts spulst du zehn Sekunden zurück oder vor, auch bei ausgeblendeter Steuerung.",

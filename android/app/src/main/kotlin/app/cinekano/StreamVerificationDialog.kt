@@ -68,6 +68,7 @@ internal class StreamVerificationDialog(
     private val brand = PhoneBrand.read(activity)
     private val dialog: AlertDialog
     private val browser: WebView
+    private val pointer: TvVerificationPointer?
     private val main = Handler(Looper.getMainLooper())
     private val contentRoot: LinearLayout
     private val status: TextView
@@ -145,7 +146,10 @@ internal class StreamVerificationDialog(
 
         browser = WebView(activity).apply {
             id = View.generateViewId()
-            if (tv) isFocusable = true
+            if (tv) {
+                isFocusableInTouchMode = false
+                isFocusable = false
+            }
             setBackgroundColor(0xff141414.toInt())
             alpha = 0f
             setOnTouchListener { _, event ->
@@ -153,17 +157,6 @@ internal class StreamVerificationDialog(
                     scheduleWaitingHint()
                 }
                 false
-            }
-            if (tv) {
-                setOnKeyListener { _, key, event ->
-                    if (event.action == KeyEvent.ACTION_UP &&
-                        (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) &&
-                        shown && alpha == 1f && readyResult == null
-                    ) {
-                        scheduleWaitingHint()
-                    }
-                    false
-                }
             }
         }
         content.addView(browser, FrameLayout.LayoutParams(-1, -1))
@@ -288,8 +281,15 @@ internal class StreamVerificationDialog(
                 readyResult?.let(::finishVerification)
             }
         }
+        pointer = if (tv) TvVerificationPointer(browser) {
+            if (done.isEnabled) done.requestFocus()
+            else status.text = if (english) "Waiting for verification. Press Back for the buttons."
+                else "Bestätigung steht noch aus. Zurück führt zu den Schaltflächen."
+        }.also { content.addView(it, FrameLayout.LayoutParams(-1, -1)) } else null
         val retry = actionButton(if (english) "Reload" else "Neu laden", primary = false).apply {
             setOnClickListener {
+                pointer?.reset()
+                pointer?.visibility = View.INVISIBLE
                 browser.stopLoading()
                 main.removeCallbacks(waitingHint)
                 bootstrapped = false
@@ -308,16 +308,17 @@ internal class StreamVerificationDialog(
         buttons.addView(retry, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8f) })
         buttons.addView(done, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(buttons)
-        if (tv) {
-            browser.nextFocusDownId = retry.id
-            retry.nextFocusUpId = browser.id
-            dismiss.nextFocusUpId = browser.id
+        if (pointer != null) {
+            pointer.nextFocusDownId = done.id
+            retry.nextFocusUpId = pointer.id
+            dismiss.nextFocusUpId = pointer.id
             dismiss.nextFocusRightId = retry.id
             retry.nextFocusLeftId = dismiss.id
             retry.nextFocusRightId = done.id
             done.nextFocusLeftId = retry.id
-            done.nextFocusUpId = browser.id
-            browser.onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
+            done.nextFocusUpId = pointer.id
+            pointer.onFocusChangeListener = View.OnFocusChangeListener { view, focused ->
+                view.invalidate()
                 content.foreground = if (focused) GradientDrawable().apply {
                     cornerRadius = dp(12f).toFloat()
                     setColor(Color.TRANSPARENT)
@@ -343,7 +344,7 @@ internal class StreamVerificationDialog(
                 if (key != KeyEvent.KEYCODE_BACK) return@setOnKeyListener false
                 when (event.action) {
                     KeyEvent.ACTION_DOWN -> {
-                        if (event.repeatCount == 0) returnToActionsOnBack = browser.hasFocus()
+                        if (event.repeatCount == 0) returnToActionsOnBack = pointer?.hasFocus() == true
                         returnToActionsOnBack
                     }
                     KeyEvent.ACTION_UP -> {
@@ -437,12 +438,21 @@ internal class StreamVerificationDialog(
         }
         browser.alpha = 1f
         if (readyResult == null) {
-            status.text = if (english) "Complete the verification below to continue."
-                else "Bestätige die Prüfung unten, um fortzufahren."
+            status.text = when {
+                tv && english -> "Move with the D-pad, press OK to click. Hold ↑ or ↓ at the edge to scroll."
+                tv -> "Pfeiltasten bewegen den Zeiger, OK klickt. Am Rand ↑ oder ↓ zum Scrollen halten."
+                english -> "Complete the verification below to continue."
+                else -> "Bestätige die Prüfung unten, um fortzufahren."
+            }
             scheduleWaitingHint()
         }
         loading.visibility = View.GONE
-        if (!wasShown) browser.requestFocus()
+        if (pointer != null) {
+            if (pointer.visibility != View.VISIBLE) {
+                pointer.visibility = View.VISIBLE
+                pointer.requestFocus()
+            }
+        } else if (!wasShown) browser.requestFocus()
     }
 
     private fun capture(url: String): Boolean {
@@ -462,8 +472,12 @@ internal class StreamVerificationDialog(
                 readyResult = result
                 done.isEnabled = true
                 done.alpha = 1f
-                status.text = if (english) "Verification complete. Select Done." else "Bestätigung abgeschlossen. Wähle Fertig."
-                if (tv) done.requestFocus()
+                status.text = when {
+                    tv && english -> "Verified. Hold ↓ to the end of the page, then press OK on Done."
+                    tv -> "Bestätigt. Halte ↓ bis zum Seitenende und drücke bei Fertig auf OK."
+                    english -> "Verification complete. Select Done."
+                    else -> "Bestätigung abgeschlossen. Wähle Fertig."
+                }
             }
         }
         return true
@@ -504,6 +518,7 @@ internal class StreamVerificationDialog(
     fun close() {
         if (closed) return
         closed = true
+        pointer?.reset()
         main.removeCallbacksAndMessages(null)
         if (!rendererGone) {
             browser.stopLoading()

@@ -76,6 +76,10 @@ If you have trouble connecting, try one of the DNS providers below. Use both add
 
 CINEKANO does not change your network settings. To see these addresses again in the app, open **System & Info → What’s new? → Continue**.
 
+### VPN protocol
+
+If you use a VPN, select **WireGuard** as the protocol in your VPN app’s settings.
+
 ## Source code
 
 | Directory | Purpose |
