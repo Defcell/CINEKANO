@@ -65,6 +65,17 @@ CINEKANO requires an internet connection. External providers supply the catalogs
 
 CINEKANO checks for updates and downloads them automatically. You confirm each installation on your device. Updates preserve local data when the package ID and signing certificate match. Android treats editions with different package IDs as separate apps.
 
+### Recommended DNS servers (optional)
+
+If you have trouble connecting, try one of the DNS providers below. Use both addresses from the same row in your router or device’s DNS settings.
+
+| Provider | Primary DNS | Secondary DNS |
+| --- | --- | --- |
+| Google Public DNS | `8.8.8.8` | `8.8.4.4` |
+| Cloudflare DNS | `1.1.1.1` | `1.0.0.1` |
+
+CINEKANO does not change your network settings. To see these addresses again in the app, open **System & Info → What’s new? → Continue**.
+
 ## Source code
 
 | Directory | Purpose |
