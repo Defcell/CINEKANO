@@ -3,6 +3,7 @@
 package app.cinekano
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
@@ -132,7 +133,7 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                     val episodeInfo = listOf(
                         episode.number,
                         languages,
-                        if (watched) model.tr("Gesehen", "Watched") else "",
+                        if (episode.available) model.episodeStatus(episode) else "",
                         if (episode.available) "" else model.tr("Demnächst", "Upcoming"),
                         if (episode.available) "" else episode.releasedAt,
                     ).filter { it.isNotBlank() }.joinToString(" · ")
@@ -142,6 +143,7 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                         if (watched) "check" else "play",
                         enabled = episode.available,
                         highlighted = watched,
+                        onLongClick = { model.toggleWatched(episode) },
                         modifier = if (isTv && index == lastPlayable) Modifier.onPreviewKeyEvent { event ->
                             if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown ||
                                 index == detail.episodes.lastIndex || !episodes.canScrollForward
@@ -193,12 +195,15 @@ internal fun LazyListScope.seasonEpisodes(
             val effectivePoster = external?.poster.orEmpty().ifBlank { anime.poster }
             val effectiveThumb = external?.backdrop.orEmpty().ifBlank { anime.backdrop.ifBlank { effectivePoster } }
             val watched = model.episodeWatched(episode)
+            val open = { play(episode, anime.url, effectivePoster, model.preferredTrack, seriesTitle) }
+            val toggle = { model.toggleWatched(episode) }
+            val action = when {
+                !episode.available -> Modifier
+                tvUi -> Modifier.tvFocus().tvFocusAction(open, toggle)
+                else -> Modifier.combinedClickable(onClick = open, onLongClick = toggle)
+            }
             Card(
-                onClick = {
-                    play(episode, anime.url, effectivePoster, model.preferredTrack, seriesTitle)
-                },
-                enabled = episode.available,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).tvFocus(),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).then(action),
                 colors =
                     CardDefaults.cardColors(
                         containerColor = if (watched) Ocean.copy(alpha = .16f) else Color.Transparent,

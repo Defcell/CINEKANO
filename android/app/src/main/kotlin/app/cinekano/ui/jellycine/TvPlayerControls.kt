@@ -14,8 +14,11 @@ import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.automirrored.outlined.PlaylistPlay
+import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.WidthFull
+import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -26,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -48,10 +50,6 @@ internal fun TvPlayerControls(host: PlayerActivity) {
     val playFocus = remember { FocusRequester() }
     val hiddenFocus = remember { FocusRequester() }
     val seekBarFocus = remember { FocusRequester() }
-    val introFocus = remember { FocusRequester() }
-    var focusIntroOnOpen by remember { mutableStateOf(false) }
-    var introFocused by remember { mutableStateOf(false) }
-    var introVisible by remember { mutableStateOf(false) }
     var focusSeekBar by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var activity by remember { mutableLongStateOf(now) }
@@ -62,13 +60,8 @@ internal fun TvPlayerControls(host: PlayerActivity) {
         while (true) {
             delay(250)
             now = SystemClock.elapsedRealtime()
-            val nextIntroVisible = host.showIntroSkip(shown && !host.trackPicker.isOpen)
-            if (introVisible && !nextIntroVisible && introFocused && shown && !host.trackPicker.isOpen) {
-                seekBarFocus.requestFocus()
-            }
-            introVisible = nextIntroVisible
             if (
-                host.engine()?.isPlaying == true && !introVisible &&
+                host.engine()?.isPlaying == true &&
                     now - activity > 6000L &&
                     !host.trackPicker.isOpen
             ) {
@@ -90,14 +83,12 @@ internal fun TvPlayerControls(host: PlayerActivity) {
     }
     val pickerOpen = host.trackPicker.isOpen
     LaunchedEffect(shown, pickerOpen) {
-        if (!pickerOpen) {
+        if (!pickerOpen && !host.skipFocused()) {
             activity = SystemClock.elapsedRealtime()
             when {
                 !shown -> hiddenFocus.requestFocus()
-                focusIntroOnOpen && introVisible -> introFocus.requestFocus()
                 !focusSeekBar || !seekBarFocus.requestFocus() -> playFocus.requestFocus()
             }
-            focusIntroOnOpen = false
             focusSeekBar = false
         }
     }
@@ -132,8 +123,6 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     else -> 0L
                 }
                 focusSeekBar = skip != 0L && seek(skip)
-                introVisible = host.showIntroSkip(true)
-                focusIntroOnOpen = skip == 0L && introVisible
                 shown = true
                 true
             } else false
@@ -237,6 +226,7 @@ internal fun TvPlayerControls(host: PlayerActivity) {
             ) {
                 val autoplayLabel = "Autoplay: " +
                     if (host.autoplayEnabled()) host.tr("An", "On") else host.tr("Aus", "Off")
+                val resizeLabel = host.tr("Bildformat", "Aspect ratio") + ": " + host.resizeModeLabel()
                 val qualityLabel = host.tr("Videoqualität", "Video quality")
                 val languageLabel = host.tr("Sprache", "Language")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
@@ -248,21 +238,31 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                         action = host::toggleAutoplay,
                     )
                     TvPlaybackButton(
-                        Icons.Outlined.Settings,
-                        qualityLabel,
+                        when (host.resizeModeIndex()) {
+                            1 -> Icons.Outlined.ZoomOutMap
+                            2 -> Icons.Outlined.WidthFull
+                            else -> Icons.Outlined.AspectRatio
+                        },
+                        resizeLabel,
                         onFocus = { if (it) topFocus = 1 else if (topFocus == 1) topFocus = -1 },
+                        action = host::toggleResize,
+                    )
+                    TvPlaybackButton(
+                        Icons.Outlined.HighQuality,
+                        qualityLabel,
+                        onFocus = { if (it) topFocus = 2 else if (topFocus == 2) topFocus = -1 },
                         action = host::chooseQuality,
                     )
                     TvPlaybackButton(
                         Icons.Outlined.Audiotrack,
                         languageLabel,
-                        onFocus = { if (it) topFocus = 2 else if (topFocus == 2) topFocus = -1 },
+                        onFocus = { if (it) topFocus = 3 else if (topFocus == 3) topFocus = -1 },
                         action = host::chooseSource,
                     )
                 }
                 // The buttons only show icons, so name the focused one and its current state.
                 Text(
-                    listOf(autoplayLabel, qualityLabel, languageLabel).getOrElse(topFocus) { "" },
+                    listOf(autoplayLabel, resizeLabel, qualityLabel, languageLabel).getOrElse(topFocus) { "" },
                     color = TvLight,
                     fontSize = 13.sp,
                     maxLines = 1,
@@ -274,25 +274,10 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     .padding(start = 48.dp, end = 48.dp, bottom = 36.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                if (introVisible && !pickerOpen) {
-                    IntroSkipButton(
-                        host,
-                        Modifier.align(Alignment.End)
-                            .focusRequester(introFocus)
-                            .focusProperties { down = seekBarFocus }
-                            .onFocusChanged { introFocused = it.isFocused },
-                    ) {
-                        host.skipIntro()
-                        seekBarFocus.requestFocus()
-                        introVisible = false
-                        activity = SystemClock.elapsedRealtime()
-                    }
-                }
                 Box(
                     modifier = Modifier.fillMaxWidth()
                         .height(20.dp)
                         .focusRequester(seekBarFocus)
-                        .focusProperties { if (introVisible && !pickerOpen) up = introFocus }
                         .tvFocus(CircleShape)
                         .onPreviewKeyEvent {
                             if (it.type != KeyEventType.KeyDown) false

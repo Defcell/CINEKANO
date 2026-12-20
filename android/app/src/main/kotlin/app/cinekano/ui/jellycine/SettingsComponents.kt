@@ -4,6 +4,7 @@ package app.cinekano.ui.jellycine
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -50,13 +51,15 @@ internal fun SettingsItem(
     accentColor: Color = MaterialTheme.colorScheme.primary,
     trailing: @Composable (() -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val tv = tvUi
     val shape = RoundedCornerShape(12.dp)
     val clickableModifier = when {
         onClick == null || isLoading -> Modifier
-        tv -> Modifier.tvFocus(shape).tvFocusAction(onClick)
+        tv -> Modifier.tvFocus(shape).tvFocusAction(onClick, onLongClick)
+        onLongClick != null -> Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
         else -> Modifier.clickable(onClick = onClick)
     }
 

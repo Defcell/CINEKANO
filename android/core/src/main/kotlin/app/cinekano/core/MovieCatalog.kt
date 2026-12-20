@@ -21,6 +21,10 @@ class MovieCatalog(
     transport: HttpTransport
 ) : CatalogSource {
     private val http = CatalogHttp(config, transport)
+    private val filmo = CatalogHttp(CatalogConfig("filmo", "https://filmo.to/", setOf("filmo.to")), transport)
+    private val supplements = object : LinkedHashMap<String, Pair<Long, List<Provider>>>() {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<Long, List<Provider>>>?) = size > 32
+    }
 
     @Volatile
     private var cached: Home? = null
@@ -132,6 +136,7 @@ class MovieCatalog(
             aliases = title,
             seriesId = 0L
         )
+        val available = offers(doc)
         return Detail(
             anime = item,
             seasons = emptyList(),
@@ -140,8 +145,8 @@ class MovieCatalog(
                     title = title,
                     url = response.url,
                     number = "1",
-                    languages = "",
-                    available = offers(doc).isNotEmpty(),
+                    languages = available.map { it.trackKey }.distinct().joinToString(","),
+                    available = available.isNotEmpty(),
                     seen = false
                 )
             )
@@ -151,24 +156,93 @@ class MovieCatalog(
     private fun offers(doc: Document): List<Provider> {
         val result = ArrayList<Provider>()
         val seen = HashSet<String>()
-        for (frame in doc.select(".tabs-block__content iframe[src],.tabs-block__content iframe[data-src]")) {
-            val raw = if (frame.hasAttr("data-src")) frame.attr("data-src") else frame.attr("src")
+        val selector = ".tabs-block__content iframe[src], .tabs-block__content iframe[data-src], " +
+            "[data-provider-name=VOE][data-play-url], [data-provider-name=Byse][data-play-url], [data-provider-name=Dodostream][data-play-url]"
+        for (frame in doc.select(selector)) {
+            val raw = frame.attr("data-src").ifBlank { frame.attr("src") }.ifBlank { frame.attr("data-play-url") }
             val target = CatalogMarkup.asset(doc.baseUri(), raw)
-            if (target.isBlank() || !seen.add(target)) continue
+            if (target.isBlank()) continue
             val host = URI.create(target).host.lowercase(Locale.ROOT)
             if (host.contains("youtube") || host.contains("youtu.be")) continue
-            val name = if (host == "voe.sx" || host.endsWith(".voe.sx")) "VOE" else "Video"
-            result.add(Provider(name, "Deutsch", target, "de", ""))
+            val container = frame.closest("[data-provider-name]")
+            val provider = container?.attr("data-provider-name").orEmpty().trim().ifBlank { frame.attr("title") }
+            val name = when {
+                host == "voe.sx" || host.endsWith(".voe.sx") -> "VOE"
+                host == "byse.sx" || host.endsWith(".byse.sx") || provider.equals("Byse", true) -> "Byse"
+                provider.equals("Dodostream", true) -> "Dodostream"
+                else -> "Video"
+            }
+            val language = listOf("data-track-key", "data-audio-lang", "data-audio-language", "data-language-label", "data-lang", "data-language", "lang")
+                .firstNotNullOfOrNull { attribute -> frame.closest("[$attribute]:not(html)")?.attr(attribute)?.takeIf { it.isNotBlank() } }
+                .orEmpty()
+            val track = ProviderLanguages.key(language) ?: when {
+                name == "Byse" || name == "Dodostream" -> continue
+                language.isBlank() -> "de" // Preserve the original catalogue's default for legacy film embeds.
+                else -> "und"
+            }
+            if (seen.add("$target#$track")) result.add(Provider(name, language, target, track, ""))
         }
         result.sortBy { if (it.name == "VOE") 0 else 1 }
-        return result.toList()
+        return ProviderLanguages.merge(result)
+    }
+
+    /** Called off the main thread, independently of primary playback. */
+    fun additionalAudio(rawTitle: String, info: String): List<Provider> {
+        val year = Regex("""\b(19|20)\d{2}\b""").find(info)?.value
+            ?: Regex("""\(((?:19|20)\d{2})\)$""").find(rawTitle)?.groupValues?.get(1)
+            ?: return emptyList()
+        val title = rawTitle.removeSuffix("($year)").trim()
+        if (title.isBlank()) return emptyList()
+        val key = "$year/$title"
+        synchronized(supplements) {
+            supplements[key]?.let { if (System.currentTimeMillis() - it.first < 300_000) return it.second }
+        }
+        val offers = try {
+            findAudio(title, year).distinctBy { it.trackKey }
+        } catch (_: IOException) {
+            emptyList()
+        } catch (_: IllegalArgumentException) {
+            emptyList()
+        }
+        synchronized(supplements) { supplements[key] = System.currentTimeMillis() to offers }
+        return offers
+    }
+
+    // Only explicit HTTPS playback links from a unique matching movie are eligible.
+    private fun findAudio(title: String, year: String): List<Provider> {
+        val search = filmo.get("/search?q=${HttpTransport.encodeQuery(title)}")
+        val match = Jsoup.parse(search.body, search.url).select("a[href*=/movies/]").filter { card ->
+            val label = card.selectFirst("img[alt]")?.attr("alt").orEmpty().ifBlank {
+                card.selectFirst("h4")?.text() ?: card.text()
+            }
+            label.trim().equals(title, true)
+        }.map { filmo.url(it.absUrl("href")) }.filter { it.startsWith("https://filmo.to/movies/") }
+            .distinct().singleOrNull() ?: return emptyList()
+        val response = filmo.get(match)
+        val detail = Jsoup.parse(response.body, response.url)
+        if (!CatalogMarkup.text(detail, "h1").equals(title, true) ||
+            year !in detail.select(".ft-meta-label,[itemprop=datePublished]").eachText()) return emptyList()
+        return detail.select(".provider-row").flatMap { row ->
+            val language = CatalogMarkup.text(row, ".provider-row__lang")
+            val track = ProviderLanguages.key(language) ?: return@flatMap emptyList()
+            row.select("[data-play-url],a.provider-chip[href],.provider-chip a[href]").mapNotNull { chip ->
+                val url = CatalogMarkup.asset(response.url, chip.attr("data-play-url").ifBlank { chip.attr("href") })
+                val host = URI.create(url).host ?: return@mapNotNull null
+                val name = when {
+                    host == "voe.sx" || host.endsWith(".voe.sx") -> "VOE"
+                    host == "byse.sx" || host.endsWith(".byse.sx") -> "Byse"
+                    else -> return@mapNotNull null
+                }
+                Provider(name, language, url, track)
+            }
+        }.sortedBy { if (it.name == "VOE") 0 else 1 }
     }
 
     @Throws(IOException::class)
     override fun episode(url: String): EpisodePage {
         val response = http.get(url)
         val doc = Jsoup.parse(response.body, response.url)
-        return EpisodePage(CatalogMarkup.text(doc, "h1"), offers(doc))
+        return EpisodePage(CatalogMarkup.text(doc, "h1"), offers(doc), movieInfo = CatalogMarkup.information(doc))
     }
 
     @Throws(IOException::class)

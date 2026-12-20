@@ -84,7 +84,7 @@ internal fun SearchContainer(m: PhoneModel) {
                     item {
                         PagePadding {
                             Text(m.failure!!)
-                            Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
+                            Action(m.tr("Erneut versuchen", "Try again")) { m.retrySearch() }
                         }
                     }
                 else -> searchResults(m)
@@ -303,8 +303,8 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
                 if (m.media == "movies") {
                     Text(
                         m.tr(
-                            "Vollständiger Filmkatalog wird geladen …",
-                            "Loading complete movie catalogue …",
+                            "Weitere Filme werden geladen …",
+                            "Loading movies …",
                         ),
                         color = Muted,
                         fontSize = 12.sp,
@@ -321,7 +321,7 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
                     m.tr("Suche gerade nicht erreichbar.", "Search is currently unavailable."),
                     color = Muted,
                 )
-                Action(m.tr("Erneut versuchen", "Try again")) { m.refresh() }
+                Action(m.tr("Erneut versuchen", "Try again")) { m.retrySearch() }
             }
         }
     }

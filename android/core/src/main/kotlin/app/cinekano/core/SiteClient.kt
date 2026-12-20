@@ -40,12 +40,16 @@ class SiteClient(
     private val transport: HttpTransport = HttpTransport(),
     private val clock: () -> Long = System::currentTimeMillis
 ) {
+    private val publicMirrors = listOf("https://aniworld.cc", "https://186.2.175.111")
+    @Volatile private var primaryRetryAt = Long.MIN_VALUE
+
     class InvalidCredentials : IOException()
 
     data class Response(
         val url: String,
         val html: String,
-        val status: Int
+        val status: Int,
+        val publicOrigin: String = SiteParser.BASE,
     )
 
     @Volatile
@@ -220,7 +224,11 @@ class SiteClient(
     @Throws(IOException::class)
     fun episode(url: String): EpisodePage {
         val response = get(url)
-        return SiteParser.episode(response.html, response.url)
+        val page = SiteParser.episode(response.html, response.url)
+        if (response.publicOrigin == SiteParser.BASE) return page
+        return page.copy(providers = page.providers.map { provider ->
+            provider.copy(url = response.publicOrigin + provider.url.removePrefix(SiteParser.BASE))
+        })
     }
 
     @Synchronized
@@ -585,8 +593,36 @@ class SiteClient(
     }
 
     @Throws(IOException::class)
-    fun get(url: String): Response =
-        siteRequest(url, null, ajax = false, write = false, referer = "${SiteParser.BASE}/")
+    fun get(url: String): Response {
+        val uri = HttpTransport.https(url)
+        val public = uri.host == "aniworld.to" && uri.normalize().rawPath == uri.rawPath &&
+            (uri.path in listOf("/", "/animes", "/api/calendar", "/api/search/suggest") ||
+                uri.path.startsWith("/anime/"))
+        if (!public || clock() >= primaryRetryAt) {
+            try {
+                return siteRequest(url, null, ajax = false, write = false, referer = "${SiteParser.BASE}/")
+            } catch (error: IOException) {
+                if (!public || !error.unavailable()) throw error
+                primaryRetryAt = clock() + 120_000
+            }
+        }
+        // No account cookies, CSRF token or login requests on alternate origins.
+        val suffix = uri.rawPath + (uri.rawQuery?.let { "?$it" } ?: "")
+        for (mirror in publicMirrors) {
+            val response = try {
+                transport.send(mirror + suffix, "GET", null, mapOf("Accept-Language" to language), null)
+            } catch (error: IOException) {
+                if (!error.unavailable()) throw error
+                continue
+            }
+            if (response.status in 500..599 || response.status == 408) continue
+            if (response.status != 200 || StreamResolver.challenge(response.body)) {
+                throw IOException("Katalog momentan nicht verfügbar (${response.status}).")
+            }
+            return Response(url, response.body.replace("$mirror/", "${SiteParser.BASE}/"), 200, mirror)
+        }
+        throw ServiceUnavailable()
+    }
 
     @Throws(IOException::class)
     private fun siteRequest(
@@ -652,6 +688,7 @@ class SiteClient(
             if (response.status == 429) {
                 throw IOException("Zu viele Anfragen. Bitte etwas warten.")
             }
+            if (response.status in 500..599 || response.status == 408) throw ServiceUnavailable()
             if (response.status >= 400 && !(response.status == 422 && !write)) {
                 throw IOException("Die Website ist gerade nicht erreichbar (${response.status}).")
             }
@@ -828,7 +865,14 @@ class SiteClient(
     }
 
     @Throws(IOException::class)
-    fun resolve(provider: Provider): Media = StreamResolver(transport, cookies).resolve(provider)
+    fun resolve(provider: Provider): Media {
+        val mirror = publicMirrors.firstOrNull { provider.url.startsWith("$it/") }
+        if (mirror != null) {
+            return StreamResolver(transport, CookieManager(), setOf(URI.create(mirror).host), "$mirror/")
+                .resolve(provider)
+        }
+        return StreamResolver(transport, cookies).resolve(provider)
+    }
 
     companion object {
         private val posterFileRegex = Regex("[A-Za-z0-9._-]+")

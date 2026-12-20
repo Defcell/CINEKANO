@@ -15,7 +15,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -71,7 +71,7 @@ internal class TrackPicker {
             helperText = "",
             itemCountLabel = if (en) "options" else "Optionen",
             closeLabel = if (en) "Close" else "Schließen",
-            icon = if (value.audio) Icons.Outlined.Audiotrack else Icons.Outlined.Settings,
+            icon = if (value.audio) Icons.Outlined.Audiotrack else Icons.Outlined.HighQuality,
             accentColor = Ocean,
             tracks = value.labels.indices.toList(),
             currentTrack = value.selected,

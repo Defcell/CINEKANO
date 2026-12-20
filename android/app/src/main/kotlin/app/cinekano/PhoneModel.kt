@@ -1442,72 +1442,74 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     private var movieIndexEpoch = 0
     private var movieIndexJob: Job? = null
 
-    private fun loadMovieIndex(force: Boolean = false) {
+    private val moviePages = mutableSetOf<String>()
+    private var movieGenre: String? = null
+
+    private fun loadMovieIndex(force: Boolean = false, append: Boolean = false) {
+        if (append && (searchLoading || catalogNext.isBlank())) return
         movieIndexJob?.cancel()
         val genre = selectedGenre
         val selected = source
         val request = ++movieIndexEpoch
-        if (!force) {
-            movieIndexes[genre]?.let {
+        val next = if (append) catalogNext else ""
+        if (!append) {
+            moviePages.clear()
+            catalogNext = ""
+            if (movieGenre != genre) catalog = emptyList()
+            movieGenre = genre
+            if (!force) movieIndexes[genre]?.let {
                 catalog = it
                 searchLoading = false
                 searchError = false
-                catalogNext = ""
                 return
             }
         }
-        catalog = emptyList()
-        catalogNext = ""
         searchLoading = true
         searchError = false
         movieIndexJob = viewModelScope.launch {
-            val all = linkedMapOf<String, Anime>()
-            val pages = mutableSetOf<String>()
-            var next = ""
             val disk = MovieIndexStore(app, genre)
-            val stored = withContext(Dispatchers.IO) { disk.read() }
-            if (request != movieIndexEpoch || media != "movies") return@launch
-            if (stored != null) {
-                catalog = stored.first
-                if (stored.second && !force) {
-                    movieIndexes[genre] = stored.first
-                    searchLoading = false
-                    return@launch
-                }
-            }
             try {
-                do {
-                    val page = withContext(Dispatchers.IO) { selected.browse("", next, genre) }
-                    check(page.items.isNotEmpty())
-                    page.items.forEach { all[ContentIds.seriesKey(it.url)] = it }
-                    next = page.nextUrl
-                    if (request != movieIndexEpoch || media != "movies") return@launch
-                    check(next.isBlank() || pages.add(next))
-                    if (stored == null) catalog = all.values.toList()
-                } while (next.isNotBlank())
-                check(all.isNotEmpty())
-                catalog = all.values.toList()
-                movieIndexes[genre] = all.values.toList()
-                withContext(Dispatchers.IO) { disk.write(all.values.toList()) }
+                if (!append && !force) {
+                    val stored = withContext(Dispatchers.IO) { disk.read() }
+                    if (stored != null && stored.second && request == movieIndexEpoch) {
+                        catalog = stored.first
+                        movieIndexes[genre] = catalog
+                        return@launch
+                    }
+                }
+                val page = withContext(Dispatchers.IO) { selected.browse("", next, genre) }
+                if (request != movieIndexEpoch || media != "movies") return@launch
+                check(page.items.isNotEmpty())
+                val previous = if (append) catalog else emptyList()
+                val updated = (previous + page.items).distinctBy { ContentIds.seriesKey(it.url).ifBlank { it.url } }
+                moviePages.add(next)
+                val loop = page.nextUrl.isNotBlank() && (page.nextUrl in moviePages || updated.size == previous.size)
+                catalog = updated
+                catalogNext = if (loop) "" else page.nextUrl
+                if (catalogNext.isBlank() && !loop) {
+                    movieIndexes[genre] = updated
+                    withContext(Dispatchers.IO) { disk.write(updated) }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 if (request == movieIndexEpoch) searchError = true
             } finally {
-                if (request == movieIndexEpoch && media == "movies") searchLoading = false
+                if (request == movieIndexEpoch) searchLoading = false
             }
         }
     }
 
+    fun retrySearch() {
+        if (media == "movies") loadMovieIndex(force = true, append = catalogNext.isNotBlank())
+        else refresh()
+    }
+
     fun moreCatalog() {
-        if (
-            media == "movies" ||
-            (media == "anime" && selectedGenre.isBlank()) ||
-            shown < catalog.size
-        ) {
-            shown += 48
-        } else {
-            searchRemote(true)
+        when {
+            media == "movies" && shown >= matches.size -> loadMovieIndex(append = true)
+            media == "movies" || (media == "anime" && selectedGenre.isBlank()) || shown < catalog.size -> shown += 48
+            else -> searchRemote(true)
         }
     }
 
@@ -2393,6 +2395,12 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
+    fun toggleWatched(episode: Episode) {
+        if (!episode.available || media == "movies") return
+        PlaybackStore(app, playbackScope()).toggleWatched(episode.url)
+        revision++
+    }
+
     fun episodeWatched(episode: Episode): Boolean {
         @Suppress("UNUSED_VARIABLE")
         val playbackRevision = revision
@@ -2432,12 +2440,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     fun episodeStatus(episode: Episode): String {
         @Suppress("UNUSED_VARIABLE")
         val observed = revision
-        val store = PlaybackStore(app, playbackScope())
         return when {
             !episode.available -> tr("Noch nicht verfügbar", "Not available yet")
-            store.watched(episode.url) || episode.seen || store.seen(episode.url) -> tr("✓ Gesehen", "✓ Watched")
-            store.started(episode.url) -> tr("◷ Begonnen", "◷ Started")
-            else -> episode.languages
+            episodeWatched(episode) -> tr("✓ Angesehen", "✓ Watched")
+            else -> tr("Nicht angesehen", "Not watched")
         }
     }
 }

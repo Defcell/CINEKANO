@@ -8,12 +8,31 @@ internal object Languages {
         RegexOption.IGNORE_CASE,
     )
 
+    private val flags = mapOf(
+        "fr" to "🇫🇷",
+        "es" to "🇪🇸",
+        "hi" to "🇮🇳",
+        "it" to "🇮🇹",
+        "tr" to "🇹🇷",
+        "pt" to "🇵🇹",
+        "ko" to "🇰🇷",
+        "ru" to "🇷🇺",
+        "pl" to "🇵🇱",
+        "ar" to "🇸🇦",
+        "zh" to "🇨🇳",
+        "nl" to "🇳🇱",
+        "ta" to "🇮🇳",
+        "te" to "🇮🇳",
+    )
+
     fun label(key: String, fallback: String, en: Boolean): String = when (key) {
         "de" -> "🇩🇪 Dub"
         "en" -> "🇬🇧 Dub"
+        "und" -> if (en) "Audio unknown" else "Tonspur unbekannt"
         "ja" -> "🇯🇵 Original"
         "ja+de" -> "🇩🇪 Sub"
         "ja+en" -> "🇬🇧 Sub"
+        in flags -> "${flags[key]} ${Locale.forLanguageTag(key).getDisplayLanguage(if (en) Locale.ENGLISH else Locale.GERMAN)}"
         else ->
             formatCalendarLanguage(fallback, en, defaultJapaneseOrigin = true)?.text
                 ?.ifBlank { fallback.replace("🌐", "").trim() }

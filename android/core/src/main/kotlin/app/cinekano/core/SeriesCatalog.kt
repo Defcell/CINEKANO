@@ -336,11 +336,8 @@ class SeriesCatalog(
             val target = url(element.attr("data-play-url"))
             if (target.isBlank()) continue
             val lang = element.attr("data-language-label")
-            val lower = lang.lowercase(Locale.ROOT)
-            var track = if (lower.contains("engl")) "en" else "de"
-            if (lower.contains("untertitel")) {
-                track = if (track == "en") "ja+en" else "ja+de"
-            }
+            val track = ProviderLanguages.key(element.attr("data-track-key"))
+                ?: ProviderLanguages.key(lang) ?: "und"
             offers.add(
                 Provider(
                     name = element.attr("data-provider-name"),
@@ -354,7 +351,7 @@ class SeriesCatalog(
         offers.sortBy { if (it.name.equals("VOE", ignoreCase = true)) 0 else 1 }
         return EpisodePage(
             title = CatalogMarkup.text(doc, "h1"),
-            providers = offers.toList(),
+            providers = ProviderLanguages.merge(offers),
             seriesId = 0L,
             episodeId = 0L,
             seasonNumber = number(response.url, "staffel"),

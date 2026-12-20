@@ -58,7 +58,8 @@ object Models {
         val seriesId: Long = 0L,
         val episodeId: Long = 0L,
         val seasonNumber: Int = 0,
-        val episodeNumber: Int = 0
+        val episodeNumber: Int = 0,
+        val movieInfo: String = "",
     )
 
     data class LoginForm(

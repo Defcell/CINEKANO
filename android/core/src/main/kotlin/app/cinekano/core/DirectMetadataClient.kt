@@ -8,7 +8,7 @@ import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.abs
 
-/** Private-build API adapter. Account cookies and stream addresses are never sent. */
+/** Metadata lookup. Account cookies and stream addresses are never sent. */
 class DirectMetadataClient(
     private val tmdb: String,
     private val watchmode: String,
@@ -66,7 +66,7 @@ class DirectMetadataClient(
         mode: Mode,
         allowDifferentYear: Boolean = false,
     ): MetadataClient.Artwork {
-        if ((tmdb.isBlank() && watchmode.isBlank()) || names.isEmpty() || type !in setOf("tv", "movie")) {
+        if (names.isEmpty() || type !in setOf("tv", "movie")) {
             return MetadataClient.Artwork("", "")
         }
 
@@ -74,6 +74,10 @@ class DirectMetadataClient(
         val searchNames = buildSearchNames(names)
         if (searchNames.isEmpty()) return MetadataClient.Artwork("", "")
         val wanted = searchNames.map(::normalized).filter { it.isNotBlank() }.toSet()
+        if (tmdb.isBlank() && watchmode.isBlank()) {
+            return if (mode == Mode.CARD) MetadataClient.Artwork("", "")
+                else imdb(searchNames, type, resolvedYear)
+        }
         val language = if (english) "en-US" else "de-DE"
 
         val candidates = LinkedHashMap<String, JsonObject>()
@@ -307,6 +311,31 @@ class DirectMetadataClient(
             watchmodeId = watchmodeId,
             sources = sources
         )
+    }
+
+    // Public builds have no private API keys. Only use unambiguous title + type matches.
+    private fun imdb(names: List<String>, type: String, year: Int): MetadataClient.Artwork {
+        for (name in names.take(2)) {
+            val prefix = normalized(name).firstOrNull { it in 'a'..'z' || it.isDigit() } ?: continue
+            val term = HttpTransport.encodeQuery(name.lowercase(Locale.ROOT)).replace("+", "%20")
+            val result = transport.send("https://v3.sg.media-imdb.com/suggestion/$prefix/$term.json",
+                "GET", null, mapOf("Accept" to "application/json"), null)
+            if (result.status != 200) continue
+            val data = JsonParser.parseString(result.body).asJsonObject
+            val match = array(data, "d").filter { it.isJsonObject }.map { it.asJsonObject }.singleOrNull {
+                val kind = text(it, "qid")
+                val correctType = if (type == "movie") kind in setOf("movie", "tvMovie")
+                    else kind in setOf("tvSeries", "tvMiniSeries")
+                correctType && text(it, "id").startsWith("tt") &&
+                    (year == 0 || number(it, "y").toInt() == year) &&
+                    listOf("l", "s_title").any { field -> normalized(text(it, field)) == normalized(name) }
+            } ?: continue
+            val image = objectOrNull(match, "i")?.let { text(it, "imageUrl") }.orEmpty()
+                .takeIf { it.startsWith("https://m.media-amazon.com/images/") }.orEmpty()
+            return MetadataClient.Artwork("", "", title = text(match, "l"), poster = image,
+                year = number(match, "y").toInt())
+        }
+        return MetadataClient.Artwork("", "")
     }
 
     private fun artworkFromWatchmode(

@@ -14,6 +14,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModelProvider
+import app.cinekano.core.ContentIds
 import app.cinekano.core.Models.Episode
 
 /** Entry point; all catalogue/account screens are rendered by Compose. */
@@ -108,8 +109,20 @@ class MainActivity : ComponentActivity() {
                 .distinct()
                 .firstOrNull { catalogs.source(it).url(episode.url).isNotBlank() }
                 ?: return
+        val anime = model.detail?.anime?.takeIf {
+            resolvedSource == "anime" && ContentIds.seriesKey(it.url) == ContentIds.seriesKey(episode.url)
+        }
         playerResult.launch(
             Intent(this, PlayerActivity::class.java)
+                .putStringArrayListExtra(
+                    "introTitles",
+                    arrayListOf<String>().apply {
+                        if (anime != null) {
+                            add(anime.title)
+                            addAll(anime.aliases.split("|", ";", " / "))
+                        }
+                    },
+                )
                 .putExtra("source", resolvedSource)
                 .putExtra("episode", episode.url)
                 .putExtra("title", episode.title)

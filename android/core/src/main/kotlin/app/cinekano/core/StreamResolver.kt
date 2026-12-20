@@ -44,6 +44,8 @@ class StreamResolver private constructor(
         external = true
     )
 
+    class ProviderResponseException(val status: Int, message: String) : IOException(message)
+
     @Throws(IOException::class)
     fun resolve(offer: Provider): Media {
         var current = offer.url
@@ -74,7 +76,8 @@ class StreamResolver private constructor(
                 continue
             }
             if (response.status == 403 || challenge(response.body)) {
-                throw IOException(
+                throw ProviderResponseException(
+                    response.status,
                     "Dieser Anbieter verlangt gerade eine zusätzliche Prüfung. Bitte später oder einen anderen Anbieter versuchen."
                 )
             }
@@ -82,10 +85,10 @@ class StreamResolver private constructor(
                 throw IOException("Dieses Video ist beim Anbieter nicht mehr verfügbar.")
             }
             if (response.status == 429) {
-                throw IOException("Der Anbieter begrenzt gerade Anfragen. Bitte später versuchen.")
+                throw ProviderResponseException(429, "Der Anbieter begrenzt gerade Anfragen. Bitte später versuchen.")
             }
             if (response.status >= 400) {
-                throw IOException("Der Anbieter ist gerade nicht erreichbar (${response.status}).")
+                throw ProviderResponseException(response.status, "Der Anbieter ist gerade nicht erreichbar (${response.status}).")
             }
             val contentType = response.type.lowercase(Locale.ROOT)
             if (

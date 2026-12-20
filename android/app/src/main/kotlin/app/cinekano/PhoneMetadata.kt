@@ -37,10 +37,12 @@ internal object PhoneMetadata {
     private val watchmodeKey: String
         get() = secretOrEmpty(BuildConfig.CINEKANO_WATCHMODE_KEY)
 
-    internal var enabled: Boolean =
+    private val configured: Boolean get() =
         BuildConfig.METADATA_ENDPOINT.isNotBlank() ||
             tmdbKey.isNotBlank() ||
             watchmodeKey.isNotBlank()
+
+    internal var enabled = true
 
     @Volatile
     private var prefs: SharedPreferences? = null
@@ -103,9 +105,9 @@ internal object PhoneMetadata {
         customTitle: String = "",
         mode: DirectMetadataClient.Mode = DirectMetadataClient.Mode.HERO,
     ): MetadataClient.Artwork? {
-        if (!enabled || anime.title.isBlank()) return null
-        val detailKey = "v2#${DirectMetadataClient.Mode.DETAIL.name}#${anime.url}#$media#$en#$customTitle"
-        val key = "v2#${mode.name}#${anime.url}#$media#$en#$customTitle"
+        if (!enabled || anime.title.isBlank() || (!configured && mode == DirectMetadataClient.Mode.CARD)) return null
+        val detailKey = "v3#$configured#${DirectMetadataClient.Mode.DETAIL.name}#${anime.url}#$media#$en#$customTitle"
+        val key = "v3#$configured#${mode.name}#${anime.url}#$media#$en#$customTitle"
 
         synchronized(cache) {
             if (mode != DirectMetadataClient.Mode.DETAIL) {
@@ -133,7 +135,7 @@ internal object PhoneMetadata {
                 }
                 slots.withPermit {
                     try {
-                        val names = (listOf(anime.title, customTitle) + anime.aliases.split("|", ";", " / "))
+                        val names = (listOf(anime.title) + listOfNotNull(customTitle.takeIf { configured }) + anime.aliases.split("|", ";", " / "))
                             .map { it.trim() }
                             .filter { it.isNotBlank() }
                             .distinct()

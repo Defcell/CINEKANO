@@ -33,6 +33,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Episode
+import app.cinekano.core.MovieCatalog
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 
 internal fun LazyListScope.detail(
     m: PhoneModel,
@@ -49,10 +52,9 @@ internal fun LazyListScope.detail(
         val custom = m.customTitle(anime.url)
         val displayTitle =
             custom.ifBlank {
-                if (tvUi || m.en) external?.title.orEmpty().ifBlank { anime.title }
-                else anime.title
+                external?.title.orEmpty().ifBlank { anime.title }
             }
-        val logo = external?.logo.orEmpty()
+        val logo = if (custom.isBlank()) external?.logo.orEmpty() else ""
         val mergedGenres =
             (anime.label.split(" · ") + external?.genres.orEmpty())
                 .map { it.trim() }
@@ -67,7 +69,7 @@ internal fun LazyListScope.detail(
             },
             image = {
                 Artwork(
-                    external?.backdrop.orEmpty().ifBlank { catalogImage },
+                    external?.backdrop.orEmpty().ifBlank { external?.poster.orEmpty().ifBlank { catalogImage } },
                     null,
                     Modifier.fillMaxSize().testTag("detail-banner"),
                     if (isTv) 1920 else 1200,
@@ -75,7 +77,7 @@ internal fun LazyListScope.detail(
                     placeholder = LocalFlight.current?.active?.bitmap,
                     site = m.site,
                     source = m.artworkSource(),
-                    fallbackUrl = if (isTv) catalogImage else external?.poster.orEmpty().ifBlank { catalogImage },
+                    fallbackUrl = catalogImage,
                     media = m.media,
                     en = m.en,
                 )
@@ -108,15 +110,27 @@ internal fun LazyListScope.detail(
         val custom = m.customTitle(anime.url)
         val title =
             custom.ifBlank {
-                if (tvUi || m.en) external?.title.orEmpty().ifBlank { anime.title }
-                else anime.title
+                external?.title.orEmpty().ifBlank { anime.title }
             }
         val effectivePoster = external?.poster.orEmpty().ifBlank { anime.poster }
         val effectiveDescription = anime.description.ifBlank { external?.overview.orEmpty() }
         val categoryLabel = m.mediaBadgeLabel()
         val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
+        val extraAudio = if (m.media == "movies") key(anime.url) {
+            produceState(emptyList<String>(), anime.title, anime.label) {
+                val movies = m.artworkSource() as? MovieCatalog ?: return@produceState
+                value = runInterruptible(Dispatchers.IO) {
+                    movies.additionalAudio(anime.title, anime.label).map { it.trackKey }
+                }
+            }.value
+        } else emptyList()
         val quickStats = buildList {
             add(categoryLabel)
+            if (m.media == "movies") {
+                (data.episodes.firstOrNull()?.languages.orEmpty().split(",") + extraAudio)
+                    .filter { it.isNotBlank() && it != "und" && "+" !in it }
+                    .distinct().forEach { add(Languages.label(it, it, m.en)) }
+            }
             val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
             if (yearText.isNotBlank()) add(yearText)
             if (external != null) {

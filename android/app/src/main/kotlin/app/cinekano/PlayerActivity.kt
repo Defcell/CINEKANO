@@ -17,6 +17,14 @@ import android.os.SystemClock
 import android.util.Rational
 import android.view.Gravity
 import android.view.KeyEvent
+import android.graphics.drawable.GradientDrawable
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import app.cinekano.core.MovieCatalog
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -67,6 +75,8 @@ import java.io.IOException
 import java.net.CookieManager
 import java.net.CookiePolicy
 import java.net.URI
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.Collections
 import java.util.TreeMap
 import java.util.concurrent.Executors
@@ -144,11 +154,15 @@ class PlayerActivity : ComponentActivity() {
     private var episode: EpisodePage? = null
     private var active: Provider? = null
 
-    private var introLookup: Future<*>? = null
-    private var introRequested = false
-    private var introMarker: AnimeIntroTimes.Marker? = null
-    private var introDeadline = 0L
-    private var introDismissed = false
+    private var movieLookup: Job? = null
+    private var movieAudio = emptyList<Provider>()
+    private var introLookup: Job? = null
+    private var skipMarkers = emptyList<AnimeIntroTimes.Marker>()
+    private var skipLength = 0L
+    private lateinit var skipButton: android.widget.Button
+    private var skipTarget: AnimeIntroTimes.Marker? = null
+    private var skipKey = 0
+    private val dismissed = mutableSetOf<String>()
 
     private var playbackOverlay: View? = null
     private var commentsPanel: View? = null
@@ -289,6 +303,39 @@ class PlayerActivity : ComponentActivity() {
         playbackOverlay = JellyPlayerOverlay.create(this, en)
         videoFrame.addView(playbackOverlay, 1, FrameLayout.LayoutParams(-1, -1))
 
+        saved?.getStringArrayList("skipDismissed")?.let { dismissed.addAll(it) }
+        skipButton = android.widget.Button(this).apply {
+            isAllCaps = false
+            visibility = View.GONE
+            isFocusable = true
+            isFocusableInTouchMode = true
+            setTextColor(Color.WHITE)
+            setPadding(dp(16f), 0, dp(16f), 0)
+            fun highlight(focused: Boolean) {
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(12f).toFloat()
+                    setColor(if (focused) 0xff125c96.toInt() else 0xe0202732.toInt())
+                    setStroke(dp(if (focused) 3f else 1f), if (focused) Color.WHITE else Color.LTGRAY)
+                }
+            }
+            highlight(false)
+            setOnFocusChangeListener { _, focused -> highlight(focused) }
+            setOnClickListener {
+                val marker = skipTarget ?: return@setOnClickListener
+                val engine = player ?: return@setOnClickListener
+                if (engine.currentPosition in marker.startMs until marker.deadline) {
+                    dismissed.add(marker.type)
+                    displaySkip(null)
+                    engine.seekTo(marker.endMs)
+                }
+            }
+        }
+        videoFrame.addView(skipButton, FrameLayout.LayoutParams(-2, dp(if (tv) 52f else 40f),
+            Gravity.END or Gravity.BOTTOM).apply {
+            marginEnd = dp(if (tv) 48f else 24f)
+            bottomMargin = dp(if (tv) 98f else 62f)
+        })
+
         root.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
                 val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -374,45 +421,78 @@ class PlayerActivity : ComponentActivity() {
 
     internal fun engine(): ExoPlayer? = player
 
-    private fun loadIntroTimes(length: Long) {
-        if (sourceId != "anime" || introRequested || length <= 0L) return
-        val page = episode ?: return
-        if (page.seasonNumber < 1 || page.episodeNumber < 1 || seriesTitle.isBlank()) return
-        introRequested = true
-        val url = episodeUrl
-        val anime = seriesTitle
-        introLookup = work.submit {
-            val marker = AnimeIntroTimes.find(anime, page.seasonNumber, page.episodeNumber, length)
-            main.post {
-                if (!stopped && !isDestroyed && episodeUrl == url && player?.duration == length) {
-                    introMarker = marker
+    internal fun skipFocused() = ::skipButton.isInitialized && skipButton.hasFocus()
+
+    private fun updateSkip(positionMs: Long) {
+        for (marker in skipMarkers) if (positionMs >= marker.deadline) dismissed.add(marker.type)
+        displaySkip(skipMarkers.firstOrNull {
+            it.type !in dismissed && positionMs in it.startMs until it.deadline &&
+                !isInPictureInPictureMode && verification == null && !trackPicker.isOpen
+        })
+    }
+
+    private fun displaySkip(marker: AnimeIntroTimes.Marker?) {
+        if (marker == skipTarget) return
+        skipTarget = marker
+        if (marker == null) {
+            val restore = tv && skipButton.hasFocus()
+            skipButton.visibility = View.GONE
+            if (restore) playbackOverlay?.requestFocus()
+            return
+        }
+        skipButton.text = if (marker.type == "op") tr("Intro überspringen", "Skip intro")
+            else tr("Outro überspringen", "Skip outro")
+        skipButton.visibility = View.VISIBLE
+        if (tv) skipButton.post { if (skipTarget == marker) skipButton.requestFocus() }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val key = event.keyCode
+        if (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ||
+            key == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            // Keep the entire press, including repeats and key-up after the button disappears.
+            if (skipKey == key && (event.action == KeyEvent.ACTION_UP || event.repeatCount > 0)) {
+                if (event.action == KeyEvent.ACTION_UP) skipKey = 0
+                return true
+            }
+            if (::skipButton.isInitialized && skipButton.hasFocus() && skipTarget != null) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                    skipKey = key
+                    skipButton.performClick()
                 }
+                return true
             }
         }
+        return super.dispatchKeyEvent(event)
     }
 
-    internal fun introAvailable(): Boolean {
-        val marker = introMarker ?: return false
-        val engine = player ?: return false
-        val positionMs = engine.currentPosition
-        return !introDismissed && !isInPictureInPictureMode && verification == null &&
-            positionMs >= marker.startMs && positionMs < marker.endMs && marker.endMs < engine.duration &&
-            (introDeadline == 0L || SystemClock.elapsedRealtime() < introDeadline)
+    private fun clearSkip() {
+        introLookup?.cancel()
+        skipLength = 0
+        skipMarkers = emptyList()
+        displaySkip(null)
     }
 
-    internal fun showIntroSkip(controlsVisible: Boolean): Boolean {
-        if (!introAvailable()) return false
-        if (introDeadline == 0L && controlsVisible) {
-            introDeadline = SystemClock.elapsedRealtime() + 10_000L
+    private fun loadIntroTimes(length: Long) {
+        val engine = player ?: return
+        val page = episode ?: return
+        if (busy.visibility == View.VISIBLE || sourceId != "anime" || engine.playbackState != Player.STATE_READY ||
+            length <= 0 || length == skipLength || page.seasonNumber < 0 || page.episodeNumber < 1) return
+        clearSkip()
+        skipLength = length
+        val slug = ContentIds.rootUrl(episodeUrl).trimEnd('/').substringAfterLast('/')
+        val names = intent.getStringArrayListExtra("introTitles").orEmpty() +
+            listOf(seriesTitle, slug.replace('-', ' '))
+        introLookup = lifecycleScope.launch {
+            val markers = AnimeIntroTimes.find(getSharedPreferences("mal-ids", MODE_PRIVATE),
+                slug, names, page.seasonNumber, page.episodeNumber, length)
+            if (player !== engine || stopped) return@launch
+            skipMarkers = markers
+            while (!stopped && player === engine && markers.any { it.type !in dismissed }) {
+                updateSkip(engine.currentPosition)
+                delay(100)
+            }
         }
-        return controlsVisible && introDeadline != 0L
-    }
-
-    internal fun skipIntro() {
-        val marker = introMarker ?: return
-        if (!introAvailable() || introDeadline == 0L) return
-        introDismissed = true
-        player?.seekTo(marker.endMs)
     }
 
     internal fun hasPrevious(): Boolean = previousEpisode != null
@@ -518,6 +598,20 @@ class PlayerActivity : ComponentActivity() {
                 main.post {
                     if (valid(request)) {
                         episode = page
+                        val movies = source as? MovieCatalog
+                        if (movies != null) {
+                            movieLookup?.cancel()
+                            movieAudio = emptyList()
+                            movieLookup = lifecycleScope.launch {
+                                val offers = runInterruptible(Dispatchers.IO) {
+                                    movies.additionalAudio(page.title, page.movieInfo)
+                                }
+                                if (episode === page) {
+                                    val existing = page.providers.mapTo(mutableSetOf()) { it.trackKey }
+                                    movieAudio = offers.filter { existing.add(it.trackKey) }
+                                }
+                            }
+                        }
                         commentsPanel?.let { compact.removeView(it) }
                         commentsPanel = null
                         if (sourceId == "anime") {
@@ -536,7 +630,7 @@ class PlayerActivity : ComponentActivity() {
                 }
             } catch (e: Exception) {
                 main.post {
-                    if (valid(request)) failure(sourceMessage(e.message))
+                    if (valid(request)) failure(sourceMessage(e))
                 }
             }
         }
@@ -545,6 +639,8 @@ class PlayerActivity : ComponentActivity() {
     private fun resolve(offer: Provider, userChoice: Boolean, verified: Boolean = false) {
         verification?.close()
         verification = null
+        clearSkip()
+        main.removeCallbacks(tick)
         if (userChoice) renewed = false
         player?.let { currentPlayer ->
             position = currentPlayer.currentPosition
@@ -553,6 +649,7 @@ class PlayerActivity : ComponentActivity() {
             save()
             currentPlayer.pause()
         }
+        if (verified) playing = true
         val request = ++generation
         pending?.cancel(true)
         busy.visibility = View.VISIBLE
@@ -582,7 +679,7 @@ class PlayerActivity : ComponentActivity() {
                 main.post {
                     if (valid(request)) {
                         if (e is StreamResolver.VerificationRequiredException) verifyOffer(offer, request)
-                        else tryNext(offer)
+                        else tryNext(offer, e)
                     }
                 }
             }
@@ -638,21 +735,27 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    private fun tryNext(failed: Provider) {
+    private fun tryNext(failed: Provider, error: Throwable) {
+        if (generateSequence(error) { it.cause }.any {
+                when (it) {
+                    is HttpDataSource.InvalidResponseCodeException -> it.responseCode in setOf(401, 403, 429)
+                    is StreamResolver.ProviderResponseException -> it.status !in 500..599 && it.status != 408
+                    is StreamResolver.VerificationRequiredException -> true
+                    else -> false
+                }
+            }) {
+            failure(sourceMessage(error))
+            return
+        }
         failedOffers.add("${failed.url}#${failed.trackKey}")
         renewed = false
         val next = episode?.providers?.firstOrNull {
-            it.trackKey == preferredTrack && "${it.url}#${it.trackKey}" !in failedOffers
+            it.trackKey == failed.trackKey && "${it.url}#${it.trackKey}" !in failedOffers
         }
         if (next != null) {
             resolve(next, userChoice = false)
         } else {
-            failure(
-                tr(
-                    "Das Video konnte gerade nicht gestartet werden. Versuche es später erneut oder wähle eine andere Sprache.",
-                    "The video could not start. Try again later or choose another language.",
-                )
-            )
+            failure(sourceMessage(error))
         }
     }
 
@@ -706,6 +809,7 @@ class PlayerActivity : ComponentActivity() {
                 busy.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
                 if (state == Player.STATE_READY) {
                     duration = if (exo.duration > 0) exo.duration else 0
+                    if (player === exo) loadIntroTimes(duration)
                 }
                 if (state == Player.STATE_ENDED && player === exo) {
                     save()
@@ -729,6 +833,7 @@ class PlayerActivity : ComponentActivity() {
                 if (player !== exo) return
                 sampleViewing(exo, oldPosition.positionMs)
                 samplePosition = newPosition.positionMs
+                updateSkip(newPosition.positionMs)
             }
 
             override fun onPlayerError(error: PlaybackException) {
@@ -738,14 +843,16 @@ class PlayerActivity : ComponentActivity() {
                     if (cause is HttpDataSource.InvalidResponseCodeException) code = cause.responseCode
                     cause = cause.cause
                 }
-                if ((code == 403 || code == 410) && !renewed) {
+                if (player !== exo) return
+                clearSkip()
+                if ((code == 410 || code == 403) && !renewed && active !in movieAudio) {
                     renewed = true
                     save()
                     loadOffers(true)
                     return
                 }
                 val current = active
-                if (current != null) tryNext(current) else failure(tr("Video nicht verfügbar.", "Video unavailable."))
+                if (current != null) tryNext(current, error) else failure(sourceMessage(error))
             }
         })
         val item = MediaItem.Builder()
@@ -808,16 +915,40 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         val languages = LinkedHashMap<String, String>()
-        for (p in currentEp.providers) {
+        val providers = currentEp.providers + movieAudio
+        for (p in providers) {
             languages.putIfAbsent(p.trackKey, Languages.label(p.trackKey, p.language, en))
+        }
+        val audio = linkedMapOf<String, TrackSelectionOverride>()
+        val engine = player
+        var selected = preferredTrack
+        if (sourceId == "movies" && engine != null) {
+            for (group in engine.currentTracks.groups) {
+                if (group.type != C.TRACK_TYPE_AUDIO) continue
+                for (i in 0 until group.length) {
+                    if (!group.isTrackSupported(i)) continue
+                    val code = app.cinekano.core.ProviderLanguages.key(group.getTrackFormat(i).language.orEmpty()) ?: continue
+                    audio.putIfAbsent(code, TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
+                    languages.putIfAbsent(code, Languages.label(code, code, en))
+                    if (group.isTrackSelected(i)) selected = code
+                }
+            }
         }
         val keys = ArrayList(languages.keys)
         val labels = ArrayList(languages.values)
-        trackPicker.show(true, labels, keys.indexOf(preferredTrack), IntConsumer { which ->
+        trackPicker.show(true, labels, keys.indexOf(selected), IntConsumer { which ->
             if (episode !== currentEp) return@IntConsumer
+            val override = audio[keys[which]]
+            if (override != null && engine != null && engine === player && engine.playerError == null) {
+                engine.trackSelectionParameters = engine.trackSelectionParameters.buildUpon()
+                    .setOverrideForType(override).build()
+                setStatus(labels[which])
+                return@IntConsumer
+            }
+            if (providers.none { it.trackKey == keys[which] }) return@IntConsumer
             preferredTrack = keys[which]
             failedOffers.clear()
-            val next = currentEp.providers.first { it.trackKey == preferredTrack }
+            val next = providers.first { it.trackKey == preferredTrack }
             resolve(next, userChoice = true)
         })
     }
@@ -847,23 +978,50 @@ class PlayerActivity : ComponentActivity() {
         })
     }
 
-    private fun sourceMessage(@Suppress("UNUSED_PARAMETER") message: String?): String =
-        tr(
-            "Das Video ist gerade nicht verfügbar. Bitte später erneut versuchen.",
-            "The video is currently unavailable. Please try again later.",
-        )
+    private fun sourceMessage(error: Throwable): String {
+        val causes = generateSequence(error) { it.cause }.toList()
+        val status = causes.firstNotNullOfOrNull {
+            when (it) {
+                is HttpDataSource.InvalidResponseCodeException -> it.responseCode
+                is StreamResolver.ProviderResponseException -> it.status
+                else -> null
+            }
+        }
+        return when {
+            causes.any { it is UnknownHostException || it is SocketTimeoutException } -> tr(
+                "Der Videodienst ist über diese Verbindung nicht erreichbar. Prüfe deine Internet- oder VPN-Verbindung.",
+                "The video service is unreachable on this connection. Check your internet or VPN connection.",
+            )
+            status == 403 || status == 401 -> tr(
+                "Der Videodienst hat diese Wiedergabeanfrage abgelehnt (HTTP $status).",
+                "The video service declined this playback request (HTTP $status).",
+            )
+            status == 429 -> tr(
+                "Der Videodienst erhält gerade zu viele Anfragen. Versuche es später erneut.",
+                "The video service is receiving too many requests. Please try again later.",
+            )
+            else -> tr(
+                "Das Video konnte nicht gestartet werden. Bitte versuche es erneut.",
+                "The video could not start. Please try again.",
+            )
+        }
+    }
 
     private fun failure(message: String?) {
         busy.visibility = View.GONE
         setStatus(tr("Video nicht verfügbar", "Video unavailable"))
         if (isInPictureInPictureMode) return
-        Dialogs.builder(this)
+        val dialog = Dialogs.builder(this)
             .setTitle(tr("Kurzer Zwischenstopp", "A quick pause"))
             .setMessage(message ?: tr("Das Video konnte nicht geladen werden.", "The video could not load."))
-            .setPositiveButton(tr("Sprache wählen", "Choose language")) { _, _ -> chooseSource() }
-            .setNeutralButton(tr("Erneut versuchen", "Try again")) { _, _ ->
+        val tracks = (episode?.providers.orEmpty() + movieAudio).map { it.trackKey }.distinct()
+        if (sourceId != "movies" || tracks.size > 1) {
+            dialog.setPositiveButton(tr("Sprache wählen", "Choose language")) { _, _ -> chooseSource() }
+        }
+        dialog.setNeutralButton(tr("Erneut versuchen", "Try again")) { _, _ ->
                 failedOffers.clear()
-                loadOffers(true)
+                val supplementary = movieAudio.firstOrNull { it.trackKey == preferredTrack }
+                if (supplementary != null) resolve(supplementary, userChoice = true) else loadOffers(true)
             }
             .setNegativeButton(tr("Zurück", "Back")) { _, _ -> finish() }
             .show()
@@ -1036,14 +1194,14 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         stopped = true
+        movieLookup?.cancel()
         verification?.close()
         verification = null
         generation++
         navigationGeneration++
         navigationTask?.cancel(true)
         pending?.cancel(true)
-        introLookup?.cancel(true)
-        if (introMarker == null) introRequested = false
+        clearSkip()
         main.removeCallbacks(tick)
         player?.let {
             playing = it.playWhenReady
@@ -1069,6 +1227,7 @@ class PlayerActivity : ComponentActivity() {
         state.putBoolean("fullscreen", fullscreen)
         state.putInt("resizeMode", resizeMode)
         state.putInt("compactOrientation", compactOrientation)
+        state.putStringArrayList("skipDismissed", ArrayList(dismissed))
         super.onSaveInstanceState(state)
     }
 
@@ -1137,11 +1296,8 @@ class PlayerActivity : ComponentActivity() {
             it.release()
             player = null
         }
-        introLookup?.cancel(true)
-        introRequested = false
-        introMarker = null
-        introDeadline = 0L
-        introDismissed = false
+        clearSkip()
+        dismissed.clear()
         episodeUrl = target.url
         title = target.title
         position = 0

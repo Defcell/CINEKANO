@@ -31,33 +31,31 @@ internal class CatalogHttp(
     fun get(candidate: String?): HttpTransport.Response {
         val accepted = url(candidate)
         if (accepted.isBlank()) throw IOException("Ungültige Katalogadresse.")
-        val previousOrigin = origin
-        return try {
-            fetch(accepted, initialized = false)
-        } catch (first: IOException) {
-            if (
-                Thread.currentThread().isInterrupted ||
-                (first is InterruptedIOException && first !is SocketTimeoutException) ||
-                config.id != "series"
-            ) {
-                throw first
-            }
-            val alternative = if (previousOrigin == config.origin) {
-                "https://serienstream.cx/"
-            } else {
-                config.origin
-            }
-            if (URI.create(alternative).host !in config.hosts) throw first
-            origin = alternative
+        if (config.id != "series" || "serienstream.cx" !in config.hosts) {
+            return fetch(accepted, initialized = false)
+        }
+        // Only public catalogue GETs can switch origins. Account traffic stays separate.
+        val now = System.nanoTime()
+        val primary = "https://186.2.175.5/"
+        val alternate = "https://serienstream.cx/"
+        val origins = listOf(primary, alternate, config.origin).distinct()
+            .filter { URI.create(it).host in config.hosts }
+        var error: IOException? = null
+        for (candidateOrigin in origins) {
+            if (candidateOrigin != origins.last() && (retryAfter[candidateOrigin] ?: Long.MIN_VALUE) > now) continue
+            origin = candidateOrigin
             try {
-                fetch(accepted, initialized = false)
-            } catch (second: IOException) {
-                origin = previousOrigin
-                second.addSuppressed(first)
-                throw second
+                return fetch(accepted, initialized = false)
+            } catch (failure: IOException) {
+                if (!failure.unavailable() && failure !is javax.net.ssl.SSLException) throw failure
+                retryAfter[candidateOrigin] = now + 120_000_000_000L
+                error = failure
             }
         }
+        throw error ?: IOException("Serienkatalog nicht erreichbar.")
     }
+
+    private val retryAfter = mutableMapOf<String, Long>()
 
     fun acceptBrowserSession(from: String, header: String?) {
         if (header == null || header.length > 16384 || header.contains('\r') || header.contains('\n')) return
@@ -114,6 +112,7 @@ internal class CatalogHttp(
             ) {
                 return response
             }
+            if (response.status in 500..599 || response.status == 408) throw ServiceUnavailable()
             if (response.status != 200) {
                 throw IOException("Katalog gerade nicht erreichbar (${response.status}).")
             }
@@ -134,3 +133,9 @@ internal class CatalogHttp(
         throw IOException("Zu viele Katalogweiterleitungen.")
     }
 }
+
+internal class ServiceUnavailable : IOException("Dienst vorübergehend nicht erreichbar.")
+
+internal fun IOException.unavailable(): Boolean = !Thread.currentThread().isInterrupted &&
+    (this is ServiceUnavailable || this is SocketTimeoutException || this is java.net.UnknownHostException ||
+        this is java.net.SocketException || this is java.io.EOFException)

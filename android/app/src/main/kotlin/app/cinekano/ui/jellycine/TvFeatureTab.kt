@@ -118,8 +118,8 @@ internal fun TvFeatureTab(
                         LaunchedEffect(item.url) { m.prepareFeatured(item) }
                         Box(Modifier.widthIn(max = 460.dp)) {
                             HeroTitle(
-                                title = artwork?.title.orEmpty().ifBlank { item.title },
-                                logo = artwork?.logo.orEmpty(),
+                                title = m.customTitle(item.url).ifBlank { artwork?.title.orEmpty().ifBlank { item.title } },
+                                logo = if (m.customTitle(item.url).isBlank()) artwork?.logo.orEmpty() else "",
                             )
                         }
                     }

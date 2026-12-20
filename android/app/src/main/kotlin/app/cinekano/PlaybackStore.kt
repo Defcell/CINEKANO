@@ -93,6 +93,14 @@ internal class PlaybackStore(context: Context, scope: String) {
     fun seen(episode: String): Boolean =
         seriesPrefs.getBoolean("seen/${ContentIds.episodeKey(episode)}", false)
 
+    fun toggleWatched(episode: String) {
+        val key = ContentIds.episodeKey(episode)
+        if (key.isBlank()) return
+        synchronized(viewingLock) {
+            seriesPrefs.edit().putLong("watched-ms/$key", if (watched(episode)) 0L else 90_000L).apply()
+        }
+    }
+
     fun watched(episode: String): Boolean =
         seriesPrefs.getLong("watched-ms/${ContentIds.episodeKey(episode)}", 0) >= 90_000
 

@@ -12,13 +12,17 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.SystemClock
+import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.CookieManager
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.ServiceWorkerController
 import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
@@ -49,7 +53,7 @@ internal class StreamVerificationDialog(
     private val episode: String,
     private val offer: Provider,
     private val sourceUrl: (String) -> Boolean,
-    english: Boolean,
+    private val english: Boolean,
     private val success: (Result) -> Unit,
     private val cancel: () -> Unit,
     private val error: () -> Unit,
@@ -68,7 +72,21 @@ internal class StreamVerificationDialog(
     private val contentRoot: LinearLayout
     private val status: TextView
     private val loading: ProgressBar
+    private val done: Button
+    private var readyResult: Result? = null
+    private var returnToActionsOnBack = false
+    private var rendererGone = false
     private val captured = AtomicBoolean()
+    private val loadTimeout = Runnable { failed(english) }
+    private val waitingHint = Runnable {
+        if (!closed && shown && readyResult == null) {
+            status.text = if (english) {
+                "Still waiting for the verification result. If the page stays blank, select Reload."
+            } else {
+                "Das Ergebnis der Prüfung steht noch aus. Bleibt die Seite leer, wähle Neu laden."
+            }
+        }
+    }
 
     @Volatile
     private var closed = false
@@ -130,6 +148,23 @@ internal class StreamVerificationDialog(
             if (tv) isFocusable = true
             setBackgroundColor(0xff141414.toInt())
             alpha = 0f
+            setOnTouchListener { _, event ->
+                if (event.actionMasked == MotionEvent.ACTION_UP && shown && alpha == 1f && readyResult == null) {
+                    scheduleWaitingHint()
+                }
+                false
+            }
+            if (tv) {
+                setOnKeyListener { _, key, event ->
+                    if (event.action == KeyEvent.ACTION_UP &&
+                        (key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER) &&
+                        shown && alpha == 1f && readyResult == null
+                    ) {
+                        scheduleWaitingHint()
+                    }
+                    false
+                }
+            }
         }
         content.addView(browser, FrameLayout.LayoutParams(-1, -1))
 
@@ -148,6 +183,11 @@ internal class StreamVerificationDialog(
             javaScriptCanOpenWindowsAutomatically = false
             safeBrowsingEnabled = true
             mediaPlaybackRequiresUserGesture = true
+            useWideViewPort = true
+            loadWithOverviewMode = true
+            setSupportZoom(!tv)
+            builtInZoomControls = !tv
+            displayZoomControls = false
         }
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
         ServiceWorkerController.getInstance().serviceWorkerWebSettings.blockNetworkLoads = true
@@ -205,7 +245,20 @@ internal class StreamVerificationDialog(
                 request: WebResourceRequest,
                 error: WebResourceError,
             ) {
-                if (request.isForMainFrame) failed(english)
+                if (request.isForMainFrame) {
+                    Log.w(LOG_TAG, "Verification navigation error ${error.errorCode}")
+                    failed(english)
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView,
+                request: WebResourceRequest,
+                errorResponse: WebResourceResponse,
+            ) {
+                if (request.isForMainFrame) {
+                    Log.w(LOG_TAG, "Verification page HTTP ${errorResponse.statusCode}")
+                }
             }
 
             override fun onReceivedSslError(
@@ -216,24 +269,44 @@ internal class StreamVerificationDialog(
                 handler.cancel()
                 failed(english)
             }
+
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                rendererGone = true
+                close()
+                error()
+                return true
+            }
         }
 
         val buttons = LinearLayout(activity).apply {
             setPadding(0, dp(if (tv) 10f else 16f), 0, 0)
         }
-        val retry = actionButton(if (english) "Reload" else "Neu laden", primary = true).apply {
+        done = actionButton(if (english) "Done" else "Fertig", primary = true).apply {
+            isEnabled = false
+            alpha = .5f
             setOnClickListener {
+                readyResult?.let(::finishVerification)
+            }
+        }
+        val retry = actionButton(if (english) "Reload" else "Neu laden", primary = false).apply {
+            setOnClickListener {
+                browser.stopLoading()
+                main.removeCallbacks(waitingHint)
                 bootstrapped = false
-                shown = false
+                readyResult = null
+                done.isEnabled = false
+                done.alpha = .5f
+                status.text = if (english) "Loading verification…" else "Bestätigung wird geladen …"
                 captured.set(false)
                 browser.alpha = 0f
                 loading.visibility = View.VISIBLE
-                browser.loadUrl(episode)
+                loadVerificationPage()
             }
         }
         val dismiss = actionButton(if (english) "Cancel" else "Abbrechen", primary = false)
         buttons.addView(dismiss, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(10f) })
-        buttons.addView(retry, LinearLayout.LayoutParams(0, -2, 1f))
+        buttons.addView(retry, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(8f) })
+        buttons.addView(done, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(buttons)
         if (tv) {
             browser.nextFocusDownId = retry.id
@@ -241,6 +314,16 @@ internal class StreamVerificationDialog(
             dismiss.nextFocusUpId = browser.id
             dismiss.nextFocusRightId = retry.id
             retry.nextFocusLeftId = dismiss.id
+            retry.nextFocusRightId = done.id
+            done.nextFocusLeftId = retry.id
+            done.nextFocusUpId = browser.id
+            browser.onFocusChangeListener = View.OnFocusChangeListener { _, focused ->
+                content.foreground = if (focused) GradientDrawable().apply {
+                    cornerRadius = dp(12f).toFloat()
+                    setColor(Color.TRANSPARENT)
+                    setStroke(dp(2f), brand.accent)
+                } else null
+            }
         }
 
         dialog = AlertDialog.Builder(activity).create().apply {
@@ -255,6 +338,24 @@ internal class StreamVerificationDialog(
             setOnDismissListener { close() }
         }
         dismiss.setOnClickListener { dialog.cancel() }
+        if (tv) {
+            dialog.setOnKeyListener { _, key, event ->
+                if (key != KeyEvent.KEYCODE_BACK) return@setOnKeyListener false
+                when (event.action) {
+                    KeyEvent.ACTION_DOWN -> {
+                        if (event.repeatCount == 0) returnToActionsOnBack = browser.hasFocus()
+                        returnToActionsOnBack
+                    }
+                    KeyEvent.ACTION_UP -> {
+                        if (!returnToActionsOnBack) return@setOnKeyListener false
+                        returnToActionsOnBack = false
+                        if (!event.isCanceled) (if (done.isEnabled) done else retry).requestFocus()
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }
         dialog.show()
         dialog.window?.let { window ->
             window.setBackgroundDrawableResource(android.R.color.transparent)
@@ -267,13 +368,26 @@ internal class StreamVerificationDialog(
             hidden.alpha = 0f
             window.attributes = hidden
             val metrics = activity.resources.displayMetrics
-            val marginDp = if (activity.resources.configuration.screenWidthDp < 360) 8f else 24f
+            val configuration = activity.resources.configuration
+            val windowWidth = min(metrics.widthPixels, dp(configuration.screenWidthDp.toFloat()))
+            val windowHeight = min(metrics.heightPixels, dp(configuration.screenHeightDp.toFloat()))
             window.setLayout(
-                min(metrics.widthPixels - dp(marginDp), dp(if (tv) 460f else 440f)),
-                min(metrics.heightPixels - dp(24f), dp(if (tv) 400f else 500f)),
+                min(windowWidth - dp(16f), dp(if (tv) 640f else 560f)),
+                min(windowHeight - dp(24f), dp(if (tv) 540f else 690f)),
             )
         }
+        loadVerificationPage()
+    }
+
+    private fun loadVerificationPage() {
+        main.removeCallbacks(loadTimeout)
+        main.postDelayed(loadTimeout, 45_000)
         browser.loadUrl(episode)
+    }
+
+    private fun scheduleWaitingHint() {
+        main.removeCallbacks(waitingHint)
+        main.postDelayed(waitingHint, 25_000)
     }
 
     private fun prepare(en: Boolean) {
@@ -306,6 +420,8 @@ internal class StreamVerificationDialog(
     }
 
     private fun showChallenge() {
+        main.removeCallbacks(loadTimeout)
+        val wasShown = shown
         shown = true
         contentRoot.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         dialog.window?.let { window ->
@@ -320,8 +436,13 @@ internal class StreamVerificationDialog(
             window.attributes = visible
         }
         browser.alpha = 1f
+        if (readyResult == null) {
+            status.text = if (english) "Complete the verification below to continue."
+                else "Bestätige die Prüfung unten, um fortzufahren."
+            scheduleWaitingHint()
+        }
         loading.visibility = View.GONE
-        browser.requestFocus()
+        if (!wasShown) browser.requestFocus()
     }
 
     private fun capture(url: String): Boolean {
@@ -331,12 +452,27 @@ internal class StreamVerificationDialog(
         if (!captured.compareAndSet(false, true)) return true
         main.post {
             if (closed) return@post
+            main.removeCallbacks(loadTimeout)
+            main.removeCallbacks(waitingHint)
             val cookies = CookieManager.getInstance().getCookie(origin).orEmpty()
             val result = Result(url, origin, cookies)
-            close()
-            success(result)
+            if (!shown) {
+                finishVerification(result)
+            } else {
+                readyResult = result
+                done.isEnabled = true
+                done.alpha = 1f
+                status.text = if (english) "Verification complete. Select Done." else "Bestätigung abgeschlossen. Wähle Fertig."
+                if (tv) done.requestFocus()
+            }
         }
         return true
+    }
+
+    private fun finishVerification(result: Result) {
+        if (closed) return
+        close()
+        success(result)
     }
 
     private fun allowed(url: String): Boolean =
@@ -348,7 +484,9 @@ internal class StreamVerificationDialog(
 
     private fun failed(en: Boolean) {
         main.post {
-            if (closed) return@post
+            if (closed || readyResult != null) return@post
+            main.removeCallbacks(loadTimeout)
+            main.removeCallbacks(waitingHint)
             if (!shown) {
                 close()
                 error()
@@ -367,9 +505,11 @@ internal class StreamVerificationDialog(
         if (closed) return
         closed = true
         main.removeCallbacksAndMessages(null)
-        browser.stopLoading()
-        browser.webViewClient = WebViewClient()
-        browser.loadUrl("about:blank")
+        if (!rendererGone) {
+            browser.stopLoading()
+            browser.webViewClient = WebViewClient()
+            browser.loadUrl("about:blank")
+        }
         (browser.parent as? ViewGroup)?.removeView(browser)
         browser.destroy()
         if (dialog.isShowing) dialog.dismiss()
@@ -410,6 +550,8 @@ internal class StreamVerificationDialog(
     private fun dp(v: Float): Int = (v * activity.resources.displayMetrics.density).roundToInt()
 
     companion object {
+        private const val LOG_TAG = "CinekanoVerification"
+
         fun providerEmbed(raw: String): Boolean {
             return try {
                 val u = HttpTransport.https(raw)

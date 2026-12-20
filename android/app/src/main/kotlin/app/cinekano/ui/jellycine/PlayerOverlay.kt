@@ -24,7 +24,7 @@ import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -93,7 +93,6 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
     var tick by remember { mutableLongStateOf(0) }
     var interaction by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var shown by remember { mutableStateOf(true) }
-    var introVisible by remember { mutableStateOf(false) }
     var scrub by remember { mutableStateOf<Float?>(null) }
     fun touch() {
         interaction = SystemClock.elapsedRealtime()
@@ -101,8 +100,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
     LaunchedEffect(Unit) {
         while (true) {
             tick = SystemClock.elapsedRealtime()
-            introVisible = host.showIntroSkip(shown && !host.trackPicker.isOpen)
-            if (tick - interaction > 3000 && scrub == null && !introVisible && host.engine()?.isPlaying == true) {
+            if (tick - interaction > 3000 && scrub == null && host.engine()?.isPlaying == true) {
                 shown = false
             }
             delay(250)
@@ -234,7 +232,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 if (!compact) {
                     IconButton(onClick = host::chooseQuality) {
                         Icon(
-                            imageVector = Icons.Outlined.Settings,
+                            imageVector = Icons.Outlined.HighQuality,
                             contentDescription = tr("Qualität", "Quality"),
                             tint = Turquoise,
                             modifier = Modifier.size(24.dp),
@@ -252,7 +250,7 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
 
                 if (compact) {
                     IconButton(onClick = host::chooseQuality) {
-                        Icon(Icons.Outlined.Settings, tr("Qualität", "Quality"))
+                        Icon(Icons.Outlined.HighQuality, tr("Qualität", "Quality"))
                     }
                 }
                 if (host.pipAvailable()) {
@@ -369,13 +367,6 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                     .align(Alignment.BottomCenter),
             verticalArrangement = Arrangement.Bottom,
         ) {
-            if (introVisible && !host.trackPicker.isOpen) {
-                IntroSkipButton(host, Modifier.align(Alignment.End).padding(bottom = 6.dp)) {
-                    host.skipIntro()
-                    introVisible = false
-                    touch()
-                }
-            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -409,24 +400,6 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-    }
-}
-
-@Composable
-internal fun IntroSkipButton(host: PlayerActivity, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
-    Button(
-        onClick = onClick,
-        modifier = modifier.heightIn(min = if (tvUi) 48.dp else 36.dp).tvFocus(shape),
-        shape = shape,
-        colors = ButtonDefaults.buttonColors(containerColor = Ocean, contentColor = Color.Black),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-    ) {
-        Text(
-            host.tr("Intro überspringen", "Skip intro"),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
     }
 }
 

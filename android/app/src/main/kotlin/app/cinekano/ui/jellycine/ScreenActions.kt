@@ -118,6 +118,7 @@ internal fun Tile(
     modifier: Modifier = Modifier,
     trailing: @Composable (() -> Unit)? = null,
     highlighted: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
     val highlight = if (highlighted && enabled) {
@@ -130,6 +131,7 @@ internal fun Tile(
                 title = title,
                 subtitle = subtitle,
                 trailing = trailing,
+                onLongClick = onLongClick,
                 onClick = if (enabled) onClick else null,
             )
         }

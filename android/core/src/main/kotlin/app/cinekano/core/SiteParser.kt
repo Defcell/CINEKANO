@@ -323,6 +323,7 @@ object SiteParser {
             val key = element.attr("data-link-id")
             var track = element.attr("data-track-key")
             if (track.isBlank()) track = element.attr("data-language-label")
+            track = ProviderLanguages.key(track) ?: ProviderLanguages.key(element.attr("data-language-label")) ?: track
             if (u.isNotEmpty()) {
                 providers.putIfAbsent(
                     "${key.ifBlank { u }}#$track",
@@ -350,7 +351,7 @@ object SiteParser {
         val episodeNumber = numbers?.groupValues?.get(2)?.toIntOrNull() ?: 0
         return EpisodePage(
             title = text(document, ".episode-title,h1"),
-            providers = result,
+            providers = ProviderLanguages.merge(result),
             seriesId = seriesId,
             episodeId = episodeId,
             seasonNumber = season,

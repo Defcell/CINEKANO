@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -90,6 +92,14 @@ internal fun TvNotifications(m: PhoneModel, play: PlayEpisode) {
     CinekanoDialogShell(
         title = m.tr("Neue Folgen", "New episodes"),
         onDismiss = { m.dialog = null },
+        headerAction = {
+            IconButton(
+                onClick = { m.dialog = null },
+                modifier = Modifier.tvFocus().testTag("notifications-close"),
+            ) {
+                Icon(Icons.Rounded.Close, m.tr("Schließen", "Close"), tint = Color.White)
+            }
+        },
         buttons = {
             ModernDialogSecondaryButton(m.tr("Löschen", "Delete"), onClick = m::clearNotifications)
             ModernDialogPrimaryButton(m.tr("Jetzt prüfen", "Check now")) { m.checkFeed(true) }
