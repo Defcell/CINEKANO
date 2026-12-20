@@ -77,25 +77,66 @@ internal fun WhatsNew(m: PhoneModel, dismiss: () -> Unit) {
         ) {
             NewsSection(
                 m.tr("Wiedergabe", "Playback"),
-                m.tr("Bei unterstützten Anime kannst du Intro und Outro überspringen.",
+                if (tv) m.tr("Bei unterstützten Anime kannst du Intro und Outro mit der Fernbedienung überspringen.",
+                    "Use your remote to skip intros and outros in supported anime.")
+                else m.tr("Bei unterstützten Anime kannst du Intro und Outro überspringen.",
                     "Skip intros and outros in supported anime."),
-                m.tr("Das HD-Symbol öffnet die Videoqualität.", "Use the HD icon to change video quality."),
+                m.tr("Im Vollbild kannst du zwischen Original, Zoom und Strecken wählen. Die App merkt sich dein Bildformat.",
+                    "Choose Original, Zoom or Stretch in full screen. The app remembers your preference."),
+                m.tr("Ein neues Symbol kennzeichnet die Videoqualität.",
+                    "A new icon identifies the video quality settings."),
+                m.tr("Die Wiedergabe wurde bei Verbindungsproblemen verbessert.",
+                    "Playback handles connection problems more reliably."),
+                if (tv) m.tr("Das überarbeitete Bestätigungsfenster lässt sich mit der Fernbedienung bedienen.",
+                    "Use your remote to navigate the redesigned verification window.")
+                else m.tr("Das überarbeitete Bestätigungsfenster übernimmt das Design der App.",
+                    "The redesigned verification window matches the app’s appearance."),
             )
             NewsSection(
-                m.tr("Katalog", "Catalogue"),
+                m.tr("Katalog und Sprachen", "Catalogue and languages"),
                 m.tr("Mehr Sprachauswahl im Katalog.", "More language options in the catalogue."),
-                m.tr("Flaggen zeigen die Tonsprachen eines Films.", "Flags show film audio languages."),
-                m.tr("Verbesserte Filmsuche, Titelbilder und Verfügbarkeit.", "Improved movie search, artwork and availability."),
+                m.tr("Auf Filmseiten zeigen Länderflaggen die verfügbaren Synchronsprachen.",
+                    "Flags on movie pages show the available dubbed languages."),
+                m.tr("Die verbesserte Filmsuche lädt beim Scrollen weitere Filme nach.",
+                    "The improved movie search loads more titles as you scroll."),
+                m.tr("Titelbilder und Highlights wurden verbessert.", "Improved artwork and highlights."),
+                m.tr("Bei Serverausfällen wechselt die App für Anime und Serien automatisch auf einen Ersatzserver.",
+                    "If a server goes offline, the app automatically switches to a backup for anime and series."),
+            )
+            NewsSection(
+                m.tr("Fortschritt und Folgen", "Progress and episodes"),
+                m.tr("Nach 90 Sekunden Wiedergabe markiert die App eine Folge als angesehen und hebt sie farblich hervor.",
+                    "After 90 seconds of playback, the app marks an episode as watched and highlights it."),
+                if (tv) m.tr("Halte OK gedrückt, um eine Folge als angesehen oder nicht angesehen zu markieren.",
+                    "Hold OK to mark an episode as watched or unwatched.")
+                else m.tr("Halte eine Folge gedrückt, um sie als angesehen oder nicht angesehen zu markieren.",
+                    "Touch and hold an episode to mark it as watched or unwatched."),
+                m.tr("Vollständig angesehene Filme, Serien und Anime erhalten einen Hinweis auf der Titelseite.",
+                    "A badge on the title page shows when you’ve finished a movie, series or anime."),
             )
             if (tv) NewsSection(
-                m.tr("TV-Bedienung", "TV controls"),
-                m.tr("Halte OK gedrückt, um eine Folge als angesehen oder nicht angesehen zu markieren.",
-                    "Hold OK to mark an episode as watched or unwatched."),
+                m.tr("TV-Oberfläche und Bedienung", "TV interface and controls"),
+                m.tr("In der überarbeiteten Player-Kopfleiste kannst du Autoplay für die nächste Folge ein- oder ausschalten.",
+                    "Turn autoplay for the next episode on or off in the redesigned player toolbar."),
+                m.tr("Mit den Pfeiltasten links und rechts spulst du zehn Sekunden zurück oder vor, auch bei ausgeblendeter Steuerung.",
+                    "Press left or right to skip back or forward ten seconds, even when the controls are hidden."),
+                m.tr("Die Navigation und die Fokusführung mit der Fernbedienung wurden verbessert.",
+                    "Improved remote navigation and focus handling."),
+                m.tr("Logo und Kopfzeile bleiben beim Scrollen und Öffnen der Seitenleiste sichtbar.",
+                    "The logo and top bar stay visible when you scroll or open the sidebar."),
+                m.tr("Beim Entfernen eines zuletzt gesehenen Titels bleibt die Bestätigung nach dem Loslassen der OK-Taste geöffnet.",
+                    "When removing a recently watched title, the confirmation stays open after you release OK."),
                 m.tr("Mit × schließt du die Benachrichtigungen.", "Select × to close notifications."),
-            ) else NewsSection(
-                m.tr("Folgen", "Episodes"),
-                m.tr("Halte eine Folge gedrückt, um sie als angesehen oder nicht angesehen zu markieren.",
-                    "Touch and hold an episode to mark it as watched or unwatched."),
+                m.tr("Die App prüft Updates auf Android TV 9 und 10 zuverlässiger.",
+                    "More reliable update verification on Android TV 9 and 10."),
+            )
+            NewsSection(
+                m.tr("Allgemeine Verbesserungen", "General improvements"),
+                m.tr("Übersetzungen von Einstellungen und Meldungen wurden verbessert.",
+                    "Improved translations for settings and messages."),
+                m.tr("Übersichtlichere Dialogfenster und verständlichere Fehlermeldungen.",
+                    "Clearer dialogs and easier-to-understand error messages."),
+                m.tr("Verschiedene Fehler wurden behoben.", "Various bug fixes."),
             )
         }
     }
