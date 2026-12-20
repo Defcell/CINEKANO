@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
                 updateDialog = {
                     if (model.activeProfile != null && !model.onboardingProfileChooser && showNews && (!playIntro || startup?.closed == true) && model.dialog == null) {
                         WhatsNew(model) { showNews = false }
-                    } else if (model.activeProfile != null && !model.onboardingProfileChooser && !showNews) updates?.DialogContent(model.en)
+                    } else if (model.activeProfile != null && !model.onboardingProfileChooser && !showNews) updates?.DialogContent(model)
                 },
             )
             LaunchedEffect(startup, model.busy, model.home, model.failure, model.activeProfile, model.onboardingProfileChooser) {
@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
                 .firstOrNull { catalogs.source(it).url(episode.url).isNotBlank() }
                 ?: return
         val anime = model.detail?.anime?.takeIf {
-            resolvedSource == "anime" && ContentIds.seriesKey(it.url) == ContentIds.seriesKey(episode.url)
+            (resolvedSource == "anime" || resolvedSource == "series") && ContentIds.seriesKey(it.url) == ContentIds.seriesKey(episode.url)
         }
         playerResult.launch(
             Intent(this, PlayerActivity::class.java)

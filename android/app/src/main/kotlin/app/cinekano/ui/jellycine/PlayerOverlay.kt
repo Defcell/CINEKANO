@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
 import androidx.compose.material.icons.outlined.PictureInPictureAlt
@@ -237,6 +238,11 @@ private fun ControlsOverlay(host: PlayerActivity, en: Boolean) {
                             tint = Turquoise,
                             modifier = Modifier.size(24.dp),
                         )
+                    }
+                }
+                if (host.hasSubtitles) {
+                    IconButton(onClick = host::chooseSubtitles) {
+                        Icon(Icons.Outlined.Subtitles, tr("Untertitel", "Subtitles"), tint = Turquoise)
                     }
                 }
                 IconButton(onClick = host::chooseSource) {

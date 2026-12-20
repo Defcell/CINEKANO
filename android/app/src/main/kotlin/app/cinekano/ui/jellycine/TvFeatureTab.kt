@@ -73,9 +73,7 @@ internal fun TvFeatureTab(
                     val artwork = heroMetadata(item, m.media, m.en, m.customTitle(item.url))
                     Artwork(
                         artwork?.backdrop.orEmpty().ifBlank {
-                            artwork?.poster.orEmpty().ifBlank {
-                                item.backdrop.ifBlank { item.poster }
-                            }
+                            item.backdrop.ifBlank { artwork?.poster.orEmpty().ifBlank { item.poster } }
                         },
                         null,
                         Modifier.fillMaxSize(),
@@ -127,7 +125,7 @@ internal fun TvFeatureTab(
                         Box(Modifier.widthIn(max = 460.dp)) {
                             HeroTitle(
                                 title = m.customTitle(item.url).ifBlank { artwork?.title.orEmpty().ifBlank { item.title } },
-                                logo = if (m.customTitle(item.url).isBlank()) artwork?.logo.orEmpty() else "",
+                                logo = artwork?.logo.orEmpty(),
                             )
                         }
                     }

@@ -18,6 +18,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
@@ -68,7 +69,10 @@ internal object PhoneArtwork {
                     if (compatible.startsWith("https://image.tmdb.org/t/p/")) {
                         compatible.replace(
                             Regex("/t/p/(?:w[0-9]+|original)/"),
-                            if (size >= 1000) "/t/p/original/" else "/t/p/w780/",
+                            when {
+                                size >= 1000 -> "/t/p/original/"
+                                else -> "/t/p/w780/"
+                            },
                         )
                     } else {
                         compatible
@@ -194,6 +198,16 @@ internal fun Artwork(
         if (fallbackUrl.isNotBlank()) candidates.add(fallbackUrl)
 
         var loaded = candidates.firstNotNullOfOrNull { PhoneArtwork.load(it, size) }
+        // Keep a small catalogue poster visible until a sharper version is ready.
+        if (loaded != null && size < 1000 && loaded.width < size &&
+            fallbackUrl != url && fallbackUrl.startsWith("https://image.tmdb.org/t/p/")
+        ) {
+            val preview = loaded
+            value = preview
+            PhoneArtwork.load(fallbackUrl, size)?.let { poster ->
+                if (poster.width > preview.width && poster.height > preview.height) loaded = poster
+            }
+        }
 
         if (loaded == null && anime != null && media.isNotBlank() && PhoneMetadata.enabled) {
             val meta = PhoneMetadata.load(
@@ -240,7 +254,7 @@ internal fun Artwork(
         modifier.coverSource(anchor)
     }
     if (image != null) {
-        Image(image.asImageBitmap(), description, frame, contentScale = contentScale)
+        Image(image.asImageBitmap(), description, frame, contentScale = contentScale, filterQuality = FilterQuality.Medium)
     } else {
         Box(frame.background(Panel))
     }
@@ -275,6 +289,7 @@ internal fun HeroTitle(title: String, logo: String) {
             title,
             Modifier.fillMaxWidth(if (tv) 0.9f else 0.82f).height(if (tv) 88.dp else 96.dp),
             contentScale = ContentScale.Fit,
+            filterQuality = FilterQuality.Medium,
             alignment = if (tv) Alignment.CenterStart else Alignment.Center,
         )
     } else {

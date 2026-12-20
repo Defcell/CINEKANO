@@ -7,6 +7,7 @@ import app.cinekano.core.Models.CalendarEpisode
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.net.URI
 import java.time.LocalDate
 
 /** In-app inbox; checked on launch/return and refresh, no background polling service. */
@@ -63,22 +64,36 @@ internal class SubscriptionFeed(c: Context, scope: String) {
         prefs.edit().remove("known/${ContentIds.seriesKey(series)}").apply()
     }
 
+    private val episodePath = Regex("/staffel-(\\d+)/episode-(\\d+)(?:/|$)")
+
+    private fun episodeId(url: String): String? {
+        val path = runCatching { URI.create(url).path }.getOrNull() ?: return null
+        val episode = episodePath.find(path) ?: return null
+        val root = ContentIds.seriesKey(url).takeIf { it.isNotBlank() } ?: return null
+        return "$root/${episode.groupValues[1]}/${episode.groupValues[2]}"
+    }
+
     fun scan(following: List<Anime>, calendar: Map<String, List<CalendarEpisode>>) = synchronized(prefs) {
         val inbox = LinkedHashMap<String, Notice>()
-        for (n in notices()) inbox[n.id] = n
+        for (notice in notices()) {
+            val id = episodeId(notice.episode) ?: notice.id
+            inbox.putIfAbsent(id, notice.copy(id = id))
+        }
         val previousIds = inbox.keys.toHashSet()
         val edit = prefs.edit()
         val today = LocalDate.now().toString()
-        for (anime in following) {
+        for (anime in following.distinctBy { ContentIds.seriesKey(it.url) }) {
             val root = ContentIds.seriesKey(anime.url)
+            if (root.isBlank()) continue
             val key = "known/$root"
             val initialized = prefs.contains(key)
-            val known = HashSet<String>(prefs.getStringSet(key, emptySet()).orEmpty())
+            val known = prefs.getStringSet(key, emptySet()).orEmpty()
+                .mapTo(HashSet()) { episodeId(it) ?: it }
             for ((dayKey, episodes) in calendar) {
                 if (dayKey <= today) {
                     for (episode in episodes) {
                         if (episode.released && root == ContentIds.seriesKey(episode.url)) {
-                            val id = episode.url
+                            val id = episodeId(episode.url) ?: continue
                             val poster = episode.poster.ifBlank { anime.poster }
                             val existing = inbox[id]
                             if (existing != null && poster.isNotBlank() && existing.poster.isBlank()) {

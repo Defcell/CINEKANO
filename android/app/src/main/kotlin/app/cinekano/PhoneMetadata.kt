@@ -9,6 +9,7 @@ import com.google.gson.Gson
 import app.cinekano.core.DirectMetadataClient
 import app.cinekano.core.HttpTransport
 import app.cinekano.core.MetadataClient
+import app.cinekano.core.MetadataTransport
 import app.cinekano.core.Models.Anime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -17,10 +18,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.util.concurrent.ConcurrentHashMap
 
 internal object PhoneMetadata {
-    private const val HIT_TTL_MS = 7L * 24L * 60L * 60L * 1000L
+    private const val HIT_TTL_MS = 15L * 24L * 60L * 60L * 1000L
     private const val MISS_TTL_MS = 6L * 60L * 60L * 1000L
 
     private data class CachedEntry(
@@ -47,8 +47,15 @@ internal object PhoneMetadata {
     @Volatile
     private var prefs: SharedPreferences? = null
     private val gson = Gson()
-    private val slots = Semaphore(3)
-    private val inflightLocks = ConcurrentHashMap<String, Mutex>()
+    private val cardSlots = Semaphore(2)
+    private val titleSlots = Semaphore(2)
+    private val inflightLocks = Array(128) { Mutex() }
+    private lateinit var limits: SharedPreferences
+    private val transport = MetadataTransport(
+        HttpTransport(),
+        readPause = { host -> limits.getLong(host, 0L) },
+        savePause = { host, until -> limits.edit().putLong(host, until).apply() },
+    )
     private val cache =
         object : LinkedHashMap<String, CachedEntry>(128, 0.75f, true) {
             override fun removeEldestEntry(
@@ -58,13 +65,18 @@ internal object PhoneMetadata {
 
     fun init(context: Context) {
         if (prefs == null) {
+            limits = context.applicationContext.getSharedPreferences("metadata_limits", Context.MODE_PRIVATE)
             prefs = context.applicationContext.getSharedPreferences("metadata_cache", Context.MODE_PRIVATE)
         }
     }
 
-    private fun isFresh(entry: CachedEntry): Boolean {
+    private fun isFresh(entry: CachedEntry, mode: DirectMetadataClient.Mode): Boolean {
         val age = System.currentTimeMillis() - entry.storedAt
-        val ttl = if (entry.artwork != null && hasUsefulData(entry.artwork)) HIT_TTL_MS else MISS_TTL_MS
+        val ttl = when {
+            mode != DirectMetadataClient.Mode.CARD && entry.artwork?.logo.isNullOrBlank() -> 30 * 60_000L
+            entry.artwork != null && hasUsefulData(entry.artwork) -> HIT_TTL_MS
+            else -> MISS_TTL_MS
+        }
         return age in 0..ttl
     }
 
@@ -77,11 +89,11 @@ internal object PhoneMetadata {
             artwork.sources.isNotEmpty() ||
             artwork.title.isNotBlank()
 
-    private fun readDisk(key: String): CachedEntry? {
+    private fun readDisk(key: String, mode: DirectMetadataClient.Mode): CachedEntry? {
         val store = prefs ?: return null
         val raw = store.getString(key, null) ?: return null
         return try {
-            gson.fromJson(raw, CachedEntry::class.java)?.takeIf(::isFresh)
+            gson.fromJson(raw, CachedEntry::class.java)?.takeIf { isFresh(it, mode) }
         } catch (_: Exception) {
             null
         }
@@ -90,10 +102,16 @@ internal object PhoneMetadata {
     private fun writeDisk(key: String, entry: CachedEntry) {
         val store = prefs ?: return
         try {
-            if (store.all.size > 400) {
-                store.edit().clear().apply()
+            val edit = store.edit()
+            val all = store.all
+            if (all.size >= 400 && key !in all) {
+                // Prune a batch of the oldest entries instead of deleting the entire cache.
+                all.entries.sortedBy { (_, raw) ->
+                    (raw as? String)?.substringAfterLast("\"storedAt\":", "")
+                        ?.substringBefore('}')?.toLongOrNull() ?: 0L
+                }.take(40).forEach { edit.remove(it.key) }
             }
-            store.edit().putString(key, gson.toJson(entry)).apply()
+            edit.putString(key, gson.toJson(entry)).apply()
         } catch (_: Exception) {
         }
     }
@@ -106,33 +124,30 @@ internal object PhoneMetadata {
         mode: DirectMetadataClient.Mode = DirectMetadataClient.Mode.HERO,
     ): MetadataClient.Artwork? {
         if (!enabled || anime.title.isBlank() || (!configured && mode == DirectMetadataClient.Mode.CARD)) return null
-        val detailKey = "v3#$configured#${DirectMetadataClient.Mode.DETAIL.name}#${anime.url}#$media#$en#$customTitle"
-        val key = "v3#$configured#${mode.name}#${anime.url}#$media#$en#$customTitle"
-
-        synchronized(cache) {
-            if (mode != DirectMetadataClient.Mode.DETAIL) {
-                cache[detailKey]?.let { detail ->
-                    val artwork = detail.artwork
-                    if (artwork != null && isFresh(detail) &&
-                        (mode != DirectMetadataClient.Mode.HERO || artwork.logo.isNotBlank())
-                    ) {
-                        return artwork
+        val titleKey = "${anime.url}#$media#$en#$customTitle"
+        fun keyFor(kind: DirectMetadataClient.Mode) = "v4#$configured#${kind.name}#$titleKey"
+        val key = keyFor(mode)
+        val reusable = when (mode) {
+            DirectMetadataClient.Mode.DETAIL -> emptyList()
+            DirectMetadataClient.Mode.HERO -> listOf(DirectMetadataClient.Mode.DETAIL)
+            DirectMetadataClient.Mode.CARD -> listOf(DirectMetadataClient.Mode.DETAIL, DirectMetadataClient.Mode.HERO)
+        }
+        fun cached(kind: DirectMetadataClient.Mode): CachedEntry? {
+            val id = keyFor(kind)
+            synchronized(cache) { cache[id]?.takeIf { isFresh(it, kind) } }?.let { return it }
+            return readDisk(id, kind)?.also { synchronized(cache) { cache[id] = it } }
+        }
+        val lock = inflightLocks[(titleKey.hashCode() and Int.MAX_VALUE) % inflightLocks.size]
+        return lock.withLock {
+            withContext(Dispatchers.IO) {
+                for (kind in reusable) {
+                    val richer = cached(kind)?.artwork ?: continue
+                    if (mode == DirectMetadataClient.Mode.CARD || richer.logo.isNotBlank()) {
+                        return@withContext richer
                     }
                 }
-            }
-            cache[key]?.takeIf(::isFresh)?.let { return it.artwork }
-        }
-
-        val lock = inflightLocks.computeIfAbsent(key) { Mutex() }
-        return lock.withLock {
-            synchronized(cache) {
-                cache[key]?.takeIf(::isFresh)?.let { return@withLock it.artwork }
-            }
-            withContext(Dispatchers.IO) {
-                readDisk(key)?.let { disk ->
-                    synchronized(cache) { cache[key] = disk }
-                    return@withContext disk.artwork
-                }
+                cached(mode)?.let { return@withContext it.artwork }
+                val slots = if (mode == DirectMetadataClient.Mode.CARD) cardSlots else titleSlots
                 slots.withPermit {
                     try {
                         val names = (listOf(anime.title) + listOfNotNull(customTitle.takeIf { configured }) + anime.aliases.split("|", ";", " / "))
@@ -143,16 +158,20 @@ internal object PhoneMetadata {
                         val year = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value?.toIntOrNull() ?: 0
                         val type = if (media == "movies") "movie" else "tv"
                         val artwork = if (BuildConfig.METADATA_ENDPOINT.isNotBlank()) {
-                            MetadataClient(BuildConfig.METADATA_ENDPOINT, HttpTransport())
+                            MetadataClient(BuildConfig.METADATA_ENDPOINT, transport)
                                 .lookup(names, type, year, en)
                         } else {
                             DirectMetadataClient(
                                 tmdbKey,
                                 watchmodeKey,
-                                HttpTransport(),
+                                transport,
                             ).lookup(names, type, year, en, mode, allowDifferentYear = media == "anime")
                         }
                         val valid = artwork.takeIf(::hasUsefulData)
+                        // A rate-limited lookup is not evidence that the title is missing.
+                        if (valid == null && limits.all.values.any { it is Long && it > System.currentTimeMillis() }) {
+                            return@withPermit null
+                        }
                         val entry = CachedEntry(valid)
                         synchronized(cache) { cache[key] = entry }
                         writeDisk(key, entry)

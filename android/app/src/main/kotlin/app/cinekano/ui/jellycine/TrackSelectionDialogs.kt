@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Audiotrack
 import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -45,8 +46,10 @@ private data class TrackDisplayInfo(
 )
 
 internal class TrackPicker {
+    enum class Kind { AUDIO, VIDEO, SUBTITLES }
+
     private data class Options(
-        val audio: Boolean,
+        val kind: Kind,
         val labels: List<String>,
         val selected: Int,
         val select: IntConsumer,
@@ -56,22 +59,27 @@ internal class TrackPicker {
     val isOpen
         get() = options != null
 
-    fun show(audio: Boolean, labels: List<String>, selected: Int, select: IntConsumer) {
-        if (labels.isNotEmpty()) options = Options(audio, labels, selected, select)
+    fun show(kind: Kind, labels: List<String>, selected: Int, select: IntConsumer) {
+        if (labels.isNotEmpty()) options = Options(kind, labels, selected, select)
     }
 
     @Composable
     fun Content(en: Boolean) {
         val value = options ?: return
         TrackSelectionDialog(
-            title =
-                if (value.audio) {
-                    if (en) "Language" else "Sprache"
-                } else if (en) "Video quality" else "Videoqualität",
+            title = when (value.kind) {
+                Kind.AUDIO -> if (en) "Language" else "Sprache"
+                Kind.VIDEO -> if (en) "Video quality" else "Videoqualität"
+                Kind.SUBTITLES -> if (en) "Subtitles" else "Untertitel"
+            },
             helperText = "",
             itemCountLabel = if (en) "options" else "Optionen",
             closeLabel = if (en) "Close" else "Schließen",
-            icon = if (value.audio) Icons.Outlined.Audiotrack else Icons.Outlined.HighQuality,
+            icon = when (value.kind) {
+                Kind.AUDIO -> Icons.Outlined.Audiotrack
+                Kind.VIDEO -> Icons.Outlined.HighQuality
+                Kind.SUBTITLES -> Icons.Outlined.Subtitles
+            },
             accentColor = Ocean,
             tracks = value.labels.indices.toList(),
             currentTrack = value.selected,

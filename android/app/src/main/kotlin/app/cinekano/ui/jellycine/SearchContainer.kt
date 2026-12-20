@@ -318,14 +318,16 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
         item {
             PagePadding {
                 Text(
-                    m.tr("Suche gerade nicht erreichbar.", "Search is currently unavailable."),
+                    if (m.media == "movies" && m.catalogNext.isNotBlank())
+                        m.tr("Weitere Filme konnten nicht geladen werden.", "Couldn’t load more movies.")
+                    else m.tr("Suche gerade nicht erreichbar.", "Search is currently unavailable."),
                     color = Muted,
                 )
                 Action(m.tr("Erneut versuchen", "Try again")) { m.retrySearch() }
             }
         }
     }
-    if (matches.isEmpty() && !m.searchLoading && !m.searchError) {
+    if (matches.isEmpty() && m.catalogNext.isBlank() && !m.searchLoading && !m.searchError) {
         item {
             PagePadding {
                 Text(
@@ -338,7 +340,7 @@ private fun LazyListScope.searchResults(m: PhoneModel) {
             }
         }
     }
-    if (matches.isEmpty() && m.catalogNext.isNotBlank()) {
+    if (matches.isEmpty() && m.catalogNext.isNotBlank() && !m.searchError) {
         item {
             LaunchedEffect(m.shown, m.catalogNext, m.searchLoading) {
                 if (!m.searchLoading && !m.searchError) m.moreCatalog()

@@ -16,7 +16,8 @@ open class HttpTransport {
         val status: Int,
         val type: String,
         val body: String,
-        val location: String?
+        val location: String?,
+        val retryAfter: String? = null,
     )
 
     open fun send(
@@ -93,7 +94,7 @@ open class HttpTransport {
             } else {
                 ""
             }
-            Response(url, status, rawType, content, connection.getHeaderField("Location"))
+            Response(url, status, rawType, content, connection.getHeaderField("Location"), connection.getHeaderField("Retry-After"))
         } finally {
             connection.disconnect()
         }

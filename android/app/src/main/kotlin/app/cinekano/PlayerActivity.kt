@@ -69,6 +69,8 @@ import app.cinekano.core.Models.Episode
 import app.cinekano.core.Models.EpisodePage
 import app.cinekano.core.Models.Media
 import app.cinekano.core.Models.Provider
+import app.cinekano.core.ProviderLanguages
+import java.util.Locale
 import app.cinekano.core.StreamResolver
 import app.cinekano.core.SiteClient
 import java.io.IOException
@@ -128,6 +130,8 @@ class PlayerActivity : ComponentActivity() {
     private var series = ""
     private var preferredProvider = ""
     private var preferredTrack = "de"
+    // The chosen audio may be embedded in a source listed under another language.
+    private var requestedAudio = "de"
     private var requestedHeight = 0
     private var accountScope = "guest"
     private var en = false
@@ -169,6 +173,8 @@ class PlayerActivity : ComponentActivity() {
     private var verification: StreamVerificationDialog? = null
 
     internal val trackPicker = TrackPicker()
+    internal var hasSubtitles by mutableStateOf(false)
+        private set
 
     internal fun tr(de: String, eng: String): String = if (en) eng else de
 
@@ -200,6 +206,7 @@ class PlayerActivity : ComponentActivity() {
         series = intent.getStringExtra("series").orEmpty()
         preferredProvider = ""
         preferredTrack = intent.getStringExtra("track") ?: "de"
+        requestedAudio = saved?.getString("requestedAudio") ?: preferredTrack
         val profilePrefs = ProfileStore.preferences(this)
         requestedHeight = saved?.getInt("videoHeight")
             ?: profilePrefs.getInt("videoHeight", 0)
@@ -307,19 +314,28 @@ class PlayerActivity : ComponentActivity() {
         skipButton = android.widget.Button(this).apply {
             isAllCaps = false
             visibility = View.GONE
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setTextColor(Color.WHITE)
-            setPadding(dp(16f), 0, dp(16f), 0)
+            // On touch, a focusable-in-touch-mode button consumes the first tap for focus.
+            isFocusableInTouchMode = tv
+            isFocusable = tv
+            isSingleLine = true
+            includeFontPadding = false
+            stateListAnimator = null
+            backgroundTintList = null
+            elevation = 0f
+            minWidth = 0
+            minHeight = 0
+            setTypeface(Typeface.DEFAULT, Typeface.BOLD)
+            val accent = PhoneBrand.read(this@PlayerActivity).accent
             fun highlight(focused: Boolean) {
+                val light = focused && androidx.core.graphics.ColorUtils.calculateLuminance(accent) > 0.4
+                setTextColor(if (light) Color.BLACK else Color.WHITE)
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(12f).toFloat()
-                    setColor(if (focused) 0xff125c96.toInt() else 0xe0202732.toInt())
-                    setStroke(dp(if (focused) 3f else 1f), if (focused) Color.WHITE else Color.LTGRAY)
+                    cornerRadius = dp(6f).toFloat()
+                    setColor(if (focused) accent else 0xe61a1d23.toInt())
                 }
             }
             highlight(false)
-            setOnFocusChangeListener { _, focused -> highlight(focused) }
+            if (tv) setOnFocusChangeListener { _, focused -> highlight(focused) }
             setOnClickListener {
                 val marker = skipTarget ?: return@setOnClickListener
                 val engine = player ?: return@setOnClickListener
@@ -330,11 +346,7 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
-        videoFrame.addView(skipButton, FrameLayout.LayoutParams(-2, dp(if (tv) 52f else 40f),
-            Gravity.END or Gravity.BOTTOM).apply {
-            marginEnd = dp(if (tv) 48f else 24f)
-            bottomMargin = dp(if (tv) 98f else 62f)
-        })
+        videoFrame.addView(skipButton, FrameLayout.LayoutParams(-2, -2, Gravity.END or Gravity.BOTTOM))
 
         root.setOnApplyWindowInsetsListener { v, insets ->
             if (Build.VERSION.SDK_INT >= 30) {
@@ -410,6 +422,17 @@ class PlayerActivity : ComponentActivity() {
                 gravity = Gravity.CENTER_HORIZONTAL
             }
         }
+        if (::skipButton.isInitialized) {
+            val small = !tv && !fill
+            val inset = dp(if (small) 10f else 16f)
+            skipButton.setPadding(inset, 0, inset, 0)
+            skipButton.textSize = if (tv) 16f else if (small) 12f else 14f
+            val params = skipButton.layoutParams as FrameLayout.LayoutParams
+            params.height = dp(if (tv) 48f else if (small) 34f else 44f)
+            params.marginEnd = dp(if (tv) 48f else if (small) 12f else 24f)
+            params.bottomMargin = dp(if (tv) 98f else if (small) 26f else 72f)
+            skipButton.layoutParams = params
+        }
         view.resizeMode =
             if (!fullscreen || isInPictureInPictureMode) AspectRatioFrameLayout.RESIZE_MODE_FIT
             else when (resizeMode) {
@@ -476,7 +499,7 @@ class PlayerActivity : ComponentActivity() {
     private fun loadIntroTimes(length: Long) {
         val engine = player ?: return
         val page = episode ?: return
-        if (busy.visibility == View.VISIBLE || sourceId != "anime" || engine.playbackState != Player.STATE_READY ||
+        if (busy.visibility == View.VISIBLE || (sourceId != "anime" && sourceId != "series") || engine.playbackState != Player.STATE_READY ||
             length <= 0 || length == skipLength || page.seasonNumber < 0 || page.episodeNumber < 1) return
         clearSkip()
         skipLength = length
@@ -484,8 +507,13 @@ class PlayerActivity : ComponentActivity() {
         val names = intent.getStringArrayListExtra("introTitles").orEmpty() +
             listOf(seriesTitle, slug.replace('-', ' '))
         introLookup = lifecycleScope.launch {
-            val markers = AnimeIntroTimes.find(getSharedPreferences("mal-ids", MODE_PRIVATE),
-                slug, names, page.seasonNumber, page.episodeNumber, length)
+            val markers = if (sourceId == "series") {
+                SeriesIntroTimes.find(getSharedPreferences("imdb-ids", MODE_PRIVATE),
+                    slug, names, page.seasonNumber, page.episodeNumber, length)
+            } else {
+                AnimeIntroTimes.find(getSharedPreferences("mal-ids", MODE_PRIVATE),
+                    slug, names, page.seasonNumber, page.episodeNumber, length)
+            }
             if (player !== engine || stopped) return@launch
             skipMarkers = markers
             while (!stopped && player === engine && markers.any { it.type !in dismissed }) {
@@ -764,6 +792,7 @@ class PlayerActivity : ComponentActivity() {
 
     private fun attach(media: Media) {
         player?.let {
+            hasSubtitles = false
             view.player = null
             it.release()
         }
@@ -787,7 +816,7 @@ class PlayerActivity : ComponentActivity() {
         )
         exo.setHandleAudioBecomingNoisy(true)
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguage(preferredTrack.substringBefore("+"))
+            .setPreferredAudioLanguage(requestedAudio.substringBefore("+"))
             .build()
         sampleAt = 0L
         sampleWasPlaying = false
@@ -796,7 +825,11 @@ class PlayerActivity : ComponentActivity() {
         active?.let { setStatus(Languages.label(it.trackKey, it.language, en)) }
         exo.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
-                if (requestedHeight <= 0 || player !== exo) return
+                if (player !== exo) return
+                hasSubtitles = tracks.groups.any { group ->
+                    group.type == C.TRACK_TYPE_TEXT && (0 until group.length).any { group.isTrackSupported(it) }
+                }
+                if (requestedHeight <= 0) return
                 val options = qualityOptions(tracks)
                 val target = options[requestedHeight] ?: return
                 if (!exo.trackSelectionParameters.overrides.containsValue(target)) {
@@ -907,6 +940,36 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
+    internal fun chooseSubtitles() {
+        val engine = player ?: return
+        val labels = arrayListOf(tr("Aus", "Off"))
+        val choices = mutableListOf<TrackSelectionOverride>()
+        var selected = 0
+        for (group in engine.currentTracks.groups) {
+            if (group.type != C.TRACK_TYPE_TEXT) continue
+            for (i in 0 until group.length) {
+                if (!group.isTrackSupported(i)) continue
+                val format = group.getTrackFormat(i)
+                val language = format.language?.takeUnless { it == "und" }
+                    ?.let { Locale.forLanguageTag(it).getDisplayName(if (en) Locale.ENGLISH else Locale.GERMAN) }
+                val name = listOfNotNull(language, format.label).filter { it.isNotBlank() }
+                    .distinct().joinToString(" · ").ifBlank { tr("Untertitel", "Subtitles") }
+                labels.add(if (name in labels) "$name · ${labels.size}" else name)
+                choices.add(TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
+                if (group.isTrackSelected(i)) selected = choices.size
+            }
+        }
+        if (choices.isEmpty()) return
+        trackPicker.show(TrackPicker.Kind.SUBTITLES, labels, selected, IntConsumer { index ->
+            if (engine !== player) return@IntConsumer
+            val params = engine.trackSelectionParameters.buildUpon()
+                .clearOverridesOfType(C.TRACK_TYPE_TEXT)
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, index == 0)
+            if (index > 0) params.setOverrideForType(choices[index - 1])
+            engine.trackSelectionParameters = params.build()
+        })
+    }
+
     internal fun chooseSource() {
         val currentEp = episode
         if (currentEp == null || currentEp.providers.isEmpty()) {
@@ -914,7 +977,7 @@ class PlayerActivity : ComponentActivity() {
             loadOffers(true)
             return
         }
-        val languages = LinkedHashMap<String, String>()
+        val languages = linkedMapOf<String, String>()
         val providers = currentEp.providers + movieAudio
         for (p in providers) {
             languages.putIfAbsent(p.trackKey, Languages.label(p.trackKey, p.language, en))
@@ -922,31 +985,56 @@ class PlayerActivity : ComponentActivity() {
         val audio = linkedMapOf<String, TrackSelectionOverride>()
         val engine = player
         var selected = preferredTrack
-        if (sourceId == "movies" && engine != null) {
-            for (group in engine.currentTracks.groups) {
-                if (group.type != C.TRACK_TYPE_AUDIO) continue
+        if (engine != null && engine.playerError == null) {
+            val groups = engine.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+            val count = groups.sumOf { group -> (0 until group.length).count { group.isTrackSupported(it) } }
+            for (group in groups) {
                 for (i in 0 until group.length) {
                     if (!group.isTrackSupported(i)) continue
-                    val code = app.cinekano.core.ProviderLanguages.key(group.getTrackFormat(i).language.orEmpty()) ?: continue
-                    audio.putIfAbsent(code, TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
-                    languages.putIfAbsent(code, Languages.label(code, code, en))
-                    if (group.isTrackSelected(i)) selected = code
+                    val format = group.getTrackFormat(i)
+                    val language = ProviderLanguages.key(format.language.orEmpty())
+                        ?: ProviderLanguages.key(format.label.orEmpty())
+                    // Keep the provider's hard-sub edition distinct from an unsubtitled original.
+                    val code = when {
+                        count == 1 && (language == null || preferredTrack.startsWith("$language+")) -> preferredTrack
+                        language != null -> language
+                        else -> "embedded-${audio.size}"
+                    }
+                    val picked = group.isTrackSelected(i)
+                    if (code in audio && !picked) continue
+                    val label = when {
+                        code.startsWith("embedded-") -> format.label?.takeIf { it.isNotBlank() }
+                            ?: tr("Tonspur", "Audio track") + " ${audio.size + 1}"
+                        else -> Languages.label(code, code, en)
+                    }
+                    val channels = when (format.channelCount) {
+                        1 -> "Mono"
+                        2 -> "Stereo"
+                        6 -> "5.1"
+                        8 -> "7.1"
+                        else -> null
+                    }
+                    audio[code] = TrackSelectionOverride(group.mediaTrackGroup, listOf(i))
+                    languages[code] = if (channels == null) label else "$label · $channels"
+                    if (picked) selected = code
                 }
             }
         }
         val keys = ArrayList(languages.keys)
         val labels = ArrayList(languages.values)
-        trackPicker.show(true, labels, keys.indexOf(selected), IntConsumer { which ->
-            if (episode !== currentEp) return@IntConsumer
+        trackPicker.show(TrackPicker.Kind.AUDIO, labels, keys.indexOf(selected), IntConsumer { which ->
+            if (episode !== currentEp || engine !== player) return@IntConsumer
             val override = audio[keys[which]]
             if (override != null && engine != null && engine === player && engine.playerError == null) {
                 engine.trackSelectionParameters = engine.trackSelectionParameters.buildUpon()
                     .setOverrideForType(override).build()
+                if (!keys[which].startsWith("embedded-")) requestedAudio = keys[which]
                 setStatus(labels[which])
                 return@IntConsumer
             }
             if (providers.none { it.trackKey == keys[which] }) return@IntConsumer
             preferredTrack = keys[which]
+            requestedAudio = preferredTrack
             failedOffers.clear()
             val next = providers.first { it.trackKey == preferredTrack }
             resolve(next, userChoice = true)
@@ -967,7 +1055,7 @@ class PlayerActivity : ComponentActivity() {
         for (i in 1 until choices.size) {
             if (currentPlayer.trackSelectionParameters.overrides.containsValue(choices[i])) selected = i
         }
-        trackPicker.show(false, labels, selected, IntConsumer { which ->
+        trackPicker.show(TrackPicker.Kind.VIDEO, labels, selected, IntConsumer { which ->
             val p = player
             if (p == null || p !== currentPlayer) return@IntConsumer
             val builder: TrackSelectionParameters.Builder =
@@ -1206,6 +1294,7 @@ class PlayerActivity : ComponentActivity() {
         player?.let {
             playing = it.playWhenReady
             save()
+            hasSubtitles = false
             view.player = null
             it.release()
             player = null
@@ -1222,6 +1311,7 @@ class PlayerActivity : ComponentActivity() {
         state.putLong("watched", watched)
         state.putString("provider", preferredProvider)
         state.putString("track", preferredTrack)
+        state.putString("requestedAudio", requestedAudio)
         state.putInt("videoHeight", requestedHeight)
         state.putBoolean("seen", seenAttempted)
         state.putBoolean("fullscreen", fullscreen)
@@ -1292,6 +1382,7 @@ class PlayerActivity : ComponentActivity() {
         pending?.cancel(true)
         main.removeCallbacks(tick)
         player?.let {
+            hasSubtitles = false
             view.player = null
             it.release()
             player = null
@@ -1308,6 +1399,7 @@ class PlayerActivity : ComponentActivity() {
         playing = true
         active = null
         episode = null
+        preferredTrack = requestedAudio
         failedOffers.clear()
         val old = store?.resumeEntry(episodeUrl, preferredTrack)
         if (old != null && (old.duration <= 0 || old.position < old.duration - 20000)) {

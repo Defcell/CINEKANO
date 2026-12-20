@@ -18,6 +18,7 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.WidthFull
 import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.Audiotrack
+import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -228,6 +229,7 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     if (host.autoplayEnabled()) host.tr("An", "On") else host.tr("Aus", "Off")
                 val resizeLabel = host.tr("Bildformat", "Aspect ratio") + ": " + host.resizeModeLabel()
                 val qualityLabel = host.tr("Videoqualität", "Video quality")
+                val subtitleLabel = host.tr("Untertitel", "Subtitles")
                 val languageLabel = host.tr("Sprache", "Language")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
                     TvPlaybackButton(
@@ -259,10 +261,18 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                         onFocus = { if (it) topFocus = 3 else if (topFocus == 3) topFocus = -1 },
                         action = host::chooseSource,
                     )
+                    if (host.hasSubtitles) {
+                        TvPlaybackButton(
+                            Icons.Outlined.Subtitles,
+                            subtitleLabel,
+                            onFocus = { if (it) topFocus = 4 else if (topFocus == 4) topFocus = -1 },
+                            action = host::chooseSubtitles,
+                        )
+                    }
                 }
                 // The buttons only show icons, so name the focused one and its current state.
                 Text(
-                    listOf(autoplayLabel, resizeLabel, qualityLabel, languageLabel).getOrElse(topFocus) { "" },
+                    listOf(autoplayLabel, resizeLabel, qualityLabel, languageLabel, subtitleLabel).getOrElse(topFocus) { "" },
                     color = TvLight,
                     fontSize = 13.sp,
                     maxLines = 1,

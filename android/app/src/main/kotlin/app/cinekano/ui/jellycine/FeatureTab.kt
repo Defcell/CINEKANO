@@ -222,7 +222,7 @@ internal fun FeatureTab(m: PhoneModel, list: List<Anime>, verticalOffset: () -> 
                                     ) {
                                         HeroTitle(
                                             custom.ifBlank { metadata?.title.orEmpty().ifBlank { item.title } },
-                                            if (custom.isBlank()) metadata?.logo.orEmpty() else "",
+                                            metadata?.logo.orEmpty(),
                                         )
                                         Text(
                                             heroMetadataLabel(

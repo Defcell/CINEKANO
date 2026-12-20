@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.cinekano.core.ContentIds
+import app.cinekano.core.Models.AccountPage
 import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.CalendarEpisode
 import app.cinekano.core.Models.Collection as AnimeCollection
@@ -63,6 +64,29 @@ internal sealed interface PhoneDialog {
 /** Retained state and existing data contracts; never retains a password in saved state. */
 internal object PhoneAccountActions {
     val mutex = Mutex()
+}
+
+// A failed request must leave the previous page and its continuation intact.
+internal suspend fun fetchMoviePage(
+    cursor: String,
+    visited: Set<String>,
+    fetch: () -> AccountPage,
+): AccountPage {
+    var retries = 0
+    while (true) {
+        try {
+            val page = runInterruptible(Dispatchers.IO) { fetch() }
+            if (page.nextUrl.isNotBlank() && (page.nextUrl == cursor || page.nextUrl in visited)) {
+                throw IOException("Movie pagination loop")
+            }
+            if (page.items.isEmpty() && page.nextUrl.isBlank()) throw IOException("Missing movie page")
+            return page
+        } catch (error: IOException) {
+            currentCoroutineContext().ensureActive()
+            if (retries == 2) throw error
+            delay(if (retries++ == 0) 1200L else 3500L)
+        }
+    }
 }
 
 internal class PhoneModel(app: Application) : AndroidViewModel(app) {
@@ -445,6 +469,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             seriesSignedIn = true
             loadHomeLists()
             navigate("account")
+            checkFeed(true)
         }
     }
 
@@ -465,6 +490,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             }) {
                 seriesSignedIn = false
                 navigate("account")
+                checkFeed(true)
             }
         }
     }
@@ -498,7 +524,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     private var epoch = 0
     private var seasonEpoch = 0
     private var feedAt = 0L
-    private var feedBusy = false
+    private var feedJob: Job? = null
+    private var feedRefreshQueued = false
     private val actions = PhoneAccountActions.mutex
     private val detailCache =
         object : LinkedHashMap<String, Detail>(16, 0.75f, true) {
@@ -651,7 +678,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         movieIndexJob?.cancel()
         movieIndexEpoch++
         feedAt = 0L
-        feedBusy = false
+        feedJob?.cancel()
+        feedJob = null
+        feedRefreshQueued = false
         busy = false
         failure = null
         loginFailure = null
@@ -1021,10 +1050,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             "collection" -> collection?.let { openCollection(it) }
             "calendar" -> loadCalendar(true)
             "notifications" -> {
-                val inbox = SubscriptionFeed(app, notificationScope())
-                notifications = inbox.notices()
-                inbox.read()
-                revision++
+                readNotificationInbox()
+                checkFeed(false)
             }
         }
     }
@@ -1438,7 +1465,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private val movieIndexes = mutableMapOf<String, List<Anime>>()
+    private data class MovieIndex(val items: List<Anime>, val next: String, val pages: Set<String>)
+    private val movieIndexes = mutableMapOf<String, MovieIndex>()
     private var movieIndexEpoch = 0
     private var movieIndexJob: Job? = null
 
@@ -1458,7 +1486,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             if (movieGenre != genre) catalog = emptyList()
             movieGenre = genre
             if (!force) movieIndexes[genre]?.let {
-                catalog = it
+                catalog = it.items
+                catalogNext = it.next
+                moviePages.addAll(it.pages)
                 searchLoading = false
                 searchError = false
                 return
@@ -1473,21 +1503,23 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                     val stored = withContext(Dispatchers.IO) { disk.read() }
                     if (stored != null && stored.second && request == movieIndexEpoch) {
                         catalog = stored.first
-                        movieIndexes[genre] = catalog
+                        movieIndexes[genre] = MovieIndex(catalog, "", emptySet())
                         return@launch
                     }
                 }
-                val page = withContext(Dispatchers.IO) { selected.browse("", next, genre) }
+                val page = fetchMoviePage(next, moviePages) { selected.browse("", next, genre) }
                 if (request != movieIndexEpoch || media != "movies") return@launch
-                check(page.items.isNotEmpty())
                 val previous = if (append) catalog else emptyList()
-                val updated = (previous + page.items).distinctBy { ContentIds.seriesKey(it.url).ifBlank { it.url } }
+                val updated = withContext(Dispatchers.Default) {
+                    (previous + page.items).distinctBy { ContentIds.seriesKey(it.url).ifBlank { it.url } }
+                }
+                if (request != movieIndexEpoch || media != "movies") return@launch
                 moviePages.add(next)
-                val loop = page.nextUrl.isNotBlank() && (page.nextUrl in moviePages || updated.size == previous.size)
                 catalog = updated
-                catalogNext = if (loop) "" else page.nextUrl
-                if (catalogNext.isBlank() && !loop) {
-                    movieIndexes[genre] = updated
+                // A page can overlap completely with the preceding one and still have a successor.
+                catalogNext = page.nextUrl
+                movieIndexes[genre] = MovieIndex(updated, catalogNext, moviePages.toSet())
+                if (catalogNext.isBlank()) {
                     withContext(Dispatchers.IO) { disk.write(updated) }
                 }
             } catch (cancelled: CancellationException) {
@@ -1983,6 +2015,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             ) {
                 clearPrivate()
                 navigate("account")
+                checkFeed(true)
             }
         }
     }
@@ -2179,12 +2212,16 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             navigate("notifications")
             return
         }
+        dialog = PhoneDialog.Notifications
+        readNotificationInbox()
+        checkFeed(false)
+    }
+
+    private fun readNotificationInbox() {
         val inbox = SubscriptionFeed(app, notificationScope())
         notifications = inbox.notices()
         inbox.read()
         revision++
-        dialog = PhoneDialog.Notifications
-        checkFeed(false)
     }
 
     fun clearNotifications() {
@@ -2196,97 +2233,90 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     fun checkFeed(force: Boolean) {
         if (activeProfile == null) return
-        if (feedBusy || (!force && feedAt > 0 && SystemClock.elapsedRealtime() - feedAt < 600000)) {
+        if (feedJob?.isActive == true) {
+            if (force) feedRefreshQueued = true
             return
         }
-        feedBusy = true
-        val profileSnapshot = activeProfileId
-        val accountSnapshot = (app as CinekanoApp).accountScopeSnapshot()
-        val inboxScope = notificationScope(profileSnapshot)
+        if (!force && feedAt > 0 && SystemClock.elapsedRealtime() - feedAt < 600000) return
+
+        val profile = activeProfileId
+        val account = accountSnapshot()
         val seriesAccount = (app as CinekanoApp).seriesAccount
         val readSeriesAccount = seriesSignedIn
-        viewModelScope.launch {
+        feedJob = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val localAnimeFollows =
-                        Library(app, ProfileStore.scope(profileSnapshot, "guest"), true).all()
-                    val accountAnimeFollows =
-                        if (site.signedIn()) {
-                            val all = mutableListOf<Anime>()
-                            var next = ""
-                            var count = 0
+                    val feed = SubscriptionFeed(app, notificationScope(profile))
+                    val localAnime = Library(app, ProfileStore.scope(profile, "guest"), true).all()
+                    val accountAnime = mutableListOf<Anime>()
+                    if (site.signedIn()) {
+                        try {
+                            var next: String? = null
+                            val visited = mutableSetOf<String>()
                             do {
-                                val page = site.accountList("subscribed", "", next.ifBlank { null })
-                                all += page.items
-                                next = page.nextUrl
-                                count++
-                            } while (
-                                next.isNotBlank() &&
-                                count < 20 &&
-                                profileSnapshot == activeProfileId &&
-                                accountSnapshot == (app as CinekanoApp).accountScopeSnapshot()
-                            )
-                            all
-                        } else {
-                            emptyList()
+                                ensureActive()
+                                val page = site.accountList("subscribed", "", next)
+                                accountAnime += page.items
+                                next = page.nextUrl.takeIf { it.isNotBlank() && visited.add(it) }
+                            } while (next != null && visited.size < 50 && account == accountSnapshot())
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // A failed account page must not prevent checks for local subscriptions.
                         }
-                    val animeFollows =
-                        (accountAnimeFollows + localAnimeFollows).distinctBy {
-                            ContentIds.seriesKey(it.url)
+                    }
+                    val anime = localAnime + accountAnime.takeIf { account == accountSnapshot() }.orEmpty()
+                    if (anime.isNotEmpty()) {
+                        try {
+                            val calendar = site.calendar()
+                            ensureActive()
+                            val currentAnime = if (account == accountSnapshot()) anime else localAnime
+                            feed.scan(currentAnime, calendar)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // Continue with the series catalogue if the anime calendar is unavailable.
                         }
-                    val localSeriesFollows =
-                        Library(app, ProfileStore.scope(profileSnapshot, "local_series"), true).all()
-                    val accountSeriesFollows = if (readSeriesAccount) {
+                    }
+
+                    ensureActive()
+                    val localSeries = Library(app, ProfileStore.scope(profile, "local_series"), true).all()
+                    val connectedSeries = if (readSeriesAccount) {
                         try {
                             seriesAccount.listItems("subscribed")
-                        } catch (_: IOException) {
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
                             emptyList()
                         }
                     } else emptyList()
-                    val seriesFollows = (localSeriesFollows + accountSeriesFollows)
-                        .distinctBy { ContentIds.seriesKey(it.url) }
-
-                    if (profileSnapshot != activeProfileId) return@withContext
-                    val feed = SubscriptionFeed(app, inboxScope)
-
-                    if (animeFollows.isNotEmpty()) {
+                    val series = localSeries + connectedSeries
+                    if (series.isNotEmpty()) {
                         try {
-                            val animeCalendar = site.calendar()
-                            if (profileSnapshot == activeProfileId) {
-                                feed.scan(animeFollows, animeCalendar)
-                            }
+                            val calendar = gateways.source("series").calendar()
+                            ensureActive()
+                            val currentSeries = if (seriesSignedIn) series else localSeries
+                            feed.scan(currentSeries, calendar)
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (_: Exception) {
-                        }
-                    }
-
-                    if (seriesFollows.isNotEmpty()) {
-                        try {
-                            val seriesCalendar = gateways.source("series").calendar()
-                            if (profileSnapshot == activeProfileId) {
-                                feed.scan(seriesFollows, seriesCalendar)
-                            }
-                        } catch (cancelled: CancellationException) {
-                            throw cancelled
-                        } catch (_: Exception) {
+                            // Leave existing notices available while the series calendar is unavailable.
                         }
                     }
                 }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
             } finally {
-                feedBusy = false
-                feedAt = SystemClock.elapsedRealtime()
-                revision++
-                if (
-                    (route == "notifications" || dialog == PhoneDialog.Notifications) &&
-                    profileSnapshot == activeProfileId
-                ) {
-                    val inbox = SubscriptionFeed(app, inboxScope)
-                    notifications = inbox.notices()
-                    inbox.read()
+                if (isActive && profile == activeProfileId) {
+                    feedJob = null
+                    feedAt = SystemClock.elapsedRealtime()
+                    if (route == "notifications" || dialog == PhoneDialog.Notifications) {
+                        readNotificationInbox()
+                    } else {
+                        revision++
+                    }
+                    if (feedRefreshQueued) {
+                        feedRefreshQueued = false
+                        checkFeed(true)
+                    }
                 }
             }
         }

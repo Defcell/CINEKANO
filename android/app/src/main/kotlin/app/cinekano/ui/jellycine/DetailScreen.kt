@@ -54,7 +54,7 @@ internal fun LazyListScope.detail(
             custom.ifBlank {
                 external?.title.orEmpty().ifBlank { anime.title }
             }
-        val logo = if (custom.isBlank()) external?.logo.orEmpty() else ""
+        val logo = external?.logo.orEmpty()
         val mergedGenres =
             (anime.label.split(" · ") + external?.genres.orEmpty())
                 .map { it.trim() }
@@ -69,7 +69,7 @@ internal fun LazyListScope.detail(
             },
             image = {
                 Artwork(
-                    external?.backdrop.orEmpty().ifBlank { external?.poster.orEmpty().ifBlank { catalogImage } },
+                    external?.backdrop.orEmpty().ifBlank { anime.backdrop }.ifBlank { external?.poster.orEmpty().ifBlank { anime.poster } },
                     null,
                     Modifier.fillMaxSize().testTag("detail-banner"),
                     if (isTv) 1920 else 1200,

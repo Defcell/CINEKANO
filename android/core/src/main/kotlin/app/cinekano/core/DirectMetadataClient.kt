@@ -96,6 +96,14 @@ class DirectMetadataClient(
                     }
                 }
                 if (candidates.isEmpty() && yearFallback.size == 1) candidates.putAll(yearFallback)
+                // A localized result may omit the exact alias used by the catalogue.
+                if (candidates.isEmpty() && mode != Mode.CARD) {
+                    val alternate = if (english) "de-DE" else "en-US"
+                    val data = search("/search/$type", mapOf(
+                        "query" to searchNames.first(), "language" to alternate, "include_adult" to "false",
+                    ))
+                    collectTmdbCandidates(data, type, resolvedYear, wanted, candidates)
+                }
             } catch (_: IOException) {
             } catch (_: RuntimeException) {
             }
@@ -187,7 +195,11 @@ class DirectMetadataClient(
             }
         }
 
+        // An exact Watchmode match can supply a TMDB ID even when name search missed it.
         val tmdbMatch = selectBestTmdbCandidate(candidates.values.toList(), type, resolvedYear, wanted)
+            ?: watchDetail?.takeIf { tmdb.isNotBlank() && mode != Mode.CARD }
+                ?.let { text(it, "tmdb_id") }?.takeIf(digitsRegex::matches)
+                ?.let { sharedId -> JsonObject().apply { addProperty("id", sharedId) } }
         if (tmdbMatch == null) {
             val result = watchDetail ?: return MetadataClient.Artwork("", "")
             return artworkFromWatchmode(result, watchTitles, english)
@@ -207,7 +219,8 @@ class DirectMetadataClient(
                 else mapOf(
                     "language" to language,
                     "append_to_response" to "images",
-                    "include_image_language" to "${if (english) "en" else "de"},en,null",
+                    "include_image_language" to listOf("en", "de", text(tmdbMatch, "original_language"), "null")
+                        .filter { it.isNotBlank() }.distinct().joinToString(","),
                 )
             detailObj = search("/$type/$id", params)
             picturesObj = objectOrNull(detailObj, "images")
@@ -215,12 +228,22 @@ class DirectMetadataClient(
         } catch (_: RuntimeException) {
         }
 
+        if (detailObj == null && candidates.isEmpty() && watchDetail != null) {
+            return artworkFromWatchmode(watchDetail, watchTitles, english)
+        }
         val primary = detailObj ?: tmdbMatch
         var backdrop = image(text(primary, "backdrop_path"), "original")
         val poster = image(text(primary, "poster_path"), "w780")
             .ifBlank { image(text(tmdbMatch, "poster_path"), "w780") }
             .ifBlank { watchDetail?.let { watchImage(text(it, "poster")) }.orEmpty() }
-        var logo = ""
+        var logo = picturesObj?.let { bestLogo(it, english, text(primary, "original_language")) }.orEmpty()
+        if (mode != Mode.CARD && logo.isBlank()) {
+            try {
+                logo = bestLogo(search("/$type/$id/images", emptyMap()), english, text(primary, "original_language"))
+            } catch (_: IOException) {
+                // Keep the title and artwork even if the image service is unavailable.
+            }
+        }
 
         if (picturesObj != null) {
             for (value in array(picturesObj, "backdrops")) {
@@ -230,21 +253,6 @@ class DirectMetadataClient(
                     break
                 }
                 if (backdrop.isBlank()) backdrop = image(text(item, "file_path"), "original")
-            }
-            var rank = 99
-            for (value in array(picturesObj, "logos")) {
-                val item = value.asJsonObject
-                val lang = text(item, "iso_639_1")
-                val path = text(item, "file_path")
-                val score = when (lang) {
-                    if (english) "en" else "de" -> 0
-                    "en" -> 1
-                    else -> 2
-                }
-                if (score < rank && path.endsWith(".png")) {
-                    logo = image(path, "w500")
-                    rank = score
-                }
             }
         }
 
@@ -522,6 +530,24 @@ class DirectMetadataClient(
 
         private fun array(data: JsonObject, key: String): JsonArray =
             if (data.has(key) && data.get(key).isJsonArray) data.getAsJsonArray(key) else JsonArray()
+
+        private fun bestLogo(images: JsonObject, english: Boolean, original: String): String {
+            val languages = listOf(if (english) "en" else "de", "en", "de", "", original).distinct()
+            return array(images, "logos").mapNotNull { value ->
+                if (!value.isJsonObject) return@mapNotNull null
+                val item = value.asJsonObject
+                val rank = languages.indexOf(text(item, "iso_639_1"))
+                val path = text(item, "file_path")
+                if (rank < 0 || !imagePathRegex.matches(path)) return@mapNotNull null
+                // TMDB serves raster versions of SVG logos under the matching PNG path.
+                val raster = when (path.substringAfterLast('.')) {
+                    "png", "webp" -> path
+                    "svg" -> path.removeSuffix(".svg") + ".png"
+                    else -> return@mapNotNull null
+                }
+                (rank * 2 + if (path.endsWith(".svg")) 1 else 0) to raster
+            }.minByOrNull { it.first }?.let { image(it.second, "w500") }.orEmpty()
+        }
 
         private fun image(path: String, size: String): String =
             if (imagePathRegex.matches(path)) "https://image.tmdb.org/t/p/$size$path" else ""
