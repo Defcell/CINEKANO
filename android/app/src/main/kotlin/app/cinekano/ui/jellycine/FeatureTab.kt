@@ -355,7 +355,7 @@ internal fun PinnedTopBar(
     onOpenProfileMenu: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
+    BoxWithConstraints(
         modifier =
             modifier
                 .fillMaxWidth()
@@ -373,27 +373,23 @@ internal fun PinnedTopBar(
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CategoryChipMenu(m, m.media, m::navigate)
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+        // Equal side slots keep the logo centered regardless of the category label.
+        val logoWidth = (maxWidth - 216.dp).coerceIn(48.dp, 94.dp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                CategoryChipMenu(m, m.media, m::navigate)
+            }
+            Box(
+                modifier = Modifier.width(logoWidth).height(48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { m.navigate(m.rootRoute) }
+                    .padding(horizontal = 4.dp)
+                    .testTag("top_bar_logo"),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(
-                    modifier =
-                        Modifier.minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { m.navigate(m.rootRoute) }
-                            .padding(horizontal = 4.dp, vertical = 6.dp)
-                            .testTag("top_bar_logo"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    PhoneBrandLogo(wide = true, modifier = Modifier.width(86.dp).height(24.dp))
-                }
+                PhoneBrandLogo(wide = true, modifier = Modifier.fillMaxWidth().height(24.dp))
+            }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
                 HeaderProfileAndNotificationButtons(
                     m = m,
                     onOpenProfileMenu = onOpenProfileMenu,

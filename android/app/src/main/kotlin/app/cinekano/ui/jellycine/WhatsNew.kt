@@ -151,6 +151,11 @@ internal fun WhatsNew(m: PhoneModel, fromSettings: Boolean = false, dismiss: () 
                 m.tr("Die App prüft Updates auf Android TV 9 und 10 zuverlässiger.",
                     "More reliable update verification on Android TV 9 and 10."),
             )
+            if (!tv) NewsSection(
+                m.tr("Smartphone-Oberfläche", "Smartphone interface"),
+                m.tr("Das CINEKANO-Logo bleibt in der Kopfzeile mittig auf dem Bildschirm.",
+                    "The CINEKANO logo stays centered on the screen in the top bar."),
+            )
             NewsSection(
                 m.tr("Allgemeine Verbesserungen", "General improvements"),
                 m.tr("Die App speichert Titeldaten bis zu 15 Tage, bündelt identische Anfragen und pausiert bei einem Anfragelimit nur den betroffenen Dienst.",
