@@ -537,6 +537,23 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     val signedIn
         get() = (app as CinekanoApp).accountScopeSnapshot() != "guest"
 
+    // Episode summaries for the TV season picker, read from the episode page once an episode stays focused.
+    val episodeSummaries = mutableStateMapOf<String, String>()
+
+    suspend fun loadEpisodeSummary(url: String) {
+        if (url.isBlank() || episodeSummaries.containsKey(url)) return
+        val selected = source
+        val text = try {
+            withContext(Dispatchers.IO) { selected.episode(url).description }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
+        }
+        if (episodeSummaries.size > 200) episodeSummaries.clear()
+        episodeSummaries[url] = text
+    }
+
     fun localScopeFor(catalog: String = media): String =
         ProfileStore.scope(activeProfileId, if (catalog == "anime") "guest" else "local_$catalog")
 

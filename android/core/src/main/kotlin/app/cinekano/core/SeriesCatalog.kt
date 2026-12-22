@@ -356,7 +356,8 @@ class SeriesCatalog(
             seriesId = 0L,
             episodeId = 0L,
             seasonNumber = number(response.url, "staffel"),
-            episodeNumber = number(response.url, "episode")
+            episodeNumber = number(response.url, "episode"),
+            description = SiteParser.episodeDescription(doc)
         )
     }
 

@@ -44,6 +44,8 @@ internal fun CinekanoDialogShell(
     icon: ImageVector = Icons.Rounded.Info,
     iconTint: Color = Ocean,
     dismissible: Boolean = true,
+    // Room for a second column on the TV, such as the episode summary next to the episode list.
+    wideOnTv: Boolean = false,
     headerAction: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
     buttons: (@Composable RowScope.() -> Unit)? = null,
@@ -55,7 +57,7 @@ internal fun CinekanoDialogShell(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f)
+            modifier = Modifier.widthIn(max = if (tv && wideOnTv) 760.dp else if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f)
                 // A dialog opened by a long press must not take the rest of that press as a confirmation.
                 .onPreviewKeyEvent { tv && TvHeldConfirmKey.consume(it) },
             shape = RoundedCornerShape(24.dp),

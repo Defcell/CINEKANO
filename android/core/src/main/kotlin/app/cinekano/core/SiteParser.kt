@@ -355,9 +355,14 @@ object SiteParser {
             seriesId = seriesId,
             episodeId = episodeId,
             seasonNumber = season,
-            episodeNumber = episodeNumber
+            episodeNumber = episodeNumber,
+            description = episodeDescription(document)
         )
     }
+
+    /** Summary in the collapsible "Beschreibung anzeigen" block of an episode page, if the site has one. */
+    fun episodeDescription(document: Element): String =
+        document.selectFirst("div.collapse[id^=desc-] > div")?.text()?.trim().orEmpty()
 
     fun loginForm(html: String): LoginForm {
         val document = doc(html, "$BASE/login")

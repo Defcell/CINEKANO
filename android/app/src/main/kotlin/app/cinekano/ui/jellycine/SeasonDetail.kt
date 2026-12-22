@@ -18,7 +18,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -96,9 +101,11 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
     val firstOpen = detail.episodes.indexOfFirst { it.available && !model.episodeWatched(it) }
     val startEpisode = if (firstOpen >= 0) firstOpen else detail.episodes.indexOfFirst { it.available }
     val startFocus = remember { FocusRequester() }
+    var focusedEpisode by remember { mutableIntStateOf(-1) }
     CinekanoDialogShell(
         title = model.seasonLabel(season),
         subtitle = seriesTitle,
+        wideOnTv = true,
         onDismiss = { model.back() },
         buttons = { ModernDialogSecondaryButton(model.tr("Schließen", "Close")) { model.back() } },
     ) {
@@ -114,8 +121,9 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                     runCatching { startFocus.requestFocus() }
                 }
             }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             androidx.compose.foundation.lazy.LazyColumn(
-                Modifier.fillMaxWidth().heightIn(max = if (isTv) 300.dp else 420.dp)
+                Modifier.weight(1f).heightIn(max = if (isTv) 300.dp else 420.dp)
                     .then(
                         if (isTv && lastPlayable == -1) Modifier
                             .onPreviewKeyEvent { event ->
@@ -162,6 +170,7 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                         highlighted = watched,
                         onLongClick = { model.toggleWatched(episode) },
                         modifier = (if (isTv && index == startEpisode) Modifier.focusRequester(startFocus) else Modifier)
+                            .then(if (isTv) Modifier.onFocusChanged { if (it.hasFocus) focusedEpisode = index } else Modifier)
                             .then(if (isTv && index == lastPlayable) Modifier.onPreviewKeyEvent { event ->
                             if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown ||
                                 index == detail.episodes.lastIndex || !episodes.canScrollForward
@@ -179,6 +188,60 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                     }
                 }
             }
+            if (isTv) {
+                EpisodeSummary(
+                    model,
+                    detail.episodes.getOrNull(if (focusedEpisode >= 0) focusedEpisode else startEpisode),
+                    Modifier.weight(1f).height(300.dp),
+                )
+            }
+            }
+        }
+    }
+}
+
+/** TV only: summary of the focused episode, loaded from its page once the focus rests on it. */
+@Composable
+private fun EpisodeSummary(model: PhoneModel, episode: Episode?, modifier: Modifier) {
+    Column(
+        modifier.background(Color.White.copy(alpha = .05f), RoundedCornerShape(16.dp)).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (episode == null) return@Column
+        if (episode.available) {
+            LaunchedEffect(episode.url) {
+                delay(350)
+                model.loadEpisodeSummary(episode.url)
+            }
+        }
+        if (episode.number.isNotBlank()) {
+            Text(model.tr("Folge ${episode.number}", "Episode ${episode.number}"), color = Ocean, fontSize = 12.sp)
+        }
+        Text(
+            episode.title,
+            fontSize = 16.sp,
+            lineHeight = 20.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        val summary = model.episodeSummaries[episode.url]
+        val note = when {
+            !episode.available -> model.tr("Diese Folge ist noch nicht verfügbar.", "This episode is not available yet.")
+            summary == null -> "…"
+            summary.isBlank() -> model.tr("Keine Beschreibung verfügbar.", "No description available.")
+            else -> ""
+        }
+        if (note.isNotEmpty()) {
+            Text(note, color = Muted, fontSize = 14.sp)
+        } else {
+            Text(
+                summary.orEmpty(),
+                color = Color.White.copy(alpha = .88f),
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

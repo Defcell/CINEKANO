@@ -60,6 +60,7 @@ object Models {
         val seasonNumber: Int = 0,
         val episodeNumber: Int = 0,
         val movieInfo: String = "",
+        val description: String = "",
     )
 
     data class LoginForm(
