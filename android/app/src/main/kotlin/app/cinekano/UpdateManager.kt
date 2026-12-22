@@ -434,7 +434,7 @@ internal class UpdateManager(private val activity: Activity) {
                         ModernDialogSecondaryButton(tr("Erneut prüfen", "Check again")) {
                             check(true)
                         }
-                        ModernDialogPrimaryButton("OK", onClick = ::dismissUi)
+                        ModernDialogPrimaryButton("OK", focusOnOpen = true, onClick = ::dismissUi)
                     },
                 ) {
                     Surface(
@@ -531,7 +531,7 @@ internal class UpdateManager(private val activity: Activity) {
                     onDismiss = ::dismissUi,
                     buttons = {
                         ModernDialogSecondaryButton(tr("Schließen", "Close"), onClick = ::dismissUi)
-                        ModernDialogPrimaryButton(tr("Erneut versuchen", "Try again")) {
+                        ModernDialogPrimaryButton(tr("Erneut versuchen", "Try again"), focusOnOpen = true) {
                             uiState = null
                             check(true)
                         }
@@ -558,7 +558,7 @@ internal class UpdateManager(private val activity: Activity) {
                     buttons = {
                         ModernDialogSecondaryButton(tr("Später", "Later"), onClick = ::dismissUi)
                         if (!state.openSettingsFailed) {
-                            ModernDialogPrimaryButton(tr("Einstellungen öffnen", "Open settings")) {
+                            ModernDialogPrimaryButton(tr("Einstellungen öffnen", "Open settings"), focusOnOpen = true) {
                                 openInstallSettings()
                             }
                         }

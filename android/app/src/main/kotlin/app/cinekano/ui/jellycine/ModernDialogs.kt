@@ -129,9 +129,19 @@ internal fun RowScope.ModernDialogPrimaryButton(
     label: String,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    // On the TV the dialog opens with the focus on this button instead of the first one in the row.
+    focusOnOpen: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val openFocus = remember { FocusRequester() }
+    val focusFirst = focusOnOpen && tvUi
+    if (focusFirst) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { openFocus.requestFocus() }
+        }
+    }
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -144,7 +154,8 @@ internal fun RowScope.ModernDialogPrimaryButton(
                 disabledContentColor = Color.White.copy(alpha = 0.35f),
             ),
         contentPadding = PaddingValues(horizontal = if (tvUi) 16.dp else 10.dp, vertical = 12.dp),
-        modifier = modifier.weight(1f).heightIn(min = 48.dp).tvFocus(shape),
+        modifier = modifier.then(if (focusFirst) Modifier.focusRequester(openFocus) else Modifier)
+            .weight(1f).heightIn(min = 48.dp).tvFocus(shape),
     ) {
         Text(
             text = label,
