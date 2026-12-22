@@ -17,6 +17,11 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -86,6 +91,11 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
     val scroll = rememberCoroutineScope()
     val scrollStep = with(LocalDensity.current) { 90.dp.toPx() }
     val lastPlayable = detail.episodes.indexOfLast { it.available }
+    // On the TV the picker opens on the first episode not watched yet, or the first playable one,
+    // instead of on the close button below the list.
+    val firstOpen = detail.episodes.indexOfFirst { it.available && !model.episodeWatched(it) }
+    val startEpisode = if (firstOpen >= 0) firstOpen else detail.episodes.indexOfFirst { it.available }
+    val startFocus = remember { FocusRequester() }
     CinekanoDialogShell(
         title = model.seasonLabel(season),
         subtitle = seriesTitle,
@@ -97,6 +107,13 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
         } else if (detail.episodes.isEmpty()) {
             Text(model.tr("Keine Folgen verfügbar.", "No episodes available."), color = Muted)
         } else {
+            if (isTv && startEpisode >= 0) {
+                LaunchedEffect(detail.episodes) {
+                    episodes.scrollToItem((startEpisode - 1).coerceAtLeast(0))
+                    withFrameNanos { }
+                    runCatching { startFocus.requestFocus() }
+                }
+            }
             androidx.compose.foundation.lazy.LazyColumn(
                 Modifier.fillMaxWidth().heightIn(max = if (isTv) 300.dp else 420.dp)
                     .then(
@@ -144,7 +161,8 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                         enabled = episode.available,
                         highlighted = watched,
                         onLongClick = { model.toggleWatched(episode) },
-                        modifier = if (isTv && index == lastPlayable) Modifier.onPreviewKeyEvent { event ->
+                        modifier = (if (isTv && index == startEpisode) Modifier.focusRequester(startFocus) else Modifier)
+                            .then(if (isTv && index == lastPlayable) Modifier.onPreviewKeyEvent { event ->
                             if (event.key != Key.DirectionDown || event.type != KeyEventType.KeyDown ||
                                 index == detail.episodes.lastIndex || !episodes.canScrollForward
                             ) {
@@ -153,7 +171,7 @@ internal fun SeasonPickerDialog(model: PhoneModel, season: Link, play: PlayEpiso
                                 scroll.launch { episodes.animateScrollBy(scrollStep) }
                                 true
                             }
-                        } else Modifier,
+                        } else Modifier),
                     ) {
                         model.back()
                         play(episode, detail.anime.url, detail.anime.poster, model.preferredTrack,
