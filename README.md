@@ -47,7 +47,7 @@ Browse catalogs, manage lists and play videos.</p>
 
 | Download | Minimum requirements | Package ID |
 | --- | --- | --- |
-| [Android phones](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-Android.apk) | Android 13 (API 33) | `app.cinekano` |
+| [Android phones](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-Android.apk) | Android 9 (API 28) | `app.cinekano` |
 | [Android TV and Fire TV](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-TV.apk) | Android 7.1 or Fire OS 6 (API 25) | `app.cinekano.tv` |
 
 ## Features
