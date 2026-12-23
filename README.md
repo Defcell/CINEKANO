@@ -1,7 +1,3 @@
-# Public source edition
-
-This source edition includes the Android and TV interfaces, player integration, catalogue browsing, settings and public metadata client. It ships without the private playback and subtitle adapters or service credentials. Playback requires an implementation of the public catalogue and playback interfaces. The source of a private binary build is a separate project export.
-
 <img width="1200" height="400" alt="CINEKANO banner" src="https://github.com/user-attachments/assets/cab7a7d6-a9b3-457d-8764-1cbef1dbb400" />
 
 <h1 align="center">CINEKANO</h1>
