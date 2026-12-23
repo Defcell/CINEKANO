@@ -49,7 +49,7 @@ android {
 
     defaultConfig {
         applicationId = "app.cinekano"
-        minSdk = 33
+        minSdk = 28
         targetSdk = 37
         versionCode = 49
         versionName = "2.4.0"
