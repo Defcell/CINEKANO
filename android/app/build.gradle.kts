@@ -31,8 +31,7 @@ fun javaString(value: String): String =
         .replace("\r", "\\r").replace("\n", "\\n") + "\""
 
 val signing = readProperties("signing-v2.properties")
-val publicBuild = providers.gradleProperty("cinekanoPublicBuild").orElse("false").map(String::toBoolean).get()
-val metadata = if (publicBuild) Properties() else readProperties("metadata.properties")
+val metadata = Properties()
 
 android {
     namespace = "app.cinekano"
@@ -52,8 +51,8 @@ android {
         applicationId = "app.cinekano"
         minSdk = 33
         targetSdk = 37
-        versionCode = 48
-        versionName = "2.3.0"
+        versionCode = 49
+        versionName = "2.4.0"
         ndk.abiFilters += setOf("armeabi-v7a", "arm64-v8a")
         manifestPlaceholders["appLabel"] = "CINEKANO"
         buildConfigField("boolean", "STUDIO", "false")

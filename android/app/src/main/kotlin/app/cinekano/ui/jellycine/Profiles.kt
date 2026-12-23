@@ -65,7 +65,7 @@ internal fun ProfileAvatarImage(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Person,
-                contentDescription = if (en) "Profile" else "Profil",
+                contentDescription = AppLanguage.text("Profil", "Profile"),
                 tint = Turquoise,
                 modifier = Modifier.size(20.dp),
             )
@@ -649,7 +649,7 @@ private fun ProfileGridCard(
                             border = BorderStroke(1.dp, Ocean.copy(alpha = 0.45f)),
                         ) {
                             Text(
-                                text = if (en) "Active" else "Aktiv",
+                                text = AppLanguage.text("Aktiv", "Active"),
                                 color = Ocean,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
@@ -666,7 +666,7 @@ private fun ProfileGridCard(
             onClick = onEdit,
             modifier = Modifier.tvFocus(CircleShape).testTag("edit_profile_${profile.id}"),
         ) {
-            Text(if (en) "Edit" else "Bearbeiten")
+            Text(AppLanguage.text("Bearbeiten", "Edit"))
         }
     }
 }

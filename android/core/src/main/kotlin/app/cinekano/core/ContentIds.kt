@@ -11,6 +11,7 @@ object ContentIds {
 
     fun seriesKey(value: String?): String {
         if (value == null) return ""
+        SupplementalAnimeIds.malId(value)?.let { return SupplementalAnimeIds.series(it) }
         if (value.startsWith("series:") || value.startsWith("movies:")) return value
         val legacy = SiteParser.seriesKey(value)
         if (legacy.isNotBlank()) return legacy
@@ -42,6 +43,7 @@ object ContentIds {
 
     fun rootUrl(value: String?): String {
         if (value == null) return ""
+        SupplementalAnimeIds.malId(value)?.let { return SupplementalAnimeIds.series(it) }
         return try {
             val uri = URI.create(value)
             val path = uri.path ?: ""

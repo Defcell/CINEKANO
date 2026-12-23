@@ -97,7 +97,7 @@ class DirectMetadataClient(
                 }
                 if (candidates.isEmpty() && yearFallback.size == 1) candidates.putAll(yearFallback)
                 // A localized result may omit the exact alias used by the catalogue.
-                if (candidates.isEmpty() && mode != Mode.CARD) {
+                if (candidates.isEmpty()) {
                     val alternate = if (english) "de-DE" else "en-US"
                     val data = search("/search/$type", mapOf(
                         "query" to searchNames.first(), "language" to alternate, "include_adult" to "false",
@@ -197,17 +197,19 @@ class DirectMetadataClient(
 
         // An exact Watchmode match can supply a TMDB ID even when name search missed it.
         val tmdbMatch = selectBestTmdbCandidate(candidates.values.toList(), type, resolvedYear, wanted)
-            ?: watchDetail?.takeIf { tmdb.isNotBlank() && mode != Mode.CARD }
+            ?: watchDetail?.takeIf { tmdb.isNotBlank() }
                 ?.let { text(it, "tmdb_id") }?.takeIf(digitsRegex::matches)
                 ?.let { sharedId -> JsonObject().apply { addProperty("id", sharedId) } }
         if (tmdbMatch == null) {
-            val result = watchDetail ?: return MetadataClient.Artwork("", "")
+            val result = watchDetail ?: return if (mode == Mode.CARD) MetadataClient.Artwork("", "")
+                else imdb(searchNames, type, resolvedYear)
             return artworkFromWatchmode(result, watchTitles, english)
         }
 
         val id = text(tmdbMatch, "id")
         if (!digitsRegex.matches(id)) {
-            val result = watchDetail ?: return MetadataClient.Artwork("", "")
+            val result = watchDetail ?: return if (mode == Mode.CARD) MetadataClient.Artwork("", "")
+                else imdb(searchNames, type, resolvedYear)
             return artworkFromWatchmode(result, watchTitles, english)
         }
 
@@ -276,7 +278,7 @@ class DirectMetadataClient(
         val parsedYear = if (yearPrefixRegex.matches(date)) date.substring(0, 4).toIntOrNull() ?: 0 else 0
         val finalYear = if (parsedYear > 0) parsedYear else watchDetail?.let { number(it, "year").toInt() } ?: 0
 
-        val tmdbVote = number(primary, "vote_average")
+        val tmdbVote = number(primary, "vote_average").takeIf { it > 0 } ?: number(tmdbMatch, "vote_average")
         val watchVote = watchDetail?.let { number(it, "user_rating") } ?: 0.0
         val ratingValue = if (tmdbVote > 0.0) tmdbVote else watchVote
         val rating = if (ratingValue > 0.0) String.format(Locale.US, "%.1f", ratingValue) else ""
@@ -294,7 +296,9 @@ class DirectMetadataClient(
         val tmdbRuntime = if (type == "movie") {
             number(primary, "runtime").toInt()
         } else {
-            array(primary, "episode_run_time").firstOrNull()?.takeIf { it.isJsonPrimitive }?.asInt ?: 0
+            array(primary, "episode_run_time").firstNotNullOfOrNull {
+                if (it.isJsonPrimitive) it.asString.toIntOrNull()?.takeIf { minutes -> minutes > 0 } else null
+            } ?: objectOrNull(primary, "last_episode_to_air")?.let { number(it, "runtime").toInt() } ?: 0
         }
         val runtimeMinutes = if (tmdbRuntime > 0) {
             tmdbRuntime
@@ -317,7 +321,8 @@ class DirectMetadataClient(
             runtimeMinutes = runtimeMinutes,
             tmdbId = id,
             watchmodeId = watchmodeId,
-            sources = sources
+            sources = sources,
+            episodeTotal = number(primary, "number_of_episodes").toInt()
         )
     }
 

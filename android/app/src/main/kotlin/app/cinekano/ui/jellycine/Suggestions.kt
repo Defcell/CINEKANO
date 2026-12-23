@@ -145,7 +145,7 @@ internal fun SuggestionsStoriesView(m: PhoneModel, suggestions: List<Anime>) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            val subtitle = current.label.ifBlank { metadataBadgeLabel(currentMeta) }
+            val subtitle = titleCardInfo(current, currentMeta, m.media, m.en).ifBlank { current.label.ifBlank { metadataBadgeLabel(currentMeta) } }
             if (subtitle.isNotBlank()) Text(subtitle, maxLines = 1, fontSize = 13.sp)
         }
         if (suggestions.size > 1) {
@@ -291,12 +291,7 @@ private fun SuggestionsCard(
             elevation = CardDefaults.cardElevation(defaultElevation = if (isActive) 12.dp else 6.dp),
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
-                val cardMeta =
-                    if (m.media == "movies" || m.media == "series") {
-                        cardMetadata(item, m.media, m.en)
-                    } else {
-                        null
-                    }
+                val cardMeta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
                 Artwork(
                     if (m.media == "series" && item.poster.contains("/backdrop/")) ""
                     else item.poster,
@@ -309,6 +304,7 @@ private fun SuggestionsCard(
                     media = m.media,
                     en = m.en,
                 )
+                TitleCardRating(item, cardMeta, Modifier.align(Alignment.TopEnd).padding(10.dp))
             }
         }
     }

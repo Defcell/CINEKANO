@@ -18,8 +18,8 @@ import androidx.compose.material.icons.outlined.AspectRatio
 import androidx.compose.material.icons.outlined.WidthFull
 import androidx.compose.material.icons.outlined.ZoomOutMap
 import androidx.compose.material.icons.outlined.Audiotrack
-import androidx.compose.material.icons.outlined.Subtitles
 import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
@@ -55,6 +55,9 @@ internal fun TvPlayerControls(host: PlayerActivity) {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var activity by remember { mutableLongStateOf(now) }
     var shown by remember { mutableStateOf(true) }
+    var seasonOpen by remember { mutableStateOf(false) }
+    val seasonFocus = remember { FocusRequester() }
+    var returnToSeasonButton by remember { mutableStateOf(false) }
     // Which of the top buttons has the focus, for the caption below them.
     var topFocus by remember { mutableStateOf(-1) }
     LaunchedEffect(Unit) {
@@ -64,7 +67,7 @@ internal fun TvPlayerControls(host: PlayerActivity) {
             if (
                 host.engine()?.isPlaying == true &&
                     now - activity > 6000L &&
-                    !host.trackPicker.isOpen
+                    !host.trackPicker.isOpen && !seasonOpen
             ) {
                 shown = false
             }
@@ -82,15 +85,17 @@ internal fun TvPlayerControls(host: PlayerActivity) {
         engine.seekTo((engine.currentPosition + offset).coerceIn(0L, length))
         return true
     }
-    val pickerOpen = host.trackPicker.isOpen
+    val pickerOpen = host.trackPicker.isOpen || seasonOpen
     LaunchedEffect(shown, pickerOpen) {
         if (!pickerOpen && !host.skipFocused()) {
             activity = SystemClock.elapsedRealtime()
             when {
                 !shown -> hiddenFocus.requestFocus()
+                returnToSeasonButton && host.playerSeason.isNotEmpty() -> seasonFocus.requestFocus()
                 !focusSeekBar || !seekBarFocus.requestFocus() -> playFocus.requestFocus()
             }
             focusSeekBar = false
+            returnToSeasonButton = false
         }
     }
     BackHandler(enabled = shown && !pickerOpen) { shown = false }
@@ -229,8 +234,8 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                     if (host.autoplayEnabled()) host.tr("An", "On") else host.tr("Aus", "Off")
                 val resizeLabel = host.tr("Bildformat", "Aspect ratio") + ": " + host.resizeModeLabel()
                 val qualityLabel = host.tr("Videoqualität", "Video quality")
-                val subtitleLabel = host.tr("Untertitel", "Subtitles")
                 val languageLabel = host.tr("Sprache", "Language")
+                val seasonLabel = host.tr("Staffelfolgen", "Season episodes")
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End)) {
                     TvPlaybackButton(
                         Icons.AutoMirrored.Outlined.PlaylistPlay,
@@ -261,18 +266,18 @@ internal fun TvPlayerControls(host: PlayerActivity) {
                         onFocus = { if (it) topFocus = 3 else if (topFocus == 3) topFocus = -1 },
                         action = host::chooseSource,
                     )
-                    if (host.hasSubtitles) {
+                    if (host.playerSeason.isNotEmpty()) {
                         TvPlaybackButton(
-                            Icons.Outlined.Subtitles,
-                            subtitleLabel,
+                            Icons.Outlined.VideoLibrary,
+                            seasonLabel,
+                            modifier = Modifier.focusRequester(seasonFocus),
                             onFocus = { if (it) topFocus = 4 else if (topFocus == 4) topFocus = -1 },
-                            action = host::chooseSubtitles,
-                        )
+                        ) { seasonOpen = true }
                     }
                 }
                 // The buttons only show icons, so name the focused one and its current state.
                 Text(
-                    listOf(autoplayLabel, resizeLabel, qualityLabel, languageLabel, subtitleLabel).getOrElse(topFocus) { "" },
+                    listOf(autoplayLabel, resizeLabel, qualityLabel, languageLabel, seasonLabel).getOrElse(topFocus) { "" },
                     color = TvLight,
                     fontSize = 13.sp,
                     maxLines = 1,
@@ -313,6 +318,20 @@ internal fun TvPlayerControls(host: PlayerActivity) {
             }
         }
     }
+    if (seasonOpen) SharedSeasonPicker(
+        dialogKey = "player-season",
+        title = host.playerSeasonTitle(),
+        subtitle = host.currentMainTitle(),
+        entries = host.playerSeason,
+        watched = host::playerEpisodeWatched,
+        toggle = host::togglePlayerEpisodeWatched,
+        close = {
+            returnToSeasonButton = true
+            seasonOpen = false
+        },
+        fetchSummary = host::playerEpisodeSummary,
+        play = { _, episode -> host.openPlayerEpisode(episode) },
+    )
 }
 
 @Composable

@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.*
 import androidx.lifecycle.ViewModelProvider
 import app.cinekano.core.ContentIds
+import app.cinekano.core.SupplementalAnimeIds
 import app.cinekano.core.Models.Episode
 
 /** Entry point; all catalogue/account screens are rendered by Compose. */
@@ -105,11 +106,13 @@ class MainActivity : ComponentActivity() {
         }
         val catalogs = (application as CinekanoApp).catalogs()
         val resolvedSource =
-            listOf(model.media, "anime", "series", "movies")
+            if (SupplementalAnimeIds.number(episode.url) != null) "anime"
+            else listOf(model.media, "anime", "series", "movies")
                 .distinct()
                 .firstOrNull { catalogs.source(it).url(episode.url).isNotBlank() }
                 ?: return
-        val anime = model.detail?.anime?.takeIf {
+        val anime = SupplementalAnimeIds.malId(episode.url)
+            ?.let(AnimePlaybackCatalogue::cachedSupplementalAnime) ?: model.detail?.anime?.takeIf {
             (resolvedSource == "anime" || resolvedSource == "series") && ContentIds.seriesKey(it.url) == ContentIds.seriesKey(episode.url)
         }
         playerResult.launch(

@@ -81,6 +81,7 @@ internal fun AnimierteTitelKarte(
     restore: Boolean = false,
     onRestored: () -> Unit = {},
     onLongClick: (() -> Unit)? = null,
+    ratingBadge: (@Composable BoxScope.() -> Unit)? = null,
     bild: @Composable (Modifier) -> Unit
 ) {
     // Einblenden nur einmal, nicht bei jedem Zurückscrollen
@@ -189,6 +190,7 @@ internal fun AnimierteTitelKarte(
                 Box(Modifier.matchParentSize().drawBehind { drawRect(Color.Black, alpha = abdunkeln) })
                 if (settled) Lichtreflex()
             }
+            ratingBadge?.invoke(this)
             if (rang != null) {
                 Rangzahl(
                     rang,
@@ -318,10 +320,14 @@ internal fun TitelReihe(
     ranked: Boolean,
     onItemLongClick: ((Anime) -> Unit)? = null,
     tvEntry: String? = null,
+    startAtFirst: Boolean = false,
 ) {
     val tv = tvUi
     val breite = if (tv) 130.dp else 108.dp
     val liste = rememberLazyListState()
+    LaunchedEffect(startAtFirst, m.tvEntryGeneration) {
+        if (startAtFirst) liste.scrollToItem(0)
+    }
     val selection = m.titleSelection("row:$title")
     CompositionLocalProvider(LocalBringIntoViewSpec provides CenteredPosterScroll) {
         LazyRow(
@@ -363,12 +369,15 @@ internal fun TitelEintrag(
 ) {
     val tv = tvUi
     val scope = rememberCoroutineScope()
+    if (m.route == "search" && m.media == "anime") {
+        androidx.compose.runtime.LaunchedEffect(item.url, m.availabilitySearchTerm) { m.checkSearchAnime(item) }
+    }
     val anchor = rememberCover(item.url)
     if (tvEntry != null) FocusTvEntry(m, tvEntry, anchor.focus)
     val own = remember(item.url, m.activeProfileId, m.revision) { m.customTitle(item.url) }
     val meta = cardMetadata(item, m.media, m.en, own)
-    val name = own.ifBlank { meta?.title.orEmpty().ifBlank { item.title } }
-    val badge = remember(meta, item.label) { metadataBadgeLabel(meta).ifBlank { item.label } }
+    val name = if (AnimeSeasons.isSeasonItem(item)) seasonalDisplayTitle(item) else own.ifBlank { meta?.title.orEmpty().ifBlank { item.title } }
+    val badge = titleCardInfo(item, meta, m.media, m.en)
     // Observe the visible result for this card, not the entire row/grid selection.
     val selected by remember(selection, i, lastIndex) {
         derivedStateOf { selection.index.coerceIn(0, lastIndex) == i }
@@ -401,7 +410,11 @@ internal fun TitelEintrag(
         onOeffnen = {
             if (selection.opening == null) {
                 selection.index = i
-                scope.launch { selection.open(item.url, tv) { anchor.open(m, item.url) } }
+                scope.launch {
+                    selection.open(item.url, tv) {
+                        anchor.open(m, item.url, item)
+                    }
+                }
             }
         },
         modifier = (if (rank == null) Modifier else Modifier.testTag("trending_card_$rank")).focusRequester(anchor.focus),
@@ -414,6 +427,7 @@ internal fun TitelEintrag(
         restore = selection.restore && selected && m.route != "detail",
         onRestored = { selection.restore = false },
         onLongClick = onLongClick,
+        ratingBadge = { TitleCardRating(item, meta, Modifier.align(Alignment.TopEnd).padding(5.dp)) },
     ) { bildModifier ->
         Artwork(
             if (m.media == "series" && item.poster.contains("/backdrop/")) "" else item.poster,

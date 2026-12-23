@@ -8,6 +8,7 @@ import androidx.compose.runtime.*
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.cinekano.core.ContentIds
+import app.cinekano.core.SupplementalAnimeIds
 import app.cinekano.core.Models.AccountPage
 import app.cinekano.core.Models.Anime
 import app.cinekano.core.Models.CalendarEpisode
@@ -23,6 +24,8 @@ import app.cinekano.core.SeriesAccount
 import app.cinekano.core.SiteParser
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.net.UnknownHostException
@@ -254,8 +257,9 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     private fun prefs(profileId: String = activeProfileId) = ProfileStore.preferences(app, profileId)
 
-    private fun readEn(profileId: String = activeProfileId): Boolean =
-        prefs(profileId).getString("language", "en") == "en"
+    private fun loadLanguage(profileId: String) {
+        AppLanguage.select(prefs(profileId).getString("language", "en"))
+    }
 
     var phoneBrand by mutableStateOf(PhoneBrand.read(app))
         private set
@@ -265,8 +269,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         phoneBrand = brand
     }
 
-    var en by mutableStateOf(readEn())
-        private set
+    val en get() = AppLanguage.code != "de"
 
     var route by mutableStateOf("home")
         private set
@@ -318,11 +321,87 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     var query by mutableStateOf("")
     private var searchTerm by mutableStateOf("")
+    val availabilitySearchTerm get() = searchTerm
     private var searchJob: Job? = null
+    private var malSearch by mutableStateOf("" to emptyList<Anime>())
+    private var malJob: Job? = null
+    private var animeIndexJob: Job? = null
+    private var supplementalSearchJob: Job? = null
+    private var supplementalSearchTerm by mutableStateOf("")
+    private var supplementalIds by mutableStateOf<Set<Int>>(emptySet())
+    private var franchiseSearchParents by mutableStateOf<Map<Int, Anime>>(emptyMap())
+    private var comingAnime by mutableStateOf<List<Anime>>(emptyList())
+    private var comingAnimeJob: Job? = null
+    private val availabilitySlots = Semaphore(3)
+    private data class SearchAvailability(val available: Boolean?, val checkedAt: Long)
+    private val searchAvailability = mutableStateMapOf<String, SearchAvailability>()
+    private val checkingAvailability = mutableSetOf<String>()
+
     val matches by derivedStateOf {
-        if (media == "series" || searchTerm.isBlank()) catalog
-        else SiteParser.search(catalog, searchTerm)
+        val results = if (media == "anime" && selectedGenre.isBlank()) {
+            val supplemental = malSearch.second.takeIf { malSearch.first == searchTerm }.orEmpty()
+            AnimeSeasons.combine(catalog, supplemental, searchTerm)
+        } else if (media == "series" || searchTerm.isBlank()) {
+            catalog
+        } else {
+            SiteParser.search(catalog, searchTerm)
+        }
+        val linkedResults = if (media == "anime" && supplementalSearchTerm == searchTerm) {
+            results.map { item -> franchiseSearchParents[SupplementalAnimeIds.malId(item.url)] ?: item }
+                .distinctBy { ContentIds.seriesKey(it.url).ifBlank { it.url } }
+        } else results
+        if (media != "anime") linkedResults else linkedResults.filter { item ->
+            val cached = searchAvailability[ContentIds.seriesKey(item.url)]
+            when {
+                AnimeSeasons.isSeasonItem(item) -> AnimeAvailability.inComingSeason(item, comingAnime) ||
+                    supplementalSearchTerm == searchTerm && SupplementalAnimeIds.malId(item.url) in supplementalIds
+                cached?.available == false && SystemClock.elapsedRealtime() - cached.checkedAt < 15 * 60 * 1000L ->
+                    AnimeAvailability.inComingSeason(item, comingAnime)
+                else -> true
+            }
+        }
     }
+
+    suspend fun checkSearchAnime(item: Anime) {
+        if (media != "anime" || route != "search" || searchTerm.isBlank() || AnimeSeasons.isSeasonItem(item)) return
+        val root = ContentIds.rootUrl(item.url)
+        val key = ContentIds.seriesKey(root)
+        if (key.isBlank() || AnimeAvailability.inComingSeason(item, comingAnime)) return
+        val cached = searchAvailability[key]
+        if (cached != null && SystemClock.elapsedRealtime() - cached.checkedAt < 15 * 60 * 1000L) return
+        if (!checkingAvailability.add(key)) return
+        try {
+            val availability = availabilitySlots.withPermit {
+                runInterruptible(Dispatchers.IO) {
+                    AnimeAvailability.check(root, site::detail) { url ->
+                        val providers = site.episode(url).providers
+                        providers.isNotEmpty() || AnimePlaybackCatalogue.findForEpisode(listOf(item.title), url).isNotEmpty()
+                    }
+                }
+            }
+            if (searchAvailability.size >= 256) searchAvailability.keys.firstOrNull()?.let(searchAvailability::remove)
+            searchAvailability[key] = SearchAvailability(availability, SystemClock.elapsedRealtime())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // No playable offer was disproved when the catalogue could not be reached.
+        } finally {
+            checkingAvailability.remove(key)
+        }
+    }
+
+    private fun loadComingAnimeForSearch() {
+        val next = AnimeSeasons.next(AnimeSeasons.current())
+        comingAnime = AnimeSeasons.cached(next)
+        if (comingAnimeJob?.isActive == true || comingAnime.isNotEmpty()) return
+        comingAnimeJob = viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                runCatching { AnimeSeasons.load(next) }.getOrDefault(emptyList())
+            }
+            comingAnime = items
+        }
+    }
+
     var genres by mutableStateOf<List<Link>>(emptyList())
         private set
 
@@ -341,6 +420,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         savedGenres[media] = value
         shown = 48
         searchJob?.cancel()
+        malJob?.cancel()
         searchEpoch++
         searchLoading = false
         searchError = false
@@ -435,11 +515,11 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         navigate("seriesAccount")
         if (!seriesSignedIn) return
         val cinekano = app as CinekanoApp
+        val account = cinekano.seriesAccount
         mutate(block = {
-            cinekano.seriesAccount.verify().also { connected ->
-                if (!connected) cinekano.saveSeriesSession(false)
-            }
+            account.verify().also { cinekano.refreshSeriesSession(account, it) }
         }) { connected ->
+            if (cinekano.seriesAccount !== account) return@mutate
             if (seriesSignedIn != connected) {
                 seriesSignedIn = connected
                 loadHomeLists()
@@ -697,7 +777,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
 
         phoneBrand = PhoneBrand.read(app)
-        en = readEn(profileId)
+        loadLanguage(profileId)
         site.language(if (en) "en" else "de")
         preferredTrack = prefs(profileId).getString("videoLanguage", "en") ?: "en"
         videoQuality = prefs(profileId).getInt("videoHeight", 0)
@@ -767,7 +847,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     val app: Application
         get() = getApplication()
 
-    fun tr(de: String, english: String) = if (en) english else de
+    fun tr(de: String, english: String) = AppLanguage.text(de, english)
 
     private var homeListsRequest = 0L
 
@@ -834,7 +914,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             "Der Dienst ist gerade nicht erreichbar. Prüfe deine Internet- oder VPN-Verbindung.",
             "The service is currently unreachable. Check your internet or VPN connection.",
         )
-        en -> "The request could not be completed. Check your connection or sign in again."
+        en -> tr("Anfrage fehlgeschlagen.", "The request could not be completed. Check your connection or sign in again.")
         else -> e.uiMessageOr("Der Dienst ist gerade nicht erreichbar. Bitte versuche es erneut.")
     }
 
@@ -965,6 +1045,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             calendarSelectedDay = ""
         }
         navigate(if (target == "home") rootRoute else target)
+        requestTvEntry(target)
+    }
+
+    fun requestTvEntry(target: String) {
         tvEntryGeneration++
         tvEntryTarget = target
     }
@@ -1147,6 +1231,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         if (route == "detail") {
             if (isTvDevice(app) && seasonScreen == null) tvReturnFocus = true
             if (seasonScreen != null) {
+                extraSeason = null
                 seasonScreen = null
                 pendingSeason = ""
                 seasonEpoch++
@@ -1155,6 +1240,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             closeFlight?.let { it(); return true }
             if (origin == "collection" && collection != null) {
                 openCollection(collection!!)
+                return true
+            }
+            if (origin in setOf("home", "movies", "series", "shelf", "search", "discover")) {
+                finishFlight()
                 return true
             }
             navigate(if (origin == "detail") "home" else origin)
@@ -1332,10 +1421,123 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    var seasonShelf by mutableStateOf<List<Anime>?>(null)
+        private set
+
+    fun showAnimeSeason(title: String, items: List<Anime>) {
+        seasonShelf = items
+        shelfTitle = title
+        navigate("shelf")
+        if (isTvDevice(app)) requestTvEntry("shelf")
+    }
+
+    private val seasonalMatches = mutableMapOf<String, Anime>()
+    private var openedMalItem: Anime? = null
+
+    fun openSeasonalAnime(item: Anime) {
+        if (media != "anime") return
+        val parent = AnimeFranchise.cachedParent(item.url)
+        if (parent != null && parent.url != item.url) {
+            if (AnimeSeasons.isSeasonItem(parent)) openSeasonalAnime(parent) else openDetail(parent.url)
+            return
+        }
+        if (route != "detail") origin = route
+        detailListsChanged = false
+        seasonScreen = null
+        seasons = emptyList()
+        seasonEpoch++
+        pendingSeason = ""
+        detailUrl = item.url
+        openedMalItem = item
+        detail = null
+        route = "detail"
+        val cached = catalog
+        val knownSeason = AnimePlaybackCatalogue.localSeasonForMal(item.url)
+        load({
+            val cachedPool = site.cachedCatalogue() + cached
+            fun knownTitle(slug: String): Anime {
+                val url = "${SiteParser.BASE}/anime/$slug"
+                return cachedPool.firstOrNull { ContentIds.seriesKey(it.url) == url }
+                    ?: item.copy(url = url)
+            }
+            if (knownSeason != null) {
+                val match = knownTitle(knownSeason.first)
+                return@load Triple(match, match.url + "/staffel-${knownSeason.second}", true)
+            }
+            AnimePlaybackCatalogue.canonicalSlug(item.url)?.let { slug ->
+                val match = knownTitle(slug)
+                return@load Triple(match, match.url, false)
+            }
+            fun direct(match: Anime) = Triple(match, match.url, true)
+            AnimeSeasons.match(item, cachedPool)?.let { return@load direct(it) }
+
+            val suggestions = runCatching { site.suggestTitles(item.title) }
+            AnimeSeasons.match(item, suggestions.getOrDefault(emptyList()))?.let { return@load direct(it) }
+            SeasonEnglishTitle.matchAlias(item)?.takeUnless { it.equals(item.title, ignoreCase = true) }?.let { english ->
+                val localized = runCatching { site.suggestTitles(english) }.getOrDefault(emptyList())
+                AnimeSeasons.match(item, localized)?.let { return@load direct(it) }
+            }
+
+            var related = item
+            val visited = mutableSetOf(item.url)
+            for (step in 1..2) {
+                val earlier = runCatching { AnimeSeasons.televisionPrequels(related) }
+                    .getOrDefault(emptyList()).singleOrNull() ?: break
+                if (!visited.add(earlier.url)) break
+                val linked = AnimePlaybackCatalogue.localSeasonForMal(earlier.url)
+                if (linked != null) {
+                    val match = knownTitle(linked.first)
+                    return@load Triple(match, match.url + "/staffel-${linked.second}", false)
+                }
+                val previous = AnimeSeasons.match(earlier, cachedPool) ?: runCatching {
+                    AnimeSeasons.match(earlier, site.suggestTitles(earlier.title))
+                }.getOrNull()
+                if (previous != null) return@load Triple(previous, previous.url, false)
+                related = earlier
+            }
+
+            val catalogue = if (cachedPool.isEmpty()) runCatching { site.catalog(false) } else Result.success(cachedPool)
+            val pool = catalogue.getOrDefault(emptyList())
+            val match = AnimeSeasons.match(item, pool)
+            if (match != null) direct(match)
+            else if (runCatching { AnimePlaybackCatalogue.supplementalDetail(item) }.getOrNull() != null) null
+            else if (catalogue.isFailure && suggestions.isFailure && pool.isEmpty()) {
+                throw (suggestions.exceptionOrNull() ?: IOException("Catalogue unavailable"))
+            } else null
+        }) { result ->
+            if (result != null) {
+                val (match, target, sameEntry) = result
+                var migrated = false
+                for (follow in if (sameEntry) listOf(false, true) else emptyList()) {
+                    val library = Library(app, localScopeFor(media), follow)
+                    if (library.contains(item.url)) {
+                        library.set(match, true)
+                        if (library.contains(match.url)) {
+                            library.set(item, false)
+                            migrated = true
+                        }
+                    }
+                }
+                if (migrated) loadHomeLists()
+                if (sameEntry && knownSeason == null) AnimePlaybackCatalogue.bindSeason(match.url, item.url, item.title)
+                if (sameEntry) {
+                    seasonalMatches[ContentIds.seriesKey(match.url)] = match.copy(
+                        aliases = listOf(match.aliases, item.title, item.aliases).joinToString("|"))
+                }
+                openDetail(target)
+            } else {
+                detail = AnimePlaybackCatalogue.cachedSupplementalDetail(item) ?: Detail(item, emptyList(), emptyList())
+                route = "detail"
+                loadMembership(item)
+            }
+        }
+    }
+
     var shelfIndex by mutableIntStateOf(0)
     var shelfTitle by mutableStateOf("")
 
     fun showShelf(index: Int, title: String) {
+        seasonShelf = null
         shelfIndex = index
         shelfTitle = title
         navigate("shelf")
@@ -1375,8 +1577,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 }
                 if (request == homeListsRequest && profile == activeProfileId && sourceId == media &&
                     accountSignedInFor(sourceId) && realm == accountSnapshot()) {
-                    homeWatchlist = watchlist
-                    homeSubscriptions = subscribed
+                    homeWatchlist = watchlist + Library(app, localScope).all().filter(AnimeSeasons::isSeasonItem)
+                    homeSubscriptions = subscribed + Library(app, localScope, true).all().filter(AnimeSeasons::isSeasonItem)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -1440,6 +1642,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         query = value
         shown = 48
         searchJob?.cancel()
+        malJob?.cancel()
+        supplementalSearchJob?.cancel()
         searchEpoch++
         if (media == "movies") {
             searchTerm = value
@@ -1450,19 +1654,109 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             searchTerm = value
             if (media == "series" || (media == "anime" && selectedGenre.isNotBlank())) {
                 searchRemote(false)
+            } else if (media == "anime") {
+                loadMalCatalogue()
             }
         }
     }
 
+    private fun loadMalCatalogue() {
+        malJob?.cancel()
+        val term = searchTerm
+        malJob = viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                if (term.isBlank()) {
+                    val current = AnimeSeasons.current()
+                    listOf(current, AnimeSeasons.next(current)).flatMap { season ->
+                        runCatching { AnimeSeasons.load(season) }.getOrElse { AnimeSeasons.cached(season) }
+                    }
+                } else {
+                    runCatching { AnimeSeasons.search(term) }.getOrDefault(emptyList())
+                }
+            }
+            if (media == "anime" && route == "search" && selectedGenre.isBlank() && searchTerm == term) {
+                malSearch = term to items
+                checkSupplementalSearch()
+            }
+        }
+    }
+
+    private fun checkSupplementalSearch() {
+        supplementalSearchJob?.cancel()
+        val term = searchTerm
+        if (media != "anime" || route != "search" || selectedGenre.isNotBlank() ||
+            term.trim().length < 3 || malSearch.first != term) return
+        val items = AnimeSeasons.combine(catalog, malSearch.second, term).filter(AnimeSeasons::isSeasonItem)
+        supplementalSearchTerm = term
+        supplementalIds = emptySet()
+        franchiseSearchParents = emptyMap()
+        val primary = catalog
+        supplementalSearchJob = viewModelScope.launch {
+            val slots = Semaphore(2)
+            items.map { item ->
+                async {
+                    val id = SupplementalAnimeIds.malId(item.url) ?: return@async
+                    val result = slots.withPermit {
+                        try {
+                            SeasonEnglishTitle.displayTitle(item)
+                            runInterruptible(Dispatchers.IO) {
+                                val canonical = AnimeSeasons.match(item, primary)
+                                if (canonical != null) return@runInterruptible canonical
+                                val parent = runCatching { AnimeFranchise.parent(item) }.getOrNull()
+                                val linked = parent?.let { original ->
+                                    val slug = AnimePlaybackCatalogue.canonicalSlug(original.url)
+                                    primary.firstOrNull { candidate ->
+                                        slug != null && ContentIds.seriesKey(candidate.url).substringAfterLast('/') == slug
+                                    } ?: AnimeSeasons.match(original, primary)
+                                }
+                                if (linked != null) {
+                                    AnimeFranchise.rememberParent(item, linked)
+                                    return@runInterruptible linked
+                                }
+                                if (AnimePlaybackCatalogue.supplementalDetail(item) == null) return@runInterruptible null
+                                if (parent != null) AnimeFranchise.rememberParent(item, parent)
+                                parent ?: item
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            null
+                        }
+                    }
+                    if (result != null && media == "anime" && route == "search" && searchTerm == term &&
+                        selectedGenre.isBlank()) {
+                        supplementalIds = supplementalIds + id + listOfNotNull(SupplementalAnimeIds.malId(result.url))
+                        if (result.url != item.url) {
+                            franchiseSearchParents = franchiseSearchParents + (id to result)
+                        }
+                    }
+                }
+            }.awaitAll()
+        }
+    }
+
     private fun loadCatalog(force: Boolean) {
+        if (media == "anime") loadComingAnimeForSearch()
         if (media == "movies") {
             loadMovieIndex(force)
             return
         }
         if (media == "anime" && selectedGenre.isBlank()) {
             catalogNext = ""
-            load({ site.catalog(force) }) { catalog = it }
+            animeIndexJob?.cancel()
+            searchLoading = true
+            searchError = false
+            animeIndexJob = viewModelScope.launch {
+                val result = withContext(Dispatchers.IO) { runCatching { site.catalog(force) } }
+                if (media == "anime" && route == "search" && selectedGenre.isBlank()) {
+                    result.onSuccess { catalog = it }.onFailure { searchError = catalog.isEmpty() }
+                    searchLoading = false
+                    checkSupplementalSearch()
+                }
+            }
+            loadMalCatalogue()
         } else {
+            animeIndexJob?.cancel()
             searchRemote(false)
         }
     }
@@ -1664,10 +1958,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                         site.accountList("subscribed", "", null).items
                 }
             }) { (watchlist, followed) ->
-                libraryItems = watchlist
-                followedItems = followed
-                homeWatchlist = watchlist
-                homeSubscriptions = followed
+                libraryItems = watchlist + localWatchlistItems.filter(AnimeSeasons::isSeasonItem)
+                followedItems = followed + localFollowedItems.filter(AnimeSeasons::isSeasonItem)
+                homeWatchlist = libraryItems
+                homeSubscriptions = followedItems
             }
         } else {
             libraryItems = localWatchlistItems
@@ -1813,6 +2107,18 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             .trim()
 
     fun openDetail(requested: String) {
+        if (media == "anime" && requested.startsWith("https://myanimelist.net/anime/")) {
+            val parent = AnimeFranchise.cachedParent(requested)
+            if (parent != null && parent.url != requested) {
+                if (AnimeSeasons.isSeasonItem(parent)) openSeasonalAnime(parent) else openDetail(parent.url)
+                return
+            }
+            val local = localScopeFor(media)
+            val item = (listOfNotNull(openedMalItem) + seasonShelf.orEmpty() + malSearch.second + franchiseSearchParents.values + Library(app, local).all() + Library(app, local, true).all())
+                .firstOrNull { it.url == requested }
+            if (item != null) openSeasonalAnime(item)
+            return
+        }
         if (requested.isBlank() || source.url(requested).isBlank()) return
         if (route != "detail") {
             origin = route
@@ -1826,6 +2132,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         pendingSeason = ""
         val selected = source
         val playbackNamespace = playbackScope(media)
+        val routeFromSeason = detailUrl.startsWith("https://myanimelist.net/anime/")
         val movie = media == "movies"
         load({
             val root = ContentIds.rootUrl(selected.url(requested))
@@ -1841,10 +2148,15 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             } catch (error: IOException) {
                 if (target == root) throw error
                 val fallback = selected.detail(root)
-                target = fallback.seasons.firstOrNull()?.url ?: root
+                target = fallback.seasons.firstOrNull { !it.url.endsWith("/staffel-0") }?.url ?: root
                 fallback
             }
-            target to result
+            // A standalone upcoming season can omit navigation to the released seasons.
+            val complete = if (!movie && routeFromSeason && target != root && result.seasons.size <= 1) {
+                val earlier = runCatching { selected.detail(root).seasons }.getOrDefault(emptyList())
+                result.copy(seasons = (earlier + result.seasons).distinctBy { it.url })
+            } else result
+            target to complete
         }) { (url, data) ->
             applyDetail(url, data)
             loadMembership(data.anime)
@@ -1853,7 +2165,21 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
 
     private fun applyDetail(url: String, data: Detail) {
         detailUrl = url
-        detail = data
+        val catalogEntry = if (media == "anime") seasonalMatches[ContentIds.seriesKey(data.anime.url)] ?: (if (origin == "search") matches else catalog).firstOrNull {
+            ContentIds.seriesKey(it.url) == ContentIds.seriesKey(data.anime.url)
+        } else null
+        detail = if (catalogEntry != null) {
+            val names = listOf(data.anime.aliases, catalogEntry.title, catalogEntry.aliases)
+                .filter(String::isNotBlank).distinct()
+            data.copy(anime = data.anime.copy(
+                aliases = names.joinToString("|"),
+                poster = data.anime.poster.ifBlank { catalogEntry.poster },
+                description = data.anime.description.ifBlank { catalogEntry.description },
+                listedYear = data.anime.listedYear.takeIf { it > 0 } ?: catalogEntry.listedYear,
+                listedEpisodes = data.anime.listedEpisodes.takeIf { it > 0 } ?: catalogEntry.listedEpisodes,
+                listedRating = data.anime.listedRating.ifBlank { catalogEntry.listedRating },
+            ))
+        } else data
         detailCache[url] = data
         PlaybackStore(app, playbackScope(media)).selectSeason(data.anime.url, url)
         seasons =
@@ -1874,8 +2200,42 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var seasonScreen by mutableStateOf<Link?>(null)
         private set
 
+    val episodeSummaries = mutableStateMapOf<String, String>()
+
+    suspend fun loadEpisodeSummary(url: String) {
+        if (url.isBlank() || episodeSummaries.containsKey(url)) return
+        val selected = source
+        if (selected.url(url).isBlank()) {
+            episodeSummaries[url] = ""
+            return
+        }
+        val synopsis = try {
+            withContext(Dispatchers.IO) { selected.episode(url).description }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
+        }
+        if (episodeSummaries.size >= 200) episodeSummaries.keys.firstOrNull()?.let(episodeSummaries::remove)
+        episodeSummaries[url] = synopsis
+    }
+
+    var extraSeason by mutableStateOf<List<AnimeFranchise.Edition>?>(null)
+        private set
+
+    fun openExtras(
+        entries: List<AnimeFranchise.Edition>,
+        heading: String = tr("Filme, Specials und Bonusfolgen", "Movies, specials and bonus episodes"),
+    ) {
+        if (route != "detail" || entries.isEmpty()) return
+        pendingSeason = ""
+        extraSeason = entries
+        seasonScreen = Link(heading, "extras")
+    }
+
     fun openSeason(season: Link) {
         if (route != "detail" || seasons.none { it.url == season.url }) return
+        extraSeason = null
         seasonScreen = season
         switchSeason(season.url)
     }
@@ -1923,6 +2283,11 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun loadMembership(anime: Anime) {
+        if (AnimeSeasons.isSeasonItem(anime)) {
+            watchlisted = Library(app, localScopeFor(media)).contains(anime.url)
+            following = Library(app, localScopeFor(media), true).contains(anime.url)
+            return
+        }
         watchlisted = Library(app, scope).contains(anime.url)
         following = Library(app, scope, true).contains(anime.url)
         if (!accountActive) return
@@ -1940,7 +2305,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         if (follow && media == "movies") return
         val anime = detail?.anime ?: return
         detailListsChanged = true
-        if (accountActive) {
+        if (accountActive && !AnimeSeasons.isSeasonItem(anime)) {
             val inboxRealm = notificationScope()
             val catalog = media
             mutate(block = {
@@ -1962,7 +2327,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             if (follow) {
                 following = local.contains(anime.url)
                 SubscriptionFeed(app, notificationScope()).reset(anime.url)
-                if (media == "anime" || media == "series") checkFeed(true)
+                if (!AnimeSeasons.isSeasonItem(anime) && (media == "anime" || media == "series")) checkFeed(true)
             } else {
                 watchlisted = local.contains(anime.url)
             }
@@ -2023,8 +2388,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun changeLanguage(index: Int) {
-        en = index == 1
-        prefs().edit().putString("language", if (en) "en" else "de").apply()
+        AppLanguage.select(AppLanguage.codes.getOrNull(index) ?: return)
+        prefs().edit().putString("language", AppLanguage.code).apply()
         site.language(if (en) "en" else "de")
         catalog = emptyList()
         home = null

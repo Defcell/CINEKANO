@@ -57,37 +57,6 @@ internal class CatalogHttp(
 
     private val retryAfter = mutableMapOf<String, Long>()
 
-    fun acceptBrowserSession(from: String, header: String?) {
-        if (header == null || header.length > 16384 || header.contains('\r') || header.contains('\n')) return
-        val accepted = config.url(from)
-        if (accepted.isBlank()) return
-        val uri = URI.create(accepted).resolve("/")
-        synchronized(cookies) {
-            for (pair in header.split(';')) {
-                val split = pair.indexOf('=')
-                if (split < 1) continue
-                try {
-                    val cookie = HttpCookie(
-                        pair.substring(0, split).trim(),
-                        pair.substring(split + 1).trim()
-                    ).apply {
-                        domain = uri.host
-                        path = "/"
-                        secure = true
-                        isHttpOnly = true
-                        version = 0
-                    }
-                    cookies.cookieStore.get(uri).toList()
-                        .filter { it.name == cookie.name }
-                        .forEach { cookies.cookieStore.remove(uri, it) }
-                    cookies.cookieStore.add(uri, cookie)
-                } catch (_: IllegalArgumentException) {
-                }
-            }
-        }
-        origin = uri.toString()
-    }
-
     @Throws(IOException::class)
     private fun fetch(candidate: String, initialized: Boolean): HttpTransport.Response {
         var current = url(candidate)

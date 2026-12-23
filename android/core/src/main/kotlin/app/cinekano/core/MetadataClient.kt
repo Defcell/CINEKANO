@@ -28,7 +28,8 @@ class MetadataClient(
         val runtimeMinutes: Int = 0,
         val tmdbId: String = "",
         val watchmodeId: String = "",
-        val sources: List<String> = emptyList()
+        val sources: List<String> = emptyList(),
+        val episodeTotal: Int = 0
     )
 
     @Throws(IOException::class)

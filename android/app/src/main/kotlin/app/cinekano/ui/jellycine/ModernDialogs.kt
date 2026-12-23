@@ -47,6 +47,7 @@ internal fun CinekanoDialogShell(
     headerAction: (@Composable () -> Unit)? = null,
     onDismiss: () -> Unit,
     buttons: (@Composable RowScope.() -> Unit)? = null,
+    wideOnTv: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tv = tvUi
@@ -55,7 +56,7 @@ internal fun CinekanoDialogShell(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier.widthIn(max = if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f)
+            modifier = Modifier.widthIn(max = if (tv && wideOnTv) 760.dp else if (tv) 370.dp else 440.dp).fillMaxWidth(if (tv) .95f else .92f)
                 // A dialog opened by a long press must not take the rest of that press as a confirmation.
                 .onPreviewKeyEvent { tv && TvHeldConfirmKey.consume(it) },
             shape = RoundedCornerShape(24.dp),
@@ -129,9 +130,18 @@ internal fun RowScope.ModernDialogPrimaryButton(
     label: String,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    focusOnOpen: Boolean = false,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val focusFirst = tvUi && focusOnOpen
+    val initialFocus = remember { FocusRequester() }
+    if (focusFirst && enabled) {
+        LaunchedEffect(Unit) {
+            withFrameNanos { }
+            runCatching { initialFocus.requestFocus() }
+        }
+    }
     Button(
         onClick = onClick,
         enabled = enabled,
@@ -144,7 +154,7 @@ internal fun RowScope.ModernDialogPrimaryButton(
                 disabledContentColor = Color.White.copy(alpha = 0.35f),
             ),
         contentPadding = PaddingValues(horizontal = if (tvUi) 16.dp else 10.dp, vertical = 12.dp),
-        modifier = modifier.weight(1f).heightIn(min = 48.dp).tvFocus(shape),
+        modifier = modifier.then(if (focusFirst && enabled) Modifier.focusRequester(initialFocus) else Modifier).weight(1f).heightIn(min = 48.dp).tvFocus(shape),
     ) {
         Text(
             text = label,
@@ -293,12 +303,12 @@ private fun ModernChoicesDialog(
     val tv = tvUi
     val initialFocus = remember { FocusRequester() }
     val initialIndex = dialog.selected.coerceIn(0, dialog.labels.lastIndex.coerceAtLeast(0))
-    val brandLabels = remember(m.en) { PhoneBrand.entries.map { it.label(m.en) } }
+    val brandLabels = remember(AppLanguage.code) { PhoneBrand.entries.map { it.label(m.en) } }
     val isBrandChoices = dialog.labels == brandLabels
     val headerIcon =
         when {
             isBrandChoices -> Icons.Rounded.Palette
-            dialog.title.contains("Sprache", ignoreCase = true) ||
+            dialog.labels == AppLanguage.names || dialog.title.contains("Sprache", ignoreCase = true) ||
                 dialog.title.contains("language", ignoreCase = true) -> Icons.Rounded.Translate
             else -> Icons.Rounded.Tune
         }

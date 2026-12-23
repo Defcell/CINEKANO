@@ -28,11 +28,11 @@ internal object Languages {
     fun label(key: String, fallback: String, en: Boolean): String = when (key) {
         "de" -> "🇩🇪 Dub"
         "en" -> "🇬🇧 Dub"
-        "und" -> if (en) "Audio unknown" else "Tonspur unbekannt"
+        "und" -> AppLanguage.text("Tonspur unbekannt", "Audio unknown")
         "ja" -> "🇯🇵 Original"
         "ja+de" -> "🇩🇪 Sub"
         "ja+en" -> "🇬🇧 Sub"
-        in flags -> "${flags[key]} ${Locale.forLanguageTag(key).getDisplayLanguage(if (en) Locale.ENGLISH else Locale.GERMAN)}"
+        in flags -> "${flags[key]} ${Locale.forLanguageTag(key).getDisplayLanguage(AppLanguage.locale)}"
         else ->
             formatCalendarLanguage(fallback, en, defaultJapaneseOrigin = true)?.text
                 ?.ifBlank { fallback.replace("🌐", "").trim() }
@@ -71,7 +71,7 @@ internal object Languages {
             key == "ja" || token.contains("original", ignoreCase = true) -> "Original"
             else -> "Dub"
         }
-        val language = Locale.forLanguageTag(code).getDisplayLanguage(if (en) Locale.ENGLISH else Locale.GERMAN)
+        val language = Locale.forLanguageTag(code).getDisplayLanguage(AppLanguage.locale)
         return CalendarBadge("$flag $mode", "$language $mode", key)
     }
 
@@ -341,7 +341,7 @@ internal object Languages {
                     else -> ""
                 }
             }
-        val description = if (en) "$sanitized $modeLabel" else "$sanitized $modeLabel"
+        val description = AppLanguage.text("$sanitized $modeLabel", "$sanitized $modeLabel")
         return CalendarBadge(
             text = displayText,
             description = description.trim(),

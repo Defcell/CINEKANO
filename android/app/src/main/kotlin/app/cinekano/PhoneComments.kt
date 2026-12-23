@@ -40,7 +40,7 @@ internal fun CommentSection(
     en: Boolean,
     login: () -> Unit,
 ) {
-    fun tr(de: String, english: String) = if (en) english else de
+    fun tr(de: String, english: String) = AppLanguage.text(de, english)
 
     val scope = rememberCoroutineScope()
     var comments by remember(seriesId, episodeId) { mutableStateOf<List<Comment>>(emptyList()) }

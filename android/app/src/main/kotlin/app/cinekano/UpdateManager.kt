@@ -371,7 +371,7 @@ internal class UpdateManager(private val activity: Activity) {
     @Composable
     fun DialogContent(en: Boolean) {
         val state = uiState ?: return
-        fun tr(de: String, english: String) = if (en) english else de
+        fun tr(de: String, english: String) = AppLanguage.text(de, english)
 
         when (state) {
             UpdateDialogState.Checking -> {
@@ -409,7 +409,7 @@ internal class UpdateManager(private val activity: Activity) {
                     subtitle = tr("Version ${BuildConfig.VERSION_NAME}", "Version ${BuildConfig.VERSION_NAME}"),
                     icon = Icons.Rounded.SystemUpdate,
                     onDismiss = ::dismissUi,
-                    buttons = { ModernDialogPrimaryButton("OK", onClick = ::dismissUi) },
+                    buttons = { ModernDialogPrimaryButton("OK", focusOnOpen = true, onClick = ::dismissUi) },
                 ) {
                     Text(
                         text =
@@ -434,7 +434,7 @@ internal class UpdateManager(private val activity: Activity) {
                         ModernDialogSecondaryButton(tr("Erneut prüfen", "Check again")) {
                             check(true)
                         }
-                        ModernDialogPrimaryButton("OK", onClick = ::dismissUi)
+                        ModernDialogPrimaryButton("OK", focusOnOpen = true, onClick = ::dismissUi)
                     },
                 ) {
                     Surface(
@@ -531,7 +531,7 @@ internal class UpdateManager(private val activity: Activity) {
                     onDismiss = ::dismissUi,
                     buttons = {
                         ModernDialogSecondaryButton(tr("Schließen", "Close"), onClick = ::dismissUi)
-                        ModernDialogPrimaryButton(tr("Erneut versuchen", "Try again")) {
+                        ModernDialogPrimaryButton(tr("Erneut versuchen", "Try again"), focusOnOpen = true) {
                             uiState = null
                             check(true)
                         }
@@ -539,8 +539,8 @@ internal class UpdateManager(private val activity: Activity) {
                 ) {
                     Text(
                         text =
-                            if (en && !state.duringDownload) "Could not check for updates right now."
-                            else if (en) "The update could not be downloaded or installed. Please try again."
+                            if (en && !state.duringDownload) tr("Prüfung fehlgeschlagen", "Check failed")
+                            else if (en) tr("Update nicht installiert", "Update not installed")
                             else state.message,
                         color = Color.White.copy(alpha = 0.88f),
                         fontSize = 14.sp,
@@ -558,7 +558,7 @@ internal class UpdateManager(private val activity: Activity) {
                     buttons = {
                         ModernDialogSecondaryButton(tr("Später", "Later"), onClick = ::dismissUi)
                         if (!state.openSettingsFailed) {
-                            ModernDialogPrimaryButton(tr("Einstellungen öffnen", "Open settings")) {
+                            ModernDialogPrimaryButton(tr("Einstellungen öffnen", "Open settings"), focusOnOpen = true) {
                                 openInstallSettings()
                             }
                         }

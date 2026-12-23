@@ -237,7 +237,7 @@ internal fun AniWorldAccount(m: PhoneModel, series: Boolean = false) {
                 }
             }
             Tile(
-                "Watchlist",
+                AppLanguage.text("Watchlist", "Watchlist"),
                 m.tr("Deine gespeicherten Titel", "Your saved titles"),
                 "library",
                 modifier = Modifier.testTag(if (series) "series_watchlist_button" else "aniworld_watchlist_button"),
@@ -394,12 +394,12 @@ private fun SettingsContent(m: PhoneModel, updates: () -> Unit) {
             }
         }
     }
-    Tile(m.tr("Sprache", "Language"), if (m.en) "English" else "Deutsch", "account") {
+    Tile(m.tr("App-Sprache", "App language"), AppLanguage.names[AppLanguage.index], "account") {
         m.dialog =
             PhoneDialog.Choices(
                 m.tr("App-Sprache", "App language"),
-                listOf("Deutsch", "English"),
-                if (m.en) 1 else 0,
+                AppLanguage.names,
+                AppLanguage.index,
                 m::changeLanguage,
             )
     }

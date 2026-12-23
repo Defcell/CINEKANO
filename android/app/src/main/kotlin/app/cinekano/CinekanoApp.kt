@@ -23,6 +23,11 @@ class CinekanoApp : Application() {
         seriesSessions.save(activeProfileId, seriesAccount.exportSession())
     }
 
+    @Synchronized
+    internal fun refreshSeriesSession(account: SeriesAccount, connected: Boolean) {
+        if (seriesAccount === account) saveSeriesSession(connected)
+    }
+
     private lateinit var sessions: SessionStore
     private var gateway: CatalogGateway? = null
     private var gatewaySite: SiteClient? = null
@@ -84,6 +89,7 @@ class CinekanoApp : Application() {
         sessions = SessionStore(this)
         seriesSessions = SessionStore(this, "series")
         switchProfile(ProfileStore.activeId(this))
+        AppLanguage.init(this)
         site.onSessionChanged {
             currentScope = site.accountScope()
             val id = activeProfileId

@@ -190,6 +190,9 @@ internal fun CinekanoPhone(
                                             val titleHeader = isTv && route == "detail" &&
                                                 !m.busy && m.failure == null && m.detail != null
                                             val listState = LocalDetailList.current ?: rememberLazyListState()
+                                            LaunchedEffect(route, m.tvEntryGeneration) {
+                                                if (isTv && route == "shelf" && m.tvEntryTarget == "shelf") listState.scrollToItem(0)
+                                            }
                                             if (titleHeader) {
                                                 LaunchedEffect(m.detail?.anime?.url) {
                                                     if (listState.firstVisibleItemIndex != 0) listState.scrollToItem(0)
@@ -199,7 +202,7 @@ internal fun CinekanoPhone(
                                                 }
                                             }
                                             val tvBack: @Composable () -> Unit = {
-                                                if (!titleHeader) {
+                                                if (!titleHeader && (route != "shelf" || m.seasonShelf.isNullOrEmpty())) {
                                                     LaunchedEffect(backFocus) {
                                                         withFrameNanos { }
                                                         backFocus.requestFocus()
@@ -266,7 +269,7 @@ internal fun CinekanoPhone(
                                                             "shelf" -> {
                                                                 heading(m.shelfTitle)
                                                                 TitelRaster(
-                                                                    m.home
+                                                                    m.seasonShelf?.let(SeasonEnglishTitle::uniqueSeries) ?: m.home
                                                                         ?.shelves
                                                                         ?.getOrNull(m.shelfIndex)
                                                                         ?.items

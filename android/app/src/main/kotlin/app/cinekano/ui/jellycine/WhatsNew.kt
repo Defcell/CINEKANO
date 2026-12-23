@@ -18,7 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 48
+    private const val release = 49
+    private const val edition = 2
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
@@ -28,14 +29,15 @@ internal object ReleaseNews {
         val prefs = context.getSharedPreferences("release-news", Context.MODE_PRIVATE)
         val info = context.packageManager.getPackageInfo(context.packageName, 0)
         val build = BuildConfig.VERSION_CODE
-        val show = pending(build, prefs.getInt("seen", 0), info.firstInstallTime, info.lastUpdateTime)
+        val show = pending(build, prefs.getInt("seen", 0), info.firstInstallTime, info.lastUpdateTime) ||
+            (build == release && prefs.getInt("edition", 0) < edition && info.lastUpdateTime > info.firstInstallTime)
         if (!show) markSeen(context)
         return show
     }
 
     fun markSeen(context: Context) {
         context.getSharedPreferences("release-news", Context.MODE_PRIVATE)
-            .edit().putInt("seen", BuildConfig.VERSION_CODE).apply()
+            .edit().putInt("seen", BuildConfig.VERSION_CODE).putInt("edition", edition).apply()
     }
 }
 
@@ -61,7 +63,7 @@ private fun ReleaseDialog(m: PhoneModel, fromSettings: Boolean, important: Boole
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
     CinekanoDialogShell(
-        title = if (important) "Important" else m.tr("Was ist neu?", "What’s new?"),
+        title = if (important) m.tr("Wichtig", "Important") else m.tr("Was ist neu?", "What’s new?"),
         subtitle = "CINEKANO " + BuildConfig.VERSION_NAME +
             if (tv) m.tr("  ·  ↑ ↓ zum Scrollen", "  ·  ↑ ↓ to scroll") else "",
         onDismiss = dismiss,
@@ -103,102 +105,47 @@ private fun ReleaseDialog(m: PhoneModel, fromSettings: Boolean, important: Boole
                 return@Column
             }
             NewsSection(
-                m.tr("Wiedergabe", "Playback"),
-                if (tv) m.tr("Bei unterstützten Anime kannst du Intro und Outro mit der Fernbedienung überspringen.",
-                    "Use your remote to skip intros and outros in supported anime.")
-                else m.tr("Bei unterstützten Anime kannst du Intro und Outro überspringen.",
-                    "Skip intros and outros in supported anime."),
-                if (tv) m.tr("Auch bei Serien kannst du Intro und Outro mit der Fernbedienung überspringen, wenn Zeitmarken verfügbar sind.",
-                    "Use your remote to skip intros and outros in TV series when timestamps are available.")
-                else m.tr("Auch bei Serien kannst du Intro und Outro mit einem Tipp überspringen, wenn Zeitmarken verfügbar sind.",
-                    "Tap to skip intros and outros in TV series when timestamps are available."),
-                if (tv) m.tr("Die neuen, eckigeren Sprungtasten im Player zeigen den Fokus der Fernbedienung farblich an.",
-                    "The redesigned skip buttons use colour to show which button has remote focus.")
-                else m.tr("Ein Tipp überspringt Intro oder Outro direkt. Die rahmenlose Taste passt sich dem kleinen Player und dem Vollbild an.",
-                    "Tap once to skip the intro or outro. The borderless button adapts to both the compact player and full screen."),
-                m.tr("Im Vollbild kannst du zwischen Original, Zoom und Strecken wählen. Die App merkt sich dein Bildformat.",
-                    "Choose Original, Zoom or Stretch in full screen. The app remembers your preference."),
-                m.tr("Ein neues Symbol kennzeichnet die Videoqualität.",
-                    "A new icon identifies the video quality settings."),
-                m.tr("Die Wiedergabe wurde bei Verbindungsproblemen verbessert.",
-                    "Playback handles connection problems more reliably."),
-                if (tv) m.tr("Das überarbeitete Bestätigungsfenster lässt sich mit der Fernbedienung bedienen.",
-                    "Use your remote to navigate the redesigned verification window.")
-                else m.tr("Das überarbeitete Bestätigungsfenster übernimmt das Design der App.",
-                    "The redesigned verification window matches the app’s appearance."),
+                m.tr("Neue Sprachen für Untertitel verfügbar", "New subtitle languages available"),
+                m.tr("Zusätzliche Untertitel können etwas Ladezeit brauchen. Welche Sprachen verfügbar sind, hängt vom Titel und von der Folge ab.",
+                    "Additional subtitles may take a little time to load. Available languages vary by title and episode."),
+                m.tr("Wähle Synchronfassungen und Untertitel im Sprachdialog. Gespeicherte Sprachflaggen stehen beim erneuten Öffnen der Titelseite bereit.",
+                    "Choose dubbed audio and subtitles in the language dialog. Saved language flags are shown when you reopen a title page."),
             )
             NewsSection(
-                m.tr("Katalog und Sprachen", "Catalogue and languages"),
-                m.tr("Bei Anime, Filmen und Serien kannst du verfügbare Tonspuren direkt im Player wechseln. Wenn bekannt, siehst du auch die Kanalzahl.",
-                    "Switch available audio tracks in the player for anime, movies and series. Channel information appears when available."),
-                m.tr("Separate Untertitel kannst du über das Untertitelsymbol auswählen oder ausschalten.",
-                    "Use the subtitle icon to select or turn off separate subtitles."),
-                m.tr("Auf Filmseiten zeigen Länderflaggen die verfügbaren Synchronsprachen.",
-                    "Flags on movie pages show the available dubbed languages."),
-                m.tr("Die verbesserte Filmsuche lädt beim Scrollen weitere Filme nach.",
-                    "The improved movie search loads more titles as you scroll."),
-                m.tr("Die Filmsuche versucht es bei kurzen Ausfällen erneut und lädt auch nach Seiten mit doppelten Treffern weiter.",
-                    "Movie search retries temporary failures and keeps loading past pages of duplicate results."),
-                m.tr("Highlights zeigen wieder verfügbare Titellogos. Für große Bilder bevorzugt die App höhere Auflösungen.",
-                    "Highlights show available title logos again. Large images use higher resolutions when available."),
-                m.tr("Bei Serverausfällen wechselt die App für Anime und Serien automatisch auf einen Ersatzserver.",
-                    "If a server goes offline, the app automatically switches to a backup for anime and series."),
+                m.tr("Katalog und Titelseiten", "Catalogue and title pages"),
+                m.tr("Staffeln, Filme, Specials und Bonusfolgen stehen auf einer gemeinsamen Anime-Titelseite. Die Suche blendet doppelte Titel aus.",
+                    "Seasons, movies, specials and bonus episodes share one anime title page. Search hides duplicate titles."),
+                m.tr("Aktuelle und kommende Anime-Saisons haben anklickbare Titelseiten. Watchlist und Abo sind auch vor der ersten Folge verfügbar.",
+                    "Current and upcoming anime seasons have browsable title pages. Watchlists and follows are available before the first episode."),
+                m.tr("Titelkarten zeigen Bewertungen in der App-Farbe und Folgenzahlen. Fehlende Folgenzahlen werden aus den verfügbaren Staffeln ermittelt.",
+                    "Title cards show ratings in the app theme and episode totals. Missing totals are counted from available seasons."),
             )
             NewsSection(
-                m.tr("Fortschritt und Folgen", "Progress and episodes"),
-                m.tr("Nach 90 Sekunden Wiedergabe markiert die App eine Folge als angesehen und hebt sie farblich hervor.",
-                    "After 90 seconds of playback, the app marks an episode as watched and highlights it."),
-                if (tv) m.tr("Halte OK gedrückt, um eine Folge als angesehen oder nicht angesehen zu markieren.",
-                    "Hold OK to mark an episode as watched or unwatched.")
-                else m.tr("Halte eine Folge gedrückt, um sie als angesehen oder nicht angesehen zu markieren.",
-                    "Touch and hold an episode to mark it as watched or unwatched."),
-                m.tr("Vollständig angesehene Filme, Serien und Anime erhalten einen Hinweis auf der Titelseite.",
-                    "A badge on the title page shows when you’ve finished a movie, series or anime."),
+                m.tr("Darstellung und Einstellungen", "Appearance and settings"),
+                m.tr("Neue Farbschemata und vier zusätzliche App-Sprachen. Beschreibungen folgen der gewählten App-Sprache, soweit eine Übersetzung verfügbar ist.",
+                    "New colour themes and four additional app languages. Descriptions follow your app language when a translation is available."),
+                m.tr("Geladene Poster werden wiederverwendet. Weiterschauen zeigt keine Bewertungsabzeichen.",
+                    "Loaded posters are reused. Continue watching hides rating badges."),
+                m.tr("Die Serien-Anmeldung bleibt beim erneuten Öffnen der App erhalten, solange die Sitzung gültig ist.",
+                    "Your series sign-in is restored when you reopen the app while the session is valid."),
             )
-            NewsSection(
-                m.tr("Benachrichtigungen", "Notifications"),
-                m.tr("Die Glocke zeigt neue Folgen aus deinen lokalen Abos und verbundenen Konten gemeinsam an.",
-                    "The bell shows new episodes from your local subscriptions and connected accounts in one place."),
-                m.tr("Auch wenn du einen Titel mehrfach abonniert hast, erhältst du pro Folge nur eine Meldung.",
-                    "You get one notification per episode, even if you follow the same title in more than one place."),
-            )
-            if (tv) NewsSection(
-                m.tr("TV-Oberfläche und Bedienung", "TV interface and controls"),
-                m.tr("Im Bestätigungsfenster bewegst du den Zeiger mit den Pfeiltasten und klickst mit OK. Halte ↑ oder ↓ am Rand zum Scrollen. Nach der Bestätigung führt ↓ am Seitenende zu Fertig.",
-                    "Use the D-pad to move the pointer and OK to click in the verification window. Hold ↑ or ↓ at the edge to scroll. Once verified, press ↓ at the bottom to reach Done."),
-                m.tr("In der überarbeiteten Player-Kopfleiste kannst du Autoplay für die nächste Folge ein- oder ausschalten.",
-                    "Turn autoplay for the next episode on or off in the redesigned player toolbar."),
-                m.tr("Mit den Pfeiltasten links und rechts spulst du zehn Sekunden zurück oder vor, auch bei ausgeblendeter Steuerung.",
-                    "Press left or right to skip back or forward ten seconds, even when the controls are hidden."),
-                m.tr("Die Bereichsauswahl steht neben dem Logo. Die Kopfzeile scrollt mit den Highlights.",
-                    "The category selector sits beside the logo. The header scrolls with the highlights."),
-                m.tr("Die Navigation und die Fokusführung mit der Fernbedienung wurden verbessert.",
-                    "Improved remote navigation and focus handling."),
-                m.tr("Beim Entfernen eines zuletzt gesehenen Titels bleibt die Bestätigung nach dem Loslassen der OK-Taste geöffnet.",
-                    "When removing a recently watched title, the confirmation stays open after you release OK."),
-                m.tr("Mit × schließt du die Benachrichtigungen.", "Select × to close notifications."),
-                m.tr("Die App prüft Updates auf Android TV 9 und 10 zuverlässiger.",
-                    "More reliable update verification on Android TV 9 and 10."),
-            )
-            if (!tv) NewsSection(
-                m.tr("Smartphone-Oberfläche", "Smartphone interface"),
-                m.tr("Das CINEKANO-Logo bleibt in der Kopfzeile mittig auf dem Bildschirm.",
-                    "The CINEKANO logo stays centered on the screen in the top bar."),
-            )
-            NewsSection(
-                m.tr("Allgemeine Verbesserungen", "General improvements"),
-                m.tr("Die App speichert Titeldaten bis zu 15 Tage, bündelt identische Anfragen und pausiert bei einem Anfragelimit nur den betroffenen Dienst.",
-                    "The app caches title details for up to 15 days, combines duplicate requests and pauses only the service that reached its rate limit."),
-                m.tr("Unter „System & Info“ kannst du über „Was ist neu?“ jederzeit die Neuerungen nachlesen.",
-                    "Open “What’s new?” under “System & Info” to read the release notes at any time."),
-                m.tr("Übersetzungen von Einstellungen und Meldungen wurden verbessert.",
-                    "Improved translations for settings and messages."),
-                m.tr("Übersichtlichere Dialogfenster und verständlichere Fehlermeldungen.",
-                    "Clearer dialogs and easier-to-understand error messages."),
-                m.tr("Nach den Neuerungen findest du Empfehlungen zu DNS-Servern bei Verbindungsproblemen.",
-                    "The next screen lists recommended DNS servers for connection issues."),
-                m.tr("Verschiedene Fehler wurden behoben.", "Various bug fixes."),
-            )
+            if (tv) {
+                NewsSection(
+                    m.tr("Bedienung am TV", "Using the TV app"),
+                    m.tr("Öffne Staffelfolgen direkt im Player. Die Liste startet bei der ersten ungesehenen Folge und zeigt die Beschreibung zur aktuellen Auswahl.",
+                        "Open the season's episodes directly in the player. The list starts at the first unwatched episode and shows the focused episode's summary."),
+                    m.tr("Die Sprachauswahl markiert die aktive Spur und überspringt Überschriften. Der Saisonpfeil führt mit der Pfeiltaste nach oben zum ersten Poster der Top 10.",
+                        "The language picker marks the active track and skips headings. Pressing Up on the season arrow focuses the first Top 10 poster."),
+                    m.tr("Lange Titel scrollen bei Fokus in Weiterschauen. Update-Dialoge fokussieren die Hauptaktion und der manuelle Prüfdialog lässt sich mit dem Steuerkreuz bedienen.",
+                        "Long Continue watching titles scroll on focus. Update dialogs focus the primary action, and the directional pad controls manual verification."),
+                )
+            } else {
+                NewsSection(
+                    m.tr("Bedienung auf Android", "Using Android"),
+                    m.tr("Die Videoseite hat eine kompakte Sprachauswahl und zeigt die aktive Folge mit einem leuchtenden Punkt.",
+                        "The video page has a compact language menu and a glowing dot that marks the active episode."),
+                )
+            }
         }
     }
 }

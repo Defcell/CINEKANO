@@ -93,6 +93,7 @@ class SiteClient(
 
     fun signedIn(): Boolean = signedIn
     fun homeStale(): Boolean = homeStale
+    fun cachedCatalogue(): List<Anime> = catalog.orEmpty()
     fun catalogStale(): Boolean = catalogStale
 
     @Synchronized
@@ -189,6 +190,22 @@ class SiteClient(
     }
 
     @Throws(IOException::class)
+    fun suggestTitles(query: String): List<Anime> {
+        val term = query.trim().take(150)
+        if (term.isBlank()) return emptyList()
+        val document = get("${SiteParser.BASE}/api/search/suggest?term=${enc(term)}").html
+        val entries = JsonParser.parseString(document).asJsonObject.getAsJsonArray("shows") ?: return emptyList()
+        return entries.mapNotNull { value ->
+            if (!value.isJsonObject) return@mapNotNull null
+            val row = value.asJsonObject
+            val url = SiteParser.seriesKey(SiteParser.siteUrl(string(row, "url")))
+            val title = string(row, "name").trim()
+            if (url.isBlank() || title.isBlank()) return@mapNotNull null
+            Anime(url, title, "", "", "", "", listedYear = string(row, "year").toIntOrNull() ?: 0)
+        }.distinctBy { it.url }
+    }
+
+    @Throws(IOException::class)
     fun cover(anime: Anime): String {
         if (anime.poster.isNotBlank()) return anime.poster
         try {
@@ -224,11 +241,7 @@ class SiteClient(
     @Throws(IOException::class)
     fun episode(url: String): EpisodePage {
         val response = get(url)
-        val page = SiteParser.episode(response.html, response.url)
-        if (response.publicOrigin == SiteParser.BASE) return page
-        return page.copy(providers = page.providers.map { provider ->
-            provider.copy(url = response.publicOrigin + provider.url.removePrefix(SiteParser.BASE))
-        })
+        return SiteParser.episode(response.html, response.url)
     }
 
     @Synchronized
@@ -866,14 +879,7 @@ class SiteClient(
     }
 
     @Throws(IOException::class)
-    fun resolve(provider: Provider): Media {
-        val mirror = publicMirrors.firstOrNull { provider.url.startsWith("$it/") }
-        if (mirror != null) {
-            return StreamResolver(transport, CookieManager(), setOf(URI.create(mirror).host), "$mirror/")
-                .resolve(provider)
-        }
-        return StreamResolver(transport, cookies).resolve(provider)
-    }
+    fun resolve(provider: Provider): Media = throw IOException("Playback service is not configured.")
 
     companion object {
         private val posterFileRegex = Regex("[A-Za-z0-9._-]+")

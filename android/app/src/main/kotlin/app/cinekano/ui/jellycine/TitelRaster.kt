@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import app.cinekano.core.Models.Anime
 
@@ -58,7 +59,7 @@ internal fun LazyListScope.TitelRaster(
                         width = breite,
                         columns = columns,
                         rank = null,
-                        tvEntry = "search".takeIf { i == 0 && m.route == "search" },
+                        tvEntry = m.route.takeIf { i == 0 && it in setOf("search", "shelf") },
                         onLongClick = onItemLongClick?.let { callback -> { callback(item) } },
                     )
                 }
@@ -77,6 +78,9 @@ private fun PhoneCover(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
 ) {
+    if (m.route == "search" && m.media == "anime") {
+        androidx.compose.runtime.LaunchedEffect(anime.url, m.availabilitySearchTerm) { m.checkSearchAnime(anime) }
+    }
     val anchor = rememberCover(anime.url)
     val motion = LocalGridMotion.current ?: remember { GridMotion() }
     val scope = rememberCoroutineScope()
@@ -84,7 +88,11 @@ private fun PhoneCover(
     val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
     Column(
         modifier.combinedClickable(
-            onClick = { motion.choose(scope, index) { anchor.open(m, anime.url) } },
+            onClick = {
+                motion.choose(scope, index) {
+                    anchor.open(m, anime.url, anime)
+                }
+            },
             onLongClick = onLongClick?.let { callback ->
                 {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -93,26 +101,30 @@ private fun PhoneCover(
             },
         )
     ) {
-        Artwork(
-            if (m.media == "series" && anime.poster.contains("/backdrop/")) ""
-            else anime.poster,
-            null,
-            with(motion) {
-                Modifier.fillMaxWidth().aspectRatio(1f / 1.42f).pose(index, columns)
-                    .testTag("grid-poster-$index").clip(RoundedCornerShape(12.dp))
-            },
-            anime = anime, anchor = anchor,
-            site = m.site,
-            source = m.artworkSource(),
-            fallbackUrl = cardMeta?.poster.orEmpty(),
-            media = m.media,
-            en = m.en,
-        )
+        Box(with(motion) {
+            Modifier.fillMaxWidth().aspectRatio(1f / 1.42f).pose(index, columns)
+                .testTag("grid-poster-$index").clip(RoundedCornerShape(12.dp))
+        }) {
+            Artwork(
+                if (m.media == "series" && anime.poster.contains("/backdrop/")) "" else anime.poster,
+                null, Modifier.fillMaxSize(), anime = anime, anchor = anchor,
+                site = m.site, source = m.artworkSource(), fallbackUrl = cardMeta?.poster.orEmpty(),
+                media = m.media, en = m.en,
+            )
+            TitleCardRating(anime, cardMeta, Modifier.align(Alignment.TopEnd).padding(5.dp))
+        }
         Text(
-            catalogueDisplayTitle(m, anime),
+            if (AnimeSeasons.isSeasonItem(anime)) seasonalDisplayTitle(anime) else catalogueDisplayTitle(m, anime),
             Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 7.dp, vertical = 8.dp),
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            titleCardInfo(anime, cardMeta, m.media, m.en),
+            Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            color = Muted, fontSize = 11.sp,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )

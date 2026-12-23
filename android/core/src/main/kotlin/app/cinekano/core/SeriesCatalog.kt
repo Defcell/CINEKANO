@@ -331,42 +331,15 @@ class SeriesCatalog(
     @Throws(IOException::class)
     override fun episode(url: String): EpisodePage {
         val response = http.get(url)
-        val doc = Jsoup.parse(response.body, response.url)
-        val offers = ArrayList<Provider>()
-        for (element in doc.select("[data-play-url]")) {
-            val target = url(element.attr("data-play-url"))
-            if (target.isBlank()) continue
-            val lang = element.attr("data-language-label")
-            val track = ProviderLanguages.key(element.attr("data-track-key"))
-                ?: ProviderLanguages.key(lang) ?: "und"
-            offers.add(
-                Provider(
-                    name = element.attr("data-provider-name"),
-                    language = lang,
-                    url = target,
-                    trackKey = track,
-                    linkId = element.attr("data-link-id")
-                )
-            )
-        }
-        offers.sortBy { if (it.name.equals("VOE", ignoreCase = true)) 0 else 1 }
+        val document = Jsoup.parse(response.body, response.url)
         return EpisodePage(
-            title = CatalogMarkup.text(doc, "h1"),
-            providers = ProviderLanguages.merge(offers),
-            seriesId = 0L,
-            episodeId = 0L,
-            seasonNumber = number(response.url, "staffel"),
-            episodeNumber = number(response.url, "episode")
+            title = CatalogMarkup.text(document, "h1"),
+            providers = emptyList(),
+            description = SiteParser.episodeDescription(document),
         )
     }
 
-    override fun acceptBrowserSession(origin: String, cookies: String) {
-        http.acceptBrowserSession(origin, cookies)
-    }
-
-    @Throws(IOException::class)
-    override fun resolve(offer: Provider): Media =
-        StreamResolver(http.transport, http.cookies, http.config.hosts, http.url("/")).resolve(offer)
+    override fun resolve(offer: Provider): Media = throw IOException("Playback service is not configured.")
 
     companion object {
         fun number(url: String, field: String): Int =

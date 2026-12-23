@@ -636,7 +636,7 @@ private fun formatCalendarEpisodeLabel(url: String, en: Boolean): String {
     val match = calendarEpisodeRegex.find(url) ?: return ""
     val season = match.groupValues[1]
     val episode = match.groupValues[2]
-    return if (en) "Season $season · Episode $episode" else "Staffel $season · Folge $episode"
+    return AppLanguage.text("Staffel ", "Season ") + season + " · " + AppLanguage.text("Folge", "Episode") + " " + episode
 }
 
 private fun localizeCalendarText(text: String, en: Boolean): String {
@@ -684,7 +684,7 @@ private fun formatCalendarDayLabel(day: String, en: Boolean): String =
             .format(
                 DateTimeFormatter.ofPattern(
                     "EEE, d. MMM",
-                    if (en) Locale.ENGLISH else Locale.GERMAN,
+                    AppLanguage.locale,
                 )
             )
     } catch (_: Exception) {

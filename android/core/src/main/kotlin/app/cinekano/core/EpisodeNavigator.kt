@@ -6,7 +6,7 @@ import java.io.IOException
 
 /** Resolves actual available neighbours, including across season boundaries. */
 class EpisodeNavigator(private val source: CatalogSource) {
-    data class Neighbours(val previous: Episode?, val next: Episode?)
+    data class Neighbours(val previous: Episode?, val next: Episode?, val seasonEpisodes: List<Episode> = emptyList())
 
     private val cache = object : LinkedHashMap<String, Detail>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Detail>?): Boolean =
@@ -57,7 +57,7 @@ class EpisodeNavigator(private val source: CatalogSource) {
                 }
             }
         }
-        return Neighbours(previous, next)
+        return Neighbours(previous, next, page.episodes)
     }
 
     companion object {

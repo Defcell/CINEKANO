@@ -97,6 +97,18 @@ internal object CommentTranslator {
         return merged
     }
 
+    suspend fun translateSynopsis(text: String, languageTag: String): String {
+        if (text.isBlank()) return text
+        val target = TranslateLanguage.fromLanguageTag(languageTag) ?: return text
+        val key = "synopsis:$target:$text"
+        cache[key]?.let { return it }
+        val fallback = if (target == TranslateLanguage.ENGLISH) TranslateLanguage.GERMAN else TranslateLanguage.ENGLISH
+        val source = detectSourceLanguage(text, fallback)
+        val result = if (source == target) text else translateLocally(text, source, target)
+        if (result.isNotBlank()) cache[key] = result
+        return result.ifBlank { text }
+    }
+
     private suspend fun detectSourceLanguage(text: String, fallback: String): String {
         return try {
             val tag = languageIdentifier.identifyLanguage(text).awaitTask()

@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -35,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Episode
 import app.cinekano.core.MovieCatalog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runInterruptible
 
 internal fun LazyListScope.detail(
@@ -52,7 +54,8 @@ internal fun LazyListScope.detail(
         val custom = m.customTitle(anime.url)
         val displayTitle =
             custom.ifBlank {
-                external?.title.orEmpty().ifBlank { anime.title }
+                if (AnimeSeasons.isSeasonItem(anime)) seasonalDisplayTitle(anime)
+                else external?.title.orEmpty().ifBlank { anime.title }
             }
         val logo = external?.logo.orEmpty()
         val mergedGenres =
@@ -110,10 +113,11 @@ internal fun LazyListScope.detail(
         val custom = m.customTitle(anime.url)
         val title =
             custom.ifBlank {
-                external?.title.orEmpty().ifBlank { anime.title }
+                if (AnimeSeasons.isSeasonItem(anime)) seasonalDisplayTitle(anime)
+                else external?.title.orEmpty().ifBlank { anime.title }
             }
         val effectivePoster = external?.poster.orEmpty().ifBlank { anime.poster }
-        val effectiveDescription = anime.description.ifBlank { external?.overview.orEmpty() }
+        val effectiveDescription = localizedSynopsis(external?.overview.orEmpty().ifBlank { anime.description })
         val categoryLabel = m.mediaBadgeLabel()
         val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
         val extraAudio = if (m.media == "movies") key(anime.url) {
@@ -126,16 +130,18 @@ internal fun LazyListScope.detail(
         } else emptyList()
         val quickStats = buildList {
             add(categoryLabel)
+            val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
+            if (yearText.isNotBlank()) add(yearText)
+            else if (anime.listedYear > 0) add(anime.listedYear.toString())
+            val rating = external?.rating.orEmpty().ifBlank { anime.listedRating }
+            add("★ ${rating.ifBlank { "–" }}")
+            val runtime = external?.runtimeMinutes?.takeIf { it > 0 }?.toString()
+                ?: Regex("""(?i)\b(\d{1,3})\s*min\b""").find(anime.label)?.groupValues?.get(1)
+            add("${runtime ?: "–"} min")
             if (m.media == "movies") {
                 (data.episodes.firstOrNull()?.languages.orEmpty().split(",") + extraAudio)
                     .filter { it.isNotBlank() && it != "und" && "+" !in it }
                     .distinct().forEach { add(Languages.label(it, it, m.en)) }
-            }
-            val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
-            if (yearText.isNotBlank()) add(yearText)
-            if (external != null) {
-                if (external.rating.isNotBlank()) add("★ ${external.rating}")
-                if (external.runtimeMinutes > 0) add("${external.runtimeMinutes} min")
             }
         }.joinToString(" · ")
 
@@ -151,6 +157,7 @@ internal fun LazyListScope.detail(
                     }.value
                 }
                 val last = m.lastEpisode()?.takeUnless { progress ->
+                    (AnimeSeasons.isSeasonItem(anime) && data.episodes.isEmpty()) ||
                     (completed && m.media == "movies") ||
                         data.episodes.any { it.url == progress.episode && !it.available }
                 }
@@ -185,7 +192,12 @@ internal fun LazyListScope.detail(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     DetailPlayActionButton(
-                        text = if (last != null) m.tr("Fortsetzen", "Resume") else m.tr("Abspielen", "Play"),
+                        text = when {
+                            episode == null && AnimeSeasons.isSeasonItem(anime) -> m.tr("Keine Folgen", "No episodes")
+                            episode == null -> m.tr("Demnächst", "Soon")
+                            last != null -> m.tr("Fortsetzen", "Resume")
+                            else -> m.tr("Abspielen", "Play")
+                        },
                         enabled = episode != null,
                         isPartiallyWatched = last != null && last.duration > 0,
                         resumeProgress = if (last != null && last.duration > 0) last.position.toFloat() / last.duration else 0f,
@@ -202,7 +214,7 @@ internal fun LazyListScope.detail(
                                 } else Modifier
                             ),
                     )
-                    if (m.canEditCollections) {
+                    if (m.canEditCollections && !AnimeSeasons.isSeasonItem(anime)) {
                         IconButton({ m.chooseCollections(anime) }, Modifier.tvFocus(CircleShape), enabled = !m.actionBusy) {
                             Icon(Icons.Outlined.PlaylistAdd, m.tr("Sammlungen", "Collections"))
                         }
@@ -228,8 +240,50 @@ internal fun LazyListScope.detail(
                     ) {
                         Icon(
                             if (m.watchlisted) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            if (m.watchlisted) m.tr("Gemerkt", "Saved") else "Watchlist",
+                            if (m.watchlisted) m.tr("Gemerkt", "Saved") else AppLanguage.text("Watchlist", "Watchlist"),
                             tint = if (m.watchlisted) Ocean else Color.White,
+                        )
+                    }
+                }
+                if (AnimeSeasons.isSeasonItem(anime) && data.episodes.isEmpty()) {
+                    Text(m.tr("Keine Folge zugeordnet · Watchlist und Abo werden lokal gespeichert.",
+                        "No episodes linked · Watchlist and follows are saved locally."), color = Muted, fontSize = 13.sp)
+                }
+                val detailEpisode = episode?.takeIf { it.url.isNotBlank() }
+                val detailCatalog = m.media
+                val context = LocalContext.current
+                val languageRevision by TitleLanguageCache.revision.collectAsState()
+                val detailLanguages = remember(anime.url, detailCatalog, languageRevision) {
+                    TitleLanguageCache.read(context, detailCatalog, anime.url)
+                }
+                LaunchedEffect(anime.url, detailCatalog, detailEpisode?.url) {
+                    TitleLanguageCache.markOpened(context, detailCatalog, anime.url)
+                    val candidate = detailEpisode ?: return@LaunchedEffect
+                    TitleLanguageCache.loadIfMissing(context, detailCatalog, anime.url) {
+                        val catalog = m.artworkSource(detailCatalog)
+                        kotlinx.coroutines.coroutineScope {
+                            val primary = async(Dispatchers.IO) {
+                                runInterruptible { runCatching { catalog.episode(candidate.url).providers }.getOrDefault(emptyList()) }
+                            }
+                            val alternates = if (detailCatalog == "anime") runInterruptible(Dispatchers.IO) { runCatching {
+                                if (AnimeSeasons.isSeasonItem(anime)) AnimePlaybackCatalogue.supplementalOffers(anime, candidate.url)
+                                else AnimePlaybackCatalogue.findForEpisode(listOf(anime.title) +
+                                    anime.aliases.split("|", ";", " / "), candidate.url)
+                            }.getOrDefault(emptyList()) } else emptyList()
+                            val providers = primary.await()
+                            AnimePlaybackCatalogue.options(providers, alternates) to alternates.isNotEmpty()
+                        }
+                    }
+                }
+                detailLanguages?.let { (dub, sub) ->
+                    val rows = listOf("Dub" to dub, "Sub" to sub)
+                    rows.forEach { (heading, codes) ->
+                        val flags = codes.map(app.cinekano.AnimePlaybackCatalogue::flag).filter(String::isNotBlank).distinct()
+                        if (flags.isNotEmpty()) Text(
+                            "$heading  " + flags.joinToString("  "),
+                            Modifier.padding(top = 6.dp),
+                            color = Ocean,
+                            fontSize = 14.sp,
                         )
                     }
                 }
@@ -278,15 +332,57 @@ internal fun LazyListScope.detail(
             }
         }
     }
-    if (m.media != "movies" && m.seasons.isNotEmpty()) {
+    val listedSeasons = m.seasons
+    if (m.media == "series" && listedSeasons.isEmpty() && data.episodes.isNotEmpty()) {
+        seasonEpisodes(m, anime, data.episodes, play)
+    }
+    if (m.media == "anime") {
+        item(key = "anime-related-editions") {
+            val seasonUrls = listedSeasons.map { it.url }
+            val editions by produceState(emptyList<AnimeFranchise.Edition>(), anime.url, seasonUrls) {
+                value = emptyList()
+                value = AnimeFranchise.editions(anime, m.site, seasonUrls)
+            }
+            val inlineSpecials = editions.any { it.anime.url == anime.url }
+            val art = if (AnimeSeasons.isSeasonItem(anime)) null else detailMetadata(anime, m.media, m.en, m.customTitle(anime.url))
+            PagePadding {
+                if (listedSeasons.isNotEmpty()) {
+                    SeasonsSection(m, anime, art?.poster.orEmpty(), includeSpecials = !inlineSpecials)
+                } else if (data.episodes.isNotEmpty()) {
+                    val heading = m.tr("Folgen", "Episodes")
+                    SeasonCard(m, anime, heading, art?.poster.orEmpty()) {
+                        m.openExtras(listOf(AnimeFranchise.Edition(anime, data.episodes, AnimeFranchise.Group.SEASON)), heading)
+                    }
+                }
+                val extras = editions.filter { it.group != AnimeFranchise.Group.SEASON }
+                val furtherSeasons = editions.filter { it.group == AnimeFranchise.Group.SEASON }
+                if (extras.isNotEmpty() || furtherSeasons.isNotEmpty()) {
+                    androidx.compose.foundation.lazy.LazyRow(
+                        Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (extras.isNotEmpty()) item(key = "extras") {
+                            SeasonCard(m, anime, m.tr("Filme, Specials und Bonusfolgen", "Movies, specials and bonus episodes"),
+                                art?.poster.orEmpty()) { m.openExtras(extras) }
+                        }
+                        furtherSeasons.forEach { edition ->
+                            item(key = edition.anime.url) {
+                                SeasonCard(m, anime, seasonalDisplayTitle(edition.anime), art?.poster.orEmpty()) {
+                                    m.openExtras(listOf(edition))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (m.media == "series" && listedSeasons.isNotEmpty()) {
         item {
             val external = detailMetadata(anime, m.media, m.en, m.customTitle(anime.url))
             PagePadding { SeasonsSection(m, anime, external?.poster.orEmpty()) }
         }
-    } else if (m.media != "movies") {
-        seasonEpisodes(m, anime, data.episodes, play)
     }
-    if (m.media == "anime")
+    if (m.media == "anime" && !AnimeSeasons.isSeasonItem(anime))
         item {
             PagePadding { CommentSection(m, anime.seriesId, 0, m.en) { m.navigate("login") } }
         }

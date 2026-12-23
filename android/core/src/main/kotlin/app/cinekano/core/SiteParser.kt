@@ -317,33 +317,6 @@ object SiteParser {
 
     fun episode(html: String, url: String): EpisodePage {
         val document = doc(html, url)
-        val providers = LinkedHashMap<String, Provider>()
-        for (element in document.select("[data-play-url]")) {
-            val u = siteUrl(element.attr("data-play-url"))
-            val key = element.attr("data-link-id")
-            var track = element.attr("data-track-key")
-            if (track.isBlank()) track = element.attr("data-language-label")
-            track = ProviderLanguages.key(track) ?: ProviderLanguages.key(element.attr("data-language-label")) ?: track
-            if (u.isNotEmpty()) {
-                providers.putIfAbsent(
-                    "${key.ifBlank { u }}#$track",
-                    Provider(
-                        name = element.attr("data-provider-name"),
-                        language = element.attr("data-language-label"),
-                        url = u,
-                        trackKey = track,
-                        linkId = key
-                    )
-                )
-            }
-        }
-        val result = providers.values.sortedBy {
-            when {
-                it.name.equals("VOE", ignoreCase = true) -> 0
-                it.name.equals("Vidmoly", ignoreCase = true) -> 1
-                else -> 2
-            }
-        }
         val seriesId = seriesIdRegex.find(html)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val episodeId = episodeIdRegex.find(html)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
         val numbers = episodeNumbersRegex.find(url)
@@ -351,13 +324,17 @@ object SiteParser {
         val episodeNumber = numbers?.groupValues?.get(2)?.toIntOrNull() ?: 0
         return EpisodePage(
             title = text(document, ".episode-title,h1"),
-            providers = ProviderLanguages.merge(result),
+            providers = emptyList(),
             seriesId = seriesId,
             episodeId = episodeId,
             seasonNumber = season,
-            episodeNumber = episodeNumber
+            episodeNumber = episodeNumber,
+            description = episodeDescription(document)
         )
     }
+
+    fun episodeDescription(document: Element): String =
+        document.selectFirst("div.collapse[id^=desc-] > div")?.text()?.trim().orEmpty()
 
     fun loginForm(html: String): LoginForm {
         val document = doc(html, "$BASE/login")
@@ -478,24 +455,5 @@ object SiteParser {
             row = row.parent()
         }
         return Anime(direct.url, cardTitle, poster, "", "", "", cardTitle, 0L)
-    }
-
-    /** Only explicit HTML5 media sources. No script evaluation or protection bypass. */
-    fun media(html: String, pageUrl: String): String? {
-        val document = doc(html, pageUrl)
-        for (element in document.select("video[src],video source[src]")) {
-            try {
-                val uri = URI.create(pageUrl).resolve(element.attr("src"))
-                if (
-                    "https".equals(uri.scheme, ignoreCase = true) &&
-                    uri.host != null &&
-                    uri.rawUserInfo == null
-                ) {
-                    return uri.toString()
-                }
-            } catch (_: IllegalArgumentException) {
-            }
-        }
-        return null
     }
 }

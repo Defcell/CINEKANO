@@ -40,6 +40,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.basicMarquee
+import androidx.compose.ui.input.key.*
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -101,6 +104,19 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
     val state = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val data = m.home
+    val currentSeason = AnimeSeasons.current()
+    val nextSeason = AnimeSeasons.next(currentSeason)
+    val loadSeasons = m.media == "anime" && !discover
+    val currentAnime by produceState(if (loadSeasons) AnimeSeasons.cached(currentSeason) else emptyList(), currentSeason, loadSeasons) {
+        value = if (loadSeasons) kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+            runCatching { AnimeSeasons.load(currentSeason) }.getOrDefault(emptyList())
+        } else emptyList()
+    }
+    val upcomingAnime by produceState(if (loadSeasons) AnimeSeasons.cached(nextSeason) else emptyList(), nextSeason, loadSeasons) {
+        value = if (loadSeasons) kotlinx.coroutines.runInterruptible(Dispatchers.IO) {
+            runCatching { AnimeSeasons.load(nextSeason) }.getOrDefault(emptyList())
+        } else emptyList()
+    }
     val topPadding =
         if (discover && !tvUi) {
             WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 64.dp
@@ -109,6 +125,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
         }
     val tv = tvUi
     val detailsFocus = remember { FocusRequester() }
+    val focusTopStart = tv && m.tvEntryTarget == "trending-first"
     var heroFocused by remember { mutableStateOf(false) }
     val featured = data?.featured.orEmpty()
     val collections = if (!discover && data != null) homeCollectionShelves(m) else emptyList()
@@ -258,7 +275,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                             item {
                                 FavoriteSection(
                                     m = m,
-                                    title = "Watchlist",
+                                    title = AppLanguage.text("Watchlist", "Watchlist"),
                                     items = m.homeWatchlist,
                                     modifier = shelfModifier,
                                     hint = if (isLocal) m.tr("Gedrückt halten zum Entfernen", "Hold to remove") else null,
@@ -295,6 +312,29 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                     }
 
                     val firstMovieShelf = data.shelves.indexOfFirst { it.items.isNotEmpty() && !hiddenHomeShelves.containsMatchIn(it.title.trim()) }
+                    val trendingIndex = data.shelves.indexOfFirst { trendingShelfTitle.containsMatchIn(it.title.trim()) }
+                    val freshIndex = data.shelves.indexOfFirst { freshShelfTitle.containsMatchIn(it.title.trim()) }
+                    val upcomingIndex = if (freshIndex >= 0) freshIndex else data.shelves.lastIndex
+                    fun animateSeason(season: AnimeSeasons.Season, items: List<Anime>, upcoming: Boolean) {
+                        if (items.isEmpty()) return
+                        val unique = SeasonEnglishTitle.uniqueSeries(items)
+                        val title = season.title(m.en, upcoming)
+                        val modifier = nextShelfModifier()
+                        item {
+                            FavoriteSection(m, title, unique.take(20), showArrow = true, modifier = modifier,
+                                arrowNavigation = if (tv && !upcoming && trendingIndex >= 0 &&
+                                    data.shelves[trendingIndex].items.isNotEmpty()) Modifier.onPreviewKeyEvent {
+                                    if (it.key != Key.DirectionUp || it.type != KeyEventType.KeyDown) false
+                                    else {
+                                        m.requestTvEntry("trending-first")
+                                        true
+                                    }
+                                } else Modifier) {
+                                m.showAnimeSeason(title, items)
+                            }
+                        }
+                    }
+                    if (trendingIndex < 0) animateSeason(currentSeason, currentAnime, false)
                     data.shelves.forEachIndexed { index, shelf ->
                         val rawTitle = shelf.title.trim()
                         if (!hiddenHomeShelves.containsMatchIn(rawTitle)) {
@@ -314,6 +354,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                                         m = m,
                                         title = name,
                                         items = shelf.items.take(if (m.media == "movies") 16 else 10),
+                                        startAtFirst = focusTopStart,
                                         modifier = shelfModifier,
                                     )
                                 }
@@ -332,7 +373,10 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                                 }
                             }
                         }
+                        if (index == trendingIndex) animateSeason(currentSeason, currentAnime, false)
+                        if (index == upcomingIndex) animateSeason(nextSeason, upcomingAnime, true)
                     }
+                    if (data.shelves.isEmpty()) animateSeason(nextSeason, upcomingAnime, true)
                 }
             }
         }
@@ -389,10 +433,16 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                 val label =
                     if (numbers != null) "S${numbers.groupValues[1]} · E${numbers.groupValues[2]}"
                     else if (m.media == "movies") m.tr("Film", "Movie") else entry.title
-                val metadataText = label + " · ${entry.position / 60000} min"
+                val continuing = Anime(entry.series, itemName, entry.poster, "", "", "")
+                val continuingMeta = cardMetadata(continuing, m.media, m.en, m.customTitle(entry.series))
+                val total = continuingMeta?.episodeTotal?.takeIf { it > 0 && m.media != "movies" }
+                val counter = total?.let { m.tr(" · $it Folgen", " · $it eps") }.orEmpty()
+                val metadataText = label + counter + " · ${entry.position / 60000} min"
+                var focused by remember { mutableStateOf(false) }
                 Column(modifier = Modifier.width(200.dp).height(180.dp)) {
                     ShelfImageCard(
-                        modifier = Modifier.width(200.dp).height(120.dp).testTag("continue_card"),
+                        modifier = Modifier.width(200.dp).height(120.dp).testTag("continue_card")
+                            .then(if (tvUi) Modifier.onFocusChanged { focused = it.hasFocus } else Modifier),
                         shape = RoundedCornerShape(12.dp),
                         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
                         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
@@ -435,7 +485,8 @@ private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
                             overflow = TextOverflow.Ellipsis,
                             lineHeight = 16.sp,
                             textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth()
+                                .then(if (focused) Modifier.basicMarquee(iterations = Int.MAX_VALUE) else Modifier),
                         )
                         Spacer(modifier = Modifier.height(4.dp))
 
@@ -463,6 +514,7 @@ internal fun TrendingSection(
     title: String,
     items: List<Anime>,
     modifier: Modifier = Modifier,
+    startAtFirst: Boolean = false,
 ) {
     if (items.isEmpty()) return
     val topCount = if (m.media == "movies") 16 else 10
@@ -497,7 +549,7 @@ internal fun TrendingSection(
         }
 
         if (tvUi) {
-            TitelReihe(m, items, title, ranked = true)
+            TitelReihe(m, items, title, ranked = true, tvEntry = "trending-first", startAtFirst = startAtFirst)
         } else LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
@@ -513,7 +565,7 @@ internal fun TrendingSection(
 private fun TrendingRankCard(m: PhoneModel, item: Anime, rank: Int) {
     val cardMeta = cardMetadata(item, m.media, m.en, m.customTitle(item.url))
     val displayName = catalogueDisplayTitle(m, item)
-    val metadataText = metadataBadgeLabel(cardMeta).ifBlank { item.label }
+    val metadataText = titleCardInfo(item, cardMeta, m.media, m.en)
     val anchor = rememberCover(item.url)
     val rankText = rank.toString()
     val rankFontSize = if (rank >= 10) 42.sp else 48.sp
@@ -551,6 +603,7 @@ private fun TrendingRankCard(m: PhoneModel, item: Anime, rank: Int) {
                         media = m.media,
                         en = m.en,
                     )
+                    TitleCardRating(item, cardMeta, Modifier.align(Alignment.TopEnd).padding(5.dp))
                     Box(
                         modifier =
                             Modifier.fillMaxWidth()
@@ -646,6 +699,7 @@ internal fun FavoriteSection(
     onItemLongClick: ((Anime) -> Unit)? = null,
     tvEntry: String? = null,
     modifier: Modifier = Modifier,
+    arrowNavigation: Modifier = Modifier,
     onViewAllClick: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
@@ -672,7 +726,7 @@ internal fun FavoriteSection(
                 )
             }
             if (showArrow) {
-                IconButton(onClick = onViewAllClick, modifier = Modifier.size(48.dp).tvFocus(CircleShape)) {
+                IconButton(onClick = onViewAllClick, modifier = arrowNavigation.size(48.dp).tvFocus(CircleShape)) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = m.tr("Alle anzeigen", "View all"),
@@ -689,7 +743,8 @@ internal fun FavoriteSection(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         ) {
-            itemsIndexed(items) { index, item ->
+            val keys = items.groupingBy { it.url }.eachCount()
+            itemsIndexed(items, key = { index, item -> if (keys[item.url] == 1) item.url else "${item.url}#$index" }) { index, item ->
                 LibraryItemCard(
                     m = m,
                     item = item,
@@ -724,7 +779,10 @@ private fun LibraryItemCard(
         }
     val displayName = item?.let { catalogueDisplayTitle(m, it) } ?: m.categoryTitle(category!!)
     val anchor = rememberCover(item?.url)
-    val onClick = { if (item != null) anchor.open(m, item.url) else m.navigate(category) }
+    val onClick = {
+        if (item == null) m.navigate(category)
+        else anchor.open(m, item.url, item)
+    }
     val cardWidth = if (landscapeLayout) 200.dp else 112.dp
     val cardHeight = if (landscapeLayout) 182.dp else 214.dp
     val imageHeight = if (landscapeLayout) 120.dp else 166.dp
@@ -760,6 +818,7 @@ private fun LibraryItemCard(
                         media = m.media,
                         en = m.en,
                     )
+                    TitleCardRating(item, cardMeta, Modifier.align(Alignment.TopEnd).padding(5.dp))
                 } else {
                     val cover = m.categoryArtwork[category]
                     if (cover != null) Artwork(cover, null, Modifier.fillMaxSize())
@@ -797,7 +856,7 @@ private fun LibraryItemCard(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    val metadataText = metadataBadgeLabel(cardMeta).ifBlank { item.label }
+                    val metadataText = titleCardInfo(item, cardMeta, m.media, m.en)
                     if (metadataText.isNotEmpty()) {
                         Text(
                             text = metadataText,

@@ -21,7 +21,9 @@ internal class Library(
         if (contains(anime.url) != on) toggle(anime)
     }
 
-    private fun key(url: String): String = ContentIds.seriesKey(url)
+    private fun key(url: String): String = if (url.startsWith("https://myanimelist.net/anime/")) {
+        "mal:" + url.substringAfter("/anime/").substringBefore('/')
+    } else ContentIds.seriesKey(url)
 
     fun contains(url: String): Boolean = preferences.contains(key(url))
 
@@ -34,7 +36,10 @@ internal class Library(
         }
         try {
             val json = JSONObject()
-                .put("url", ContentIds.rootUrl(anime.url))
+                .put("url", if (AnimeSeasons.isSeasonItem(anime)) anime.url else ContentIds.rootUrl(anime.url))
+                .put("listedYear", anime.listedYear)
+                .put("listedEpisodes", anime.listedEpisodes)
+                .put("listedRating", anime.listedRating)
                 .put("title", anime.title)
                 .put("poster", anime.poster)
                 .put("backdrop", anime.backdrop)
@@ -62,6 +67,9 @@ internal class Library(
                         label = j.optString("label"),
                         aliases = j.optString("aliases"),
                         seriesId = j.optLong("seriesId"),
+                        listedYear = j.optInt("listedYear"),
+                        listedEpisodes = j.optInt("listedEpisodes"),
+                        listedRating = j.optString("listedRating"),
                     )
                 )
             } catch (_: JSONException) {

@@ -63,6 +63,8 @@ import androidx.media3.ui.DefaultTimeBar
 import androidx.media3.ui.PlayerView
 import app.cinekano.core.CatalogSource
 import app.cinekano.core.ContentIds
+import app.cinekano.core.SupplementalAnimeIds
+import app.cinekano.core.Models.Anime
 import app.cinekano.core.EpisodeNavigator
 import app.cinekano.core.HttpTransport
 import app.cinekano.core.Models.Episode
@@ -83,6 +85,8 @@ import java.util.Collections
 import java.util.TreeMap
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.function.IntConsumer
 import kotlin.math.max
 import kotlin.math.min
@@ -90,6 +94,11 @@ import kotlin.math.roundToInt
 
 @OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
+    private var requestedCaption: String? = null
+    private var explicitCaption = false
+    private lateinit var languageButton: android.widget.Button
+    private lateinit var seasonPanel: LinearLayout
+    private var testOffers = emptyList<AnimePlaybackCatalogue.Offer>()
     private var player: ExoPlayer? = null
     private lateinit var view: PlayerView
     private lateinit var root: FrameLayout
@@ -100,12 +109,17 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var busy: ProgressBar
 
     private val work = Executors.newFixedThreadPool(2)
+    private val extraLookup = Executors.newSingleThreadExecutor()
+    private var extraTask: java.util.concurrent.Future<List<AnimePlaybackCatalogue.Offer>>? = null
     private val main = Handler(Looper.getMainLooper())
     private val failedOffers: MutableSet<String> = Collections.synchronizedSet(HashSet())
 
     private lateinit var source: CatalogSource
     private var sourceId: String = "anime"
     private lateinit var navigator: EpisodeNavigator
+    internal var playerSeason by mutableStateOf<List<Episode>>(emptyList())
+        private set
+    private val playerSummaries = LinkedHashMap<String, String>()
     private var previousEpisode: Episode? = null
     private var nextEpisode: Episode? = null
     private var navigationTask: Future<*>? = null
@@ -114,6 +128,7 @@ class PlayerActivity : ComponentActivity() {
     private lateinit var episodeCaption: TextView
     private var navigationFailed = false
 
+    private var supplementalAnime: Anime? = null
     private var pending: Future<*>? = null
 
     @Volatile
@@ -170,13 +185,10 @@ class PlayerActivity : ComponentActivity() {
 
     private var playbackOverlay: View? = null
     private var commentsPanel: View? = null
-    private var verification: StreamVerificationDialog? = null
 
     internal val trackPicker = TrackPicker()
-    internal var hasSubtitles by mutableStateOf(false)
-        private set
 
-    internal fun tr(de: String, eng: String): String = if (en) eng else de
+    internal fun tr(de: String, eng: String): String = AppLanguage.text(de, eng)
 
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
@@ -190,7 +202,6 @@ class PlayerActivity : ComponentActivity() {
             finish()
             return
         }
-        navigator = EpisodeNavigator(source)
         val rawPlaybackScope = if (sourceId == "anime") "guest" else "local_$sourceId"
         val playbackScope = ProfileStore.scope(app.activeProfileIdSnapshot(), rawPlaybackScope)
         accountScope = app.accountScopeSnapshot()
@@ -207,6 +218,8 @@ class PlayerActivity : ComponentActivity() {
         preferredProvider = ""
         preferredTrack = intent.getStringExtra("track") ?: "de"
         requestedAudio = saved?.getString("requestedAudio") ?: preferredTrack
+        requestedCaption = saved?.getString("requestedCaption")
+        explicitCaption = saved?.getBoolean("explicitCaption") == true
         val profilePrefs = ProfileStore.preferences(this)
         requestedHeight = saved?.getInt("videoHeight")
             ?: profilePrefs.getInt("videoHeight", 0)
@@ -221,6 +234,18 @@ class PlayerActivity : ComponentActivity() {
             episodeUrl = saved.getString("episodeUrl", episodeUrl)
             title = saved.getString("episodeTitle", title)
         }
+        val extraId = SupplementalAnimeIds.malId(episodeUrl)
+            ?.takeIf { sourceId == "anime" && SupplementalAnimeIds.number(episodeUrl) != null }
+        if (extraId != null) {
+            val names = intent.getStringArrayListExtra("introTitles").orEmpty()
+            val item = Anime(
+                SupplementalAnimeIds.series(extraId), names.firstOrNull().orEmpty().ifBlank { seriesTitle },
+                poster, "", "", "", names.joinToString("|"),
+            )
+            supplementalAnime = item
+            source = AnimePlaybackCatalogue.supplementalSource(source, item)
+        }
+        navigator = EpisodeNavigator(source)
         if (source.url(episodeUrl).isBlank()) {
             finish()
             return
@@ -273,6 +298,15 @@ class PlayerActivity : ComponentActivity() {
             setBackgroundColor(Color.BLACK)
             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
             setKeepContentOnPlayerReset(true)
+            subtitleView?.apply {
+                setApplyEmbeddedStyles(false)
+                setApplyEmbeddedFontSizes(false)
+                setStyle(androidx.media3.ui.CaptionStyleCompat(
+                    Color.WHITE, Color.TRANSPARENT, Color.TRANSPARENT,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE,
+                    Color.BLACK, Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD_ITALIC),
+                ))
+            }
             findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.visibility = View.GONE
             (findViewById<View>(androidx.media3.ui.R.id.exo_progress) as? DefaultTimeBar)?.let {
                 it.setPlayedColor(MainActivity.ACCENT)
@@ -298,7 +332,53 @@ class PlayerActivity : ComponentActivity() {
             setPadding(dp(16f), dp(8f), dp(16f), 0)
             setTextColor(MainActivity.MUTED)
         }
+        compactStatus.visibility = View.GONE
         compact.addView(compactStatus)
+        val languageRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16f), 0, dp(16f), dp(6f))
+        }
+        languageRow.addView(text(tr("Sprache", "Language"), 13f))
+        languageButton = android.widget.Button(this).apply {
+            text = "… ▾"
+            val themeColors = PhoneBrand.read(this@PlayerActivity)
+            backgroundTintList = null
+            minHeight = 0
+            minimumHeight = 0
+            minWidth = 0
+            minimumWidth = 0
+            textSize = 13f
+            includeFontPadding = false
+            stateListAnimator = null
+            elevation = 0f
+            background = android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(themeColors.secondary),
+                playerSurface(themeColors.background, themeColors.surface, 16f), null)
+            setTextColor(themeColors.text)
+            setPadding(dp(11f), dp(6f), dp(11f), dp(6f))
+            isAllCaps = false
+            isFocusable = true
+            setOnClickListener { chooseSource(this) }
+        }
+        languageRow.addView(languageButton, LinearLayout.LayoutParams(-2, -2).apply {
+            marginStart = dp(8f)
+            topMargin = dp(9f)
+            bottomMargin = dp(9f)
+        })
+        languageRow.post {
+            val hit = android.graphics.Rect()
+            languageButton.getHitRect(hit)
+            hit.inset(-dp(6f), -dp(9f))
+            languageRow.touchDelegate = android.view.TouchDelegate(hit, languageButton)
+        }
+        compact.addView(languageRow)
+        seasonPanel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            setPadding(dp(16f), dp(8f), dp(16f), dp(10f))
+        }
+        compact.addView(seasonPanel)
 
         busy = ProgressBar(this).apply {
             indeterminateTintList = ColorStateList.valueOf(
@@ -385,6 +465,27 @@ class PlayerActivity : ComponentActivity() {
 
     private fun setStatus(value: String) {
         compactStatus.text = value
+        val playing = active
+        val badge = playing?.let { Languages.label(it.trackKey, it.language, en) }
+        updateLanguageButton(player?.currentTracks)
+        compactStatus.visibility = if (value.isBlank() || value == badge) View.GONE else View.VISIBLE
+    }
+
+    private fun updateLanguageButton(tracks: Tracks?) {
+        if (!::languageButton.isInitialized) return
+        val offer = active
+        val caption = tracks?.groups?.firstNotNullOfOrNull { group ->
+            if (group.type != C.TRACK_TYPE_TEXT) return@firstNotNullOfOrNull null
+            val index = (0 until group.length).firstOrNull { group.isTrackSelected(it) }
+            index?.let { group.getTrackFormat(it).language }
+        }?.takeUnless { it.isBlank() || it == "und" }
+        val text = when {
+            offer == null -> "…"
+            sourceId == "anime" && caption != null -> AnimePlaybackCatalogue.flag(caption) + " Sub"
+            offer.trackKey == "ja" -> tr("Auswählen", "Select")
+            else -> Languages.label(offer.trackKey, offer.language, en)
+        }
+        languageButton.text = "$text ▾"
     }
 
     internal fun goBack() {
@@ -450,7 +551,7 @@ class PlayerActivity : ComponentActivity() {
         for (marker in skipMarkers) if (positionMs >= marker.deadline) dismissed.add(marker.type)
         displaySkip(skipMarkers.firstOrNull {
             it.type !in dismissed && positionMs in it.startMs until it.deadline &&
-                !isInPictureInPictureMode && verification == null && !trackPicker.isOpen
+                !isInPictureInPictureMode && !trackPicker.isOpen
         })
     }
 
@@ -603,19 +704,78 @@ class PlayerActivity : ComponentActivity() {
         pending?.cancel(true)
         busy.visibility = View.VISIBLE
         setStatus(tr("Video wird geladen …", "Loading video …"))
+        val current = episodeUrl
+        extraTask?.cancel(true)
+        val extra = if (sourceId == "anime") {
+            val names = listOf(seriesTitle) + intent.getStringArrayListExtra("introTitles").orEmpty() +
+                ContentIds.rootUrl(current).trimEnd('/').substringAfterLast('/').replace('-', ' ')
+            val standalone = supplementalAnime
+            extraLookup.submit<List<AnimePlaybackCatalogue.Offer>> {
+                runCatching {
+                    if (standalone != null) AnimePlaybackCatalogue.supplementalOffers(standalone, current)
+                    else AnimePlaybackCatalogue.findForEpisode(names, current)
+                }.getOrDefault(emptyList())
+            }
+        } else null
+        extraTask = extra
         pending = work.submit {
             try {
-                val page = source.episode(episodeUrl)
+                val primary = runCatching { source.episode(current) }
+                val primaryOffers = primary.getOrNull()?.providers.orEmpty()
+                    .filter { "${it.url}#${it.trackKey}" !in failedOffers }
+                val ready = primaryOffers.any { it.trackKey == preferredTrack }
+                var defer = false
+                val alternatives = when {
+                    extra == null -> emptyList()
+                    refresh || explicitCaption || requestedCaption != null || primaryOffers.isEmpty() -> extra.get()
+                    else -> try {
+                        extra.get(if (ready) 0L else 1200L, TimeUnit.MILLISECONDS)
+                    } catch (_: TimeoutException) {
+                        defer = true
+                        emptyList()
+                    }
+                }
+                val original = primary.getOrNull() ?: if (alternatives.isNotEmpty()) EpisodePage(title, emptyList())
+                    else throw primary.exceptionOrNull() ?: IOException("No source")
+                val page = original.copy(providers = original.providers + alternatives.map { it.provider })
                 if (Thread.currentThread().isInterrupted || request != generation) return@submit
+                val titleKey = series.ifBlank { ContentIds.rootUrl(current) }
+                TitleLanguageCache.merge(
+                    applicationContext, sourceId, titleKey,
+                    AnimePlaybackCatalogue.options(original.providers, alternatives),
+                    supplemental = alternatives.isNotEmpty(),
+                )
+                val sub = when {
+                    sourceId != "anime" -> null
+                    preferredTrack == "ja" -> requestedCaption
+                    explicitCaption && preferredTrack.startsWith("ja+") -> preferredTrack.substringAfter('+')
+                    else -> null
+                }
+                val available = if (sub == null) page.providers else page.providers.filter { provider ->
+                    provider.trackKey == "ja+$sub" || alternatives.any { offer ->
+                        offer.provider == provider && offer.provider.trackKey == "ja" &&
+                            offer.captions.any { AnimePlaybackCatalogue.captionCode(it.label) == sub }
+                    }
+                }
+                if (sub != null && available.isEmpty()) {
+                    main.post {
+                        if (valid(request)) {
+                            testOffers = alternatives
+                            episode = page
+                            failure(tr("Dieser Untertitel ist gerade nicht erreichbar.", "This subtitle is currently unavailable."))
+                        }
+                    }
+                    return@submit
+                }
                 val selected =
-                    page.providers.firstOrNull {
+                    available.firstOrNull {
                         it.trackKey == preferredTrack && "${it.url}#${it.trackKey}" !in failedOffers
-                    } ?: page.providers.firstOrNull { "${it.url}#${it.trackKey}" !in failedOffers }
+                    } ?: available.firstOrNull { "${it.url}#${it.trackKey}" !in failedOffers }
                         ?: throw IOException(
                             tr("Dieses Video ist gerade nicht verfügbar.", "This video is currently unavailable.")
                         )
                 // A refreshed missing track must not silently change the audio/subtitle language.
-                if (refresh && selected.trackKey != preferredTrack) {
+                if (refresh && selected.trackKey != preferredTrack && sub == null) {
                     throw IOException(
                         tr(
                             "Die gewählte Sprache ist gerade nicht verfügbar.",
@@ -625,7 +785,26 @@ class PlayerActivity : ComponentActivity() {
                 }
                 main.post {
                     if (valid(request)) {
+                        testOffers = alternatives
                         episode = page
+                        if (defer && extra != null) {
+                            extraLookup.submit {
+                                val more = runCatching { extra.get() }.getOrNull().orEmpty()
+                                if (more.isNotEmpty()) TitleLanguageCache.merge(
+                                    applicationContext, sourceId, titleKey,
+                                    AnimePlaybackCatalogue.options(original.providers, more),
+                                    supplemental = true,
+                                )
+                                main.post {
+                                    if (!stopped && extraTask === extra && episodeUrl == current && episode === page && more.isNotEmpty()) {
+                                        testOffers = more
+                                        val enriched = page.copy(providers = page.providers + more.map { it.provider })
+                                        episode = enriched
+                                        if (trackPicker.isAudioOpen) showAnimeLanguageMenu(null, enriched)
+                                    }
+                                }
+                            }
+                        }
                         val movies = source as? MovieCatalog
                         if (movies != null) {
                             movieLookup?.cancel()
@@ -642,7 +821,7 @@ class PlayerActivity : ComponentActivity() {
                         }
                         commentsPanel?.let { compact.removeView(it) }
                         commentsPanel = null
-                        if (sourceId == "anime") {
+                        if (sourceId == "anime" && supplementalAnime == null) {
                             commentsPanel = JellyPlayerOverlay.comments(
                                 this,
                                 page.seriesId,
@@ -652,6 +831,10 @@ class PlayerActivity : ComponentActivity() {
                                 startActivity(Intent(this, MainActivity::class.java).putExtra("showAccount", true))
                             }
                             compact.addView(commentsPanel)
+                        }
+                        if (sub != null) {
+                            requestedCaption = sub.takeIf { selected.trackKey == "ja" }
+                            requestedAudio = selected.trackKey
                         }
                         resolve(selected, userChoice = false)
                     }
@@ -665,101 +848,25 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun resolve(offer: Provider, userChoice: Boolean, verified: Boolean = false) {
-        verification?.close()
-        verification = null
-        clearSkip()
-        main.removeCallbacks(tick)
-        if (userChoice) renewed = false
-        player?.let { currentPlayer ->
-            position = currentPlayer.currentPosition
-            playing = currentPlayer.playWhenReady
-            if (currentPlayer.duration > 0) duration = currentPlayer.duration
-            save()
-            currentPlayer.pause()
-        }
-        if (verified) playing = true
+        if (stopped) return
         val request = ++generation
+        val catalogue = source
+        val captions = testOffers.firstOrNull { it.provider == offer }
+            ?.let { AnimePlaybackCatalogue.playableCaptions(it, requestedCaption) }.orEmpty()
         pending?.cancel(true)
-        busy.visibility = View.VISIBLE
-        setStatus(tr("Video wird vorbereitet …", "Preparing video …"))
+        setStatus(tr("Video wird geladen …", "Loading video…"))
         pending = work.submit {
             try {
-                val media: Media =
-                    if (verified) {
-                        StreamResolver(
-                            HttpTransport(),
-                            CookieManager(null, CookiePolicy.ACCEPT_ORIGINAL_SERVER),
-                            emptySet(),
-                            URI.create(episodeUrl).resolve("/").toString(),
-                        ).resolve(offer)
-                    } else {
-                        source.resolve(offer)
-                    }
+                val media = catalogue.resolve(offer)
                 main.post {
                     if (valid(request)) {
                         active = offer
-                        preferredProvider = offer.name
-                        preferredTrack = offer.trackKey
-                        attach(media)
+                        attach(media, captions)
                     }
                 }
-            } catch (e: Exception) {
-                main.post {
-                    if (valid(request)) {
-                        if (e is StreamResolver.VerificationRequiredException) verifyOffer(offer, request)
-                        else tryNext(offer, e)
-                    }
-                }
+            } catch (error: Exception) {
+                main.post { if (valid(request)) tryNext(offer, error) }
             }
-        }
-    }
-
-    private fun verifyOffer(offer: Provider, request: Int) {
-        busy.visibility = View.GONE
-        setStatus(tr("Bestätigung erforderlich", "Verification required"))
-        if (verification != null) return
-        try {
-            verification = StreamVerificationDialog(
-                this,
-                episodeUrl,
-                offer,
-                { u -> source.url(u).isNotBlank() },
-                en,
-                success = { result ->
-                    verification = null
-                    if (!valid(request)) return@StreamVerificationDialog
-                    source.acceptBrowserSession(result.sourceOrigin, result.cookies)
-                    failedOffers.add("${offer.url}#${offer.trackKey}")
-                    resolve(
-                        Provider(offer.name, offer.language, result.providerUrl, offer.trackKey, offer.linkId),
-                        userChoice = false,
-                        verified = true,
-                    )
-                },
-                cancel = {
-                    verification = null
-                    if (valid(request)) setStatus(tr("Bestätigung abgebrochen", "Verification cancelled"))
-                },
-                error = {
-                    verification = null
-                    if (valid(request)) {
-                        failure(
-                            tr(
-                                "Die Bestätigung konnte nicht geladen werden. Versuche es erneut.",
-                                "Verification could not load. Please try again.",
-                            )
-                        )
-                    }
-                },
-            )
-        } catch (_: RuntimeException) {
-            verification = null
-            failure(
-                tr(
-                    "Die Bestätigung konnte nicht geöffnet werden. Prüfe, ob Android System WebView verfügbar und aktuell ist.",
-                    "Verification could not open. Check that Android System WebView is available and up to date.",
-                )
-            )
         }
     }
 
@@ -790,9 +897,8 @@ class PlayerActivity : ComponentActivity() {
     private fun valid(request: Int): Boolean =
         !isFinishing && !isDestroyed && !stopped && request == generation
 
-    private fun attach(media: Media) {
+    private fun attach(media: Media, captions: List<AnimePlaybackCatalogue.Caption>) {
         player?.let {
-            hasSubtitles = false
             view.player = null
             it.release()
         }
@@ -805,7 +911,7 @@ class PlayerActivity : ComponentActivity() {
             http.setDefaultRequestProperties(mapOf("Referer" to media.referer))
         }
         val exo = ExoPlayer.Builder(this, DefaultRenderersFactory(this).setEnableDecoderFallback(true))
-            .setMediaSourceFactory(DefaultMediaSourceFactory(http))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(this, http)))
             .build()
         exo.setAudioAttributes(
             AudioAttributes.Builder()
@@ -816,7 +922,9 @@ class PlayerActivity : ComponentActivity() {
         )
         exo.setHandleAudioBecomingNoisy(true)
         exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
-            .setPreferredAudioLanguage(requestedAudio.substringBefore("+"))
+            .setPreferredAudioLanguage(if (sourceId == "anime" && active?.trackKey?.substringBefore("+") == "ja") "ja" else requestedAudio.substringBefore("+"))
+            .setPreferredTextLanguage(requestedCaption)
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, explicitCaption && requestedCaption == null)
             .build()
         sampleAt = 0L
         sampleWasPlaying = false
@@ -826,9 +934,7 @@ class PlayerActivity : ComponentActivity() {
         exo.addListener(object : Player.Listener {
             override fun onTracksChanged(tracks: Tracks) {
                 if (player !== exo) return
-                hasSubtitles = tracks.groups.any { group ->
-                    group.type == C.TRACK_TYPE_TEXT && (0 until group.length).any { group.isTrackSupported(it) }
-                }
+                updateLanguageButton(tracks)
                 if (requestedHeight <= 0) return
                 val options = qualityOptions(tracks)
                 val target = options[requestedHeight] ?: return
@@ -890,6 +996,17 @@ class PlayerActivity : ComponentActivity() {
         })
         val item = MediaItem.Builder()
             .setUri(media.url)
+            .setSubtitleConfigurations(captions
+                .distinctBy { AnimePlaybackCatalogue.captionCode(it.label) ?: it.label }
+                .map { caption ->
+                    val code = AnimePlaybackCatalogue.captionCode(caption.label)
+                    MediaItem.SubtitleConfiguration.Builder(android.net.Uri.parse(caption.url))
+                        .setLabel(code?.let { AnimePlaybackCatalogue.captionName(it, en) } ?: caption.label)
+                        .setLanguage(code)
+                        .setMimeType(caption.mime)
+                        .setSelectionFlags(if (code != null && code == requestedCaption) C.SELECTION_FLAG_DEFAULT else 0)
+                        .build()
+                })
             .setMediaMetadata(MediaMetadata.Builder().setTitle(title).build())
         if (media.mimeType.isNotBlank()) item.setMimeType(media.mimeType)
         exo.setMediaItem(item.build(), max(0L, position))
@@ -940,7 +1057,7 @@ class PlayerActivity : ComponentActivity() {
         }
     }
 
-    internal fun chooseSubtitles() {
+    private fun chooseSubtitles() {
         val engine = player ?: return
         val labels = arrayListOf(tr("Aus", "Off"))
         val choices = mutableListOf<TrackSelectionOverride>()
@@ -951,7 +1068,7 @@ class PlayerActivity : ComponentActivity() {
                 if (!group.isTrackSupported(i)) continue
                 val format = group.getTrackFormat(i)
                 val language = format.language?.takeUnless { it == "und" }
-                    ?.let { Locale.forLanguageTag(it).getDisplayName(if (en) Locale.ENGLISH else Locale.GERMAN) }
+                    ?.let { Locale.forLanguageTag(it).getDisplayName(AppLanguage.locale) }
                 val name = listOfNotNull(language, format.label).filter { it.isNotBlank() }
                     .distinct().joinToString(" · ").ifBlank { tr("Untertitel", "Subtitles") }
                 labels.add(if (name in labels) "$name · ${labels.size}" else name)
@@ -961,7 +1078,11 @@ class PlayerActivity : ComponentActivity() {
         }
         if (choices.isEmpty()) return
         trackPicker.show(TrackPicker.Kind.SUBTITLES, labels, selected, IntConsumer { index ->
-            if (engine !== player) return@IntConsumer
+            if (engine !== player || index !in labels.indices) return@IntConsumer
+            explicitCaption = true
+            requestedCaption = if (index == 0) null else choices[index-1].let {
+                it.mediaTrackGroup.getFormat(it.trackIndices.first()).language
+            }
             val params = engine.trackSelectionParameters.buildUpon()
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, index == 0)
@@ -970,16 +1091,24 @@ class PlayerActivity : ComponentActivity() {
         })
     }
 
-    internal fun chooseSource() {
+    internal fun chooseSource() = chooseSource(null)
+
+    private fun chooseSource(anchor: View?) {
         val currentEp = episode
         if (currentEp == null || currentEp.providers.isEmpty()) {
+            if (pending?.isDone == false) return
             failedOffers.clear()
             loadOffers(true)
+            return
+        }
+        if (sourceId == "anime") {
+            showAnimeLanguageMenu(anchor, currentEp)
             return
         }
         val languages = linkedMapOf<String, String>()
         val providers = currentEp.providers + movieAudio
         for (p in providers) {
+            if (p.trackKey == "ja") continue
             languages.putIfAbsent(p.trackKey, Languages.label(p.trackKey, p.language, en))
         }
         val audio = linkedMapOf<String, TrackSelectionOverride>()
@@ -1000,6 +1129,7 @@ class PlayerActivity : ComponentActivity() {
                         language != null -> language
                         else -> "embedded-${audio.size}"
                     }
+                    if (code == "ja") continue
                     val picked = group.isTrackSelected(i)
                     if (code in audio && !picked) continue
                     val label = when {
@@ -1020,10 +1150,20 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
+        val canChooseSubtitles = engine?.currentTracks?.groups?.any { group ->
+            group.type == C.TRACK_TYPE_TEXT && (0 until group.length).any { group.isTrackSupported(it) }
+        } == true
+        if (languages.isEmpty() && !canChooseSubtitles) return
         val keys = ArrayList(languages.keys)
         val labels = ArrayList(languages.values)
-        trackPicker.show(TrackPicker.Kind.AUDIO, labels, keys.indexOf(selected), IntConsumer { which ->
+        if (canChooseSubtitles) labels.add(tr("Untertitel", "Subtitles"))
+        val select = IntConsumer { which ->
             if (episode !== currentEp || engine !== player) return@IntConsumer
+            if (canChooseSubtitles && which == keys.size) {
+                chooseSubtitles()
+                return@IntConsumer
+            }
+            if (which !in keys.indices) return@IntConsumer
             val override = audio[keys[which]]
             if (override != null && engine != null && engine === player && engine.playerError == null) {
                 engine.trackSelectionParameters = engine.trackSelectionParameters.buildUpon()
@@ -1038,7 +1178,156 @@ class PlayerActivity : ComponentActivity() {
             failedOffers.clear()
             val next = providers.first { it.trackKey == preferredTrack }
             resolve(next, userChoice = true)
-        })
+        }
+        if (anchor == null) trackPicker.show(TrackPicker.Kind.AUDIO, labels, keys.indexOf(selected), select)
+        else showLanguageDropdown(anchor, labels, select)
+    }
+
+    private fun showLanguageDropdown(anchor: View, labels: List<String>, select: IntConsumer) {
+        val colors = PhoneBrand.read(this)
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10f), dp(10f), dp(10f), dp(10f))
+        }
+        val screen = resources.displayMetrics
+        val content = ScrollView(this).apply { addView(menu) }
+        val width = min(dp(276f), screen.widthPixels - dp(32f))
+        val popup = android.widget.PopupWindow(content, width, -2, true).apply {
+            setBackgroundDrawable(playerSurface(colors.background, colors.secondary, 20f))
+            elevation = dp(12f).toFloat()
+            isOutsideTouchable = true
+        }
+        labels.forEachIndexed { index, label ->
+            val heading = label == "Dub" || label == "Sub"
+            val option = text(label, if (heading) 13f else 15f).apply {
+                setPadding(dp(14f), dp(9f), dp(14f), dp(9f))
+                if (heading) {
+                    setTextColor(colors.accent)
+                    setTypeface(typeface, Typeface.BOLD)
+                    if (android.os.Build.VERSION.SDK_INT >= 28) isAccessibilityHeading = true
+                } else {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(48f)
+                    background = playerSurface(colors.top, colors.surface, 12f)
+                    setOnClickListener {
+                        popup.dismiss()
+                        select.accept(index)
+                    }
+                }
+            }
+            menu.addView(option, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(4f) })
+        }
+        menu.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+        popup.height = min(menu.measuredHeight, popup.getMaxAvailableHeight(anchor) - dp(8f))
+        popup.showAsDropDown(anchor, 0, dp(4f))
+    }
+
+    private fun playerSurface(fill: Int, outline: Int, radius: Float) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(fill)
+            setStroke(dp(1f), outline)
+            cornerRadius = dp(radius).toFloat()
+        }
+
+    private fun showAnimeLanguageMenu(anchor: View?, page: EpisodePage) {
+        val labels = mutableListOf<String>()
+        val actions = mutableListOf<(() -> Unit)?>()
+        var selected = -1
+        fun add(label: String, checked: Boolean = false, action: (() -> Unit)? = null) {
+            if (checked && selected < 0) selected = labels.size
+            labels.add(label)
+            actions.add(action)
+        }
+        val selectedEpisode = episodeUrl
+        val playingTrack = active?.trackKey ?: preferredTrack
+        val selectedCaption = requestedCaption
+        fun pick(offer: Provider, caption: String?) {
+            if (episodeUrl != selectedEpisode || episode?.providers?.contains(offer) != true) return
+            explicitCaption = true
+            requestedCaption = caption
+            requestedAudio = offer.trackKey
+            if (active == offer && player?.playerError == null && player != null && testOffers.any { it.provider == offer }) {
+                val engine = player ?: return
+                val available = engine.currentTracks.groups.firstNotNullOfOrNull { group ->
+                    (0 until group.length).firstOrNull {
+                        caption != null && group.type == C.TRACK_TYPE_TEXT && group.isTrackSupported(it) &&
+                            (AnimePlaybackCatalogue.captionCode(group.getTrackFormat(it).language.orEmpty())
+                                ?: AnimePlaybackCatalogue.captionCode(group.getTrackFormat(it).label.orEmpty())) == caption
+                    }?.let { TrackSelectionOverride(group.mediaTrackGroup, listOf(it)) }
+                }
+                if (caption == null || available != null) {
+                    val params = engine.trackSelectionParameters.buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, caption == null)
+                    if (available != null) params.setOverrideForType(available)
+                    engine.trackSelectionParameters = params.build()
+                    return
+                }
+            }
+            preferredTrack = offer.trackKey
+            failedOffers.clear()
+            resolve(offer, userChoice = true)
+        }
+        val dubs = page.providers.filter { it.trackKey !in setOf("ja", "und") && '+' !in it.trackKey }
+            .distinctBy { it.trackKey }
+        if (dubs.isNotEmpty()) add("Dub")
+        dubs.forEach { offer ->
+            add(AnimePlaybackCatalogue.captionName(offer.trackKey, en), offer.trackKey == playingTrack) { pick(offer, null) }
+        }
+        val subIndex = labels.size
+        val sources = testOffers.filter { it.provider.trackKey == "ja" }
+            .sortedBy { it.provider != active }
+        val codes = linkedSetOf<String>()
+        val engine = player
+        if (engine != null && active?.trackKey == "ja") {
+            for (group in engine.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }) {
+                for (i in 0 until group.length) {
+                    if (!group.isTrackSupported(i)) continue
+                    val format = group.getTrackFormat(i)
+                    val code = AnimePlaybackCatalogue.captionCode(format.language.orEmpty())
+                        ?: AnimePlaybackCatalogue.captionCode(format.label.orEmpty()) ?: continue
+                    if (!codes.add(code)) continue
+                    val selection = TrackSelectionOverride(group.mediaTrackGroup, listOf(i))
+                    add(AnimePlaybackCatalogue.captionName(code, en), selectedCaption == code ||
+                        (selectedCaption == null && group.isTrackSelected(i))) {
+                        if (engine === player) {
+                            explicitCaption = true
+                            requestedCaption = code
+                            engine.trackSelectionParameters = engine.trackSelectionParameters.buildUpon()
+                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                .setOverrideForType(selection).build()
+                        }
+                    }
+                }
+            }
+        }
+        for (offer in sources) {
+            for (caption in offer.captions) {
+                val code = AnimePlaybackCatalogue.captionCode(caption.label) ?: continue
+                if (!codes.add(code)) continue
+                add(AnimePlaybackCatalogue.captionName(code, en), playingTrack == "ja" && selectedCaption == code) {
+                    pick(offer.provider, code)
+                }
+            }
+        }
+        for (hard in page.providers.filter { it.trackKey.startsWith("ja+") }) {
+            val code = hard.trackKey.substringAfter('+')
+            if (codes.add(code)) add(AnimePlaybackCatalogue.captionName(code, en), hard.trackKey == playingTrack) {
+                pick(hard, null)
+            }
+        }
+        if (labels.size > subIndex) {
+            labels.add(subIndex, "Sub")
+            actions.add(subIndex, null)
+            if (selected >= subIndex) selected++
+        }
+        if (labels.isEmpty()) {
+            Toast.makeText(this, tr("Keine Untertitel gefunden.", "No subtitles found."), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val select = IntConsumer { index -> actions.getOrNull(index)?.invoke() }
+        if (anchor != null) showLanguageDropdown(anchor, labels, select)
+        else trackPicker.show(TrackPicker.Kind.AUDIO, labels, selected, select)
     }
 
     internal fun chooseQuality() {
@@ -1283,18 +1572,17 @@ class PlayerActivity : ComponentActivity() {
     override fun onStop() {
         stopped = true
         movieLookup?.cancel()
-        verification?.close()
-        verification = null
+
         generation++
         navigationGeneration++
         navigationTask?.cancel(true)
+        extraTask?.cancel(true)
         pending?.cancel(true)
         clearSkip()
         main.removeCallbacks(tick)
         player?.let {
             playing = it.playWhenReady
             save()
-            hasSubtitles = false
             view.player = null
             it.release()
             player = null
@@ -1312,6 +1600,8 @@ class PlayerActivity : ComponentActivity() {
         state.putString("provider", preferredProvider)
         state.putString("track", preferredTrack)
         state.putString("requestedAudio", requestedAudio)
+        state.putString("requestedCaption", requestedCaption)
+        state.putBoolean("explicitCaption", explicitCaption)
         state.putInt("videoHeight", requestedHeight)
         state.putBoolean("seen", seenAttempted)
         state.putBoolean("fullscreen", fullscreen)
@@ -1323,6 +1613,7 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         generation++
+        extraLookup.shutdownNow()
         work.shutdownNow()
         main.removeCallbacksAndMessages(null)
         super.onDestroy()
@@ -1339,12 +1630,50 @@ class PlayerActivity : ComponentActivity() {
         finish()
     }
 
+    internal fun playerSeasonTitle(): String {
+        val number = episodeUrl.substringAfter("/staffel-", "").substringBefore('/').toIntOrNull()
+        return when {
+            number == 0 -> tr("Filme & Specials", "Movies & specials")
+            number != null -> tr("Staffel $number", "Season $number")
+            else -> tr("Staffelfolgen", "Season episodes")
+        }
+    }
+
+    internal fun playerEpisodeWatched(entry: Episode): Boolean = store?.watched(entry.url) ?: entry.seen
+
+    internal fun togglePlayerEpisodeWatched(entry: Episode) {
+        if (!entry.available) return
+        if (ContentIds.episodeKey(entry.url) == ContentIds.episodeKey(episodeUrl)) save()
+        store?.toggleWatched(entry.url)
+    }
+
+    internal fun openPlayerEpisode(entry: Episode) {
+        if (ContentIds.episodeKey(entry.url) != ContentIds.episodeKey(episodeUrl)) changeEpisode(entry)
+    }
+
+    internal suspend fun playerEpisodeSummary(url: String): String {
+        if (url == episodeUrl && episode != null) return episode?.description.orEmpty()
+        playerSummaries[url]?.let { return it }
+        if (source.url(url).isBlank()) return ""
+        val synopsis = try {
+            kotlinx.coroutines.withContext(Dispatchers.IO) { source.episode(url).description }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            ""
+        }
+        if (playerSummaries.size >= 32) playerSummaries.keys.firstOrNull()?.let(playerSummaries::remove)
+        playerSummaries[url] = synopsis
+        return synopsis
+    }
+
     private fun loadNavigation() {
         val request = ++navigationGeneration
         val current = episodeUrl
         navigationFailed = false
         previousEpisode = null
         nextEpisode = null
+        if (tv) playerSeason = emptyList()
         navigationTask?.cancel(true)
         navigationTask = work.submit {
             try {
@@ -1353,6 +1682,7 @@ class PlayerActivity : ComponentActivity() {
                     if (!stopped && !isDestroyed && request == navigationGeneration) {
                         previousEpisode = n.previous
                         nextEpisode = n.next
+                        if (tv) playerSeason = n.seasonEpisodes else showSeasonEpisodes(n.seasonEpisodes)
                         player?.let(::advanceAfterPlayback)
                     }
                 }
@@ -1362,6 +1692,109 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun showSeasonEpisodes(items: List<Episode>) {
+        seasonPanel.removeAllViews()
+        seasonPanel.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
+        if (items.isEmpty()) return
+        val colors = PhoneBrand.read(this)
+        seasonPanel.background = null
+        (seasonPanel.layoutParams as? LinearLayout.LayoutParams)?.apply {
+            setMargins(0, 0, 0, dp(12f))
+        }
+        val number = episodeUrl.substringAfter("/staffel-", "").substringBefore('/').toIntOrNull()
+        val heading = if (number != null) tr("Staffel $number", "Season $number") else tr("Folgen", "Episodes")
+        seasonPanel.addView(text(heading, 18f).apply {
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(6f), 0, dp(3f))
+        })
+        seasonPanel.addView(text(seriesTitle, 13f).apply {
+            setTextColor(colors.accent)
+            setPadding(0, 0, 0, dp(12f))
+        })
+        val scroll = ScrollView(this).apply {
+            isNestedScrollingEnabled = true
+            isFillViewport = true
+            setOnTouchListener { view, event ->
+                view.parent.requestDisallowInterceptTouchEvent(
+                    event.actionMasked != android.view.MotionEvent.ACTION_UP &&
+                        event.actionMasked != android.view.MotionEvent.ACTION_CANCEL,
+                )
+                false
+            }
+        }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        var selected: View? = null
+        for (entry in items) {
+            val current = ContentIds.episodeKey(entry.url) == ContentIds.episodeKey(episodeUrl)
+            val row = LinearLayout(this).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10f), dp(12f), dp(10f), dp(12f))
+                background = playerSurface(if (current) colors.top else colors.background,
+                    if (current) colors.accent else colors.surface, 16f)
+                if (!entry.available) alpha = .45f
+                if (entry.available && !current) setOnClickListener { changeEpisode(entry) }
+            }
+            if (current) selected = row
+            val dot = View(this)
+            if (current) {
+                dot.background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(colors.accent, colors.accent, (colors.accent and 0xffffff) or 0x66000000, colors.accent and 0xffffff)
+                ).apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    gradientType = android.graphics.drawable.GradientDrawable.RADIAL_GRADIENT
+                    gradientRadius = dp(10f).toFloat()
+                }
+                dot.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                    override fun onViewAttachedToWindow(v: View) {
+                        if (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) return
+                        v.startAnimation(android.view.animation.AlphaAnimation(1f, .18f).apply {
+                            duration = 850L
+                            repeatMode = android.view.animation.Animation.REVERSE
+                            repeatCount = android.view.animation.Animation.INFINITE
+                        })
+                    }
+                    override fun onViewDetachedFromWindow(v: View) = v.clearAnimation()
+                })
+            }
+            row.addView(dot, LinearLayout.LayoutParams(dp(20f), dp(20f)))
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12f), 0, dp(4f), 0)
+            }
+            info.addView(text(entry.title, 15f).apply { setTypeface(typeface, Typeface.BOLD) })
+            val detail = text("", 12f)
+            info.addView(detail)
+            row.addView(info, LinearLayout.LayoutParams(0, -2, 1f))
+            val mark = text("", 19f).apply { gravity = Gravity.CENTER }
+            fun update() {
+                val watched = store?.watched(entry.url) ?: entry.seen
+                val state = when {
+                    !entry.available -> tr("Demnächst", "Soon")
+                    watched -> tr("Gesehen", "Watched")
+                    else -> tr("Nicht gesehen", "Not watched")
+                }
+                detail.text = "${entry.number} · $state"
+                detail.setTextColor(if (watched) colors.accent else colors.text)
+                mark.text = if (watched) "✓" else "○"
+                mark.contentDescription = if (watched) tr("Als ungesehen markieren", "Mark unwatched")
+                    else tr("Als gesehen markieren", "Mark watched")
+            }
+            update()
+            if (entry.available) {
+                mark.setOnClickListener {
+                    store?.toggleWatched(entry.url)
+                    update()
+                }
+                row.addView(mark, LinearLayout.LayoutParams(dp(48f), dp(48f)))
+            }
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10f) })
+        }
+        scroll.addView(list)
+        seasonPanel.addView(scroll, LinearLayout.LayoutParams(-1, dp(290f)))
+        selected?.let { activeRow -> scroll.post { scroll.scrollTo(0, activeRow.top) } }
     }
 
     private fun advanceAfterPlayback(engine: ExoPlayer) {
@@ -1382,14 +1815,15 @@ class PlayerActivity : ComponentActivity() {
         pending?.cancel(true)
         main.removeCallbacks(tick)
         player?.let {
-            hasSubtitles = false
             view.player = null
             it.release()
             player = null
         }
         clearSkip()
         dismissed.clear()
+        testOffers = emptyList()
         episodeUrl = target.url
+        if (::seasonPanel.isInitialized && !tv) seasonPanel.visibility = View.GONE
         title = target.title
         position = 0
         duration = 0

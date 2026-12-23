@@ -47,7 +47,7 @@ internal fun LazyListScope.library(m: PhoneModel, header: Boolean = true) {
     item {
         FavoriteSection(
             m = m,
-            title = "Watchlist",
+            title = AppLanguage.text("Watchlist", "Watchlist"),
             items = m.libraryItems,
             tvEntry = "library",
             hint = holdHint,
@@ -124,7 +124,7 @@ internal fun LazyListScope.localLibrary(m: PhoneModel) {
         item {
             FavoriteSection(
                 m = m,
-                title = "Watchlist",
+                title = AppLanguage.text("Watchlist", "Watchlist"),
                 items = m.localWatchlistItems,
                 hint = holdHint,
                 onItemLongClick = { anime -> m.removeLibraryItemWithConfirm(anime, follow = false) },
@@ -195,7 +195,7 @@ internal fun LazyListScope.localListAll(m: PhoneModel) {
 internal fun LazyListScope.listAll(m: PhoneModel, tvUiForCollections: Boolean = false) {
     heading(
         when (m.kind) {
-            "watchlist" -> "Watchlist"
+            "watchlist" -> AppLanguage.text("Watchlist", "Watchlist")
             "subscribed" -> m.tr("Abos", "Following")
             else -> m.tr("Sammlungen", "Collections")
         }

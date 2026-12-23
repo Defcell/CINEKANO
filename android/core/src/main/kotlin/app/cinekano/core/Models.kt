@@ -10,7 +10,10 @@ object Models {
         val label: String,
         val aliases: String = title,
         val seriesId: Long = 0L,
-        val portraitBackdrop: String = ""
+        val portraitBackdrop: String = "",
+        val listedYear: Int = 0,
+        val listedEpisodes: Int = 0,
+        val listedRating: String = ""
     )
 
     data class Shelf(
@@ -60,6 +63,7 @@ object Models {
         val seasonNumber: Int = 0,
         val episodeNumber: Int = 0,
         val movieInfo: String = "",
+        val description: String = "",
     )
 
     data class LoginForm(

@@ -41,10 +41,10 @@ internal class CoverAnchor(private val host: FlightHost?) {
     var bitmap by mutableStateOf<Bitmap?>(null)
     var bounds by mutableStateOf(Rect.Zero)
     val hidden get() = host?.active === this
-    fun open(m: PhoneModel, url: String) {
+    fun open(m: PhoneModel, url: String, seasonal: app.cinekano.core.Models.Anime? = null) {
         if (host?.active != null || url.isBlank()) return
         val route = m.route
-        m.openDetail(url)
+        if (seasonal != null && AnimeSeasons.isSeasonItem(seasonal)) m.openSeasonalAnime(seasonal) else m.openDetail(url)
         if (host != null && m.route == "detail" && route != "detail" && !bounds.isEmpty) {
             host.origin = route
             host.active = this

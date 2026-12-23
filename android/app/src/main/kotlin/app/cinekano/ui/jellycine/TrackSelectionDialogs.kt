@@ -7,9 +7,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,6 +43,7 @@ private data class TrackDisplayInfo(
     val title: String,
     val subtitle: String = "",
     val description: String = "",
+    val section: String? = null,
 )
 
 internal class TrackPicker {
@@ -59,6 +60,9 @@ internal class TrackPicker {
     val isOpen
         get() = options != null
 
+    val isAudioOpen
+        get() = options?.kind == Kind.AUDIO
+
     fun show(kind: Kind, labels: List<String>, selected: Int, select: IntConsumer) {
         if (labels.isNotEmpty()) options = Options(kind, labels, selected, select)
     }
@@ -66,22 +70,26 @@ internal class TrackPicker {
     @Composable
     fun Content(en: Boolean) {
         val value = options ?: return
+        // Preserve the original callback indices. Section text has no focus target.
+        val selectable = value.labels.indices.filterNot { index ->
+            value.kind == Kind.AUDIO && value.labels[index] in setOf("Dub", "Sub")
+        }
         TrackSelectionDialog(
             title = when (value.kind) {
-                Kind.AUDIO -> if (en) "Language" else "Sprache"
-                Kind.VIDEO -> if (en) "Video quality" else "Videoqualität"
-                Kind.SUBTITLES -> if (en) "Subtitles" else "Untertitel"
+                Kind.AUDIO -> AppLanguage.text("Sprache", "Language")
+                Kind.VIDEO -> AppLanguage.text("Videoqualität", "Video quality")
+                Kind.SUBTITLES -> AppLanguage.text("Untertitel", "Subtitles")
             },
             helperText = "",
-            itemCountLabel = if (en) "options" else "Optionen",
-            closeLabel = if (en) "Close" else "Schließen",
+            itemCountLabel = AppLanguage.text("Optionen", "options"),
+            closeLabel = AppLanguage.text("Schließen", "Close"),
             icon = when (value.kind) {
                 Kind.AUDIO -> Icons.Outlined.Audiotrack
                 Kind.VIDEO -> Icons.Outlined.HighQuality
                 Kind.SUBTITLES -> Icons.Outlined.Subtitles
             },
             accentColor = Ocean,
-            tracks = value.labels.indices.toList(),
+            tracks = selectable,
             currentTrack = value.selected,
             onTrackSelected = { id ->
                 options = null
@@ -90,7 +98,12 @@ internal class TrackPicker {
             onDismiss = { options = null },
             trackKey = { it.toString() },
             isTrackSelected = { i, selected -> i == selected },
-            trackDisplayInfo = { TrackDisplayInfo(value.labels[it]) },
+            trackDisplayInfo = { index ->
+                val heading = value.labels.getOrNull(index - 1)?.takeIf {
+                    value.kind == Kind.AUDIO && it in setOf("Dub", "Sub")
+                }
+                TrackDisplayInfo(value.labels[index], section = heading)
+            },
         )
     }
 }
@@ -112,7 +125,7 @@ private fun <T> TrackSelectionDialog(
     trackDisplayInfo: (T) -> TrackDisplayInfo,
 ) where T : Any {
     val tv = tvUi
-    val optionFocus = remember { FocusRequester() }
+    val targets = remember(tracks) { tracks.map { FocusRequester() } }
     val initialIndex = tracks.indexOf(currentTrack).coerceAtLeast(0)
     Dialog(
         onDismissRequest = onDismiss,
@@ -171,34 +184,37 @@ private fun <T> TrackSelectionDialog(
                         )
 
                         if (tracks.isNotEmpty()) {
-                            LazyColumn(
-                                state = rememberLazyListState(initialFirstVisibleItemIndex = if (tv) initialIndex else 0),
-                                modifier = Modifier.weight(1f, fill = false).heightIn(max = listMaxHeight),
+                            val scroll = rememberScrollState()
+                            Column(
+                                modifier = Modifier.weight(1f, fill = false).heightIn(max = listMaxHeight)
+                                    .verticalScroll(scroll),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                itemsIndexed(
-                                    items = tracks,
-                                    key = { _, track -> trackKey(track) },
-                                ) { index, track ->
-                                    val displayInfo = trackDisplayInfo(track)
-                                    val isSelected = isTrackSelected(track, currentTrack)
-                                    val trackId = trackKey(track)
-
+                                tracks.forEachIndexed { index, track ->
+                                    val info = trackDisplayInfo(track)
+                                    info.section?.let { label ->
+                                        Text(label, color = accentColor, fontWeight = FontWeight.SemiBold,
+                                            modifier = Modifier.padding(start = 8.dp, top = 4.dp))
+                                    }
                                     TrackRow(
                                         indexLabel = (index + 1).toString(),
-                                        title = displayInfo.title,
-                                        subtitle = displayInfo.subtitle,
-                                        description = displayInfo.description,
-                                        isSelected = isSelected,
+                                        title = info.title,
+                                        subtitle = info.subtitle,
+                                        description = info.description,
+                                        isSelected = isTrackSelected(track, currentTrack),
                                         accentColor = accentColor,
-                                        modifier = if (tv && index == initialIndex) Modifier.focusRequester(optionFocus)
-                                        else Modifier,
-                                        onSelected = { onTrackSelected(trackId) },
+                                        modifier = if (!tv) Modifier else Modifier.focusRequester(targets[index])
+                                            .focusProperties {
+                                                if (index > 0) up = targets[index - 1]
+                                                if (index < targets.lastIndex) down = targets[index + 1]
+                                            },
+                                        onSelected = { onTrackSelected(trackKey(track)) },
                                     )
-                                    if (tv && index == initialIndex) {
-                                        LaunchedEffect(Unit) { optionFocus.requestFocus() }
-                                    }
                                 }
+                            }
+                            if (tv) LaunchedEffect(targets, initialIndex) {
+                                withFrameNanos { }
+                                targets[initialIndex].requestFocus()
                             }
                         }
                         Row(Modifier.fillMaxWidth()) {
@@ -383,7 +399,7 @@ private fun SelectionIndicator(isSelected: Boolean, accentColor: Color) {
         if (isSelected) {
             Icon(
                 imageVector = Icons.Default.Check,
-                contentDescription = "Selected",
+                contentDescription = AppLanguage.text("Ausgewählt", "Selected"),
                 tint = Color.White,
                 modifier = Modifier.size(13.dp),
             )
