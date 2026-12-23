@@ -84,6 +84,8 @@ internal class StartupSplash(activity: Activity) {
             }
         })
         logo.addLottieOnCompositionLoadedListener {
+            // The phone intro is drawn on a tall portrait canvas; fill landscape screens instead of shrinking it.
+            logo.scaleType = ImageView.ScaleType.CENTER_CROP
             if (!paused && !ended && !closed) logo.playAnimation()
         }
         logo.repeatCount = 0
