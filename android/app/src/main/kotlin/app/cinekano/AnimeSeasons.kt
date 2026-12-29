@@ -161,8 +161,8 @@ internal object AnimeSeasons {
             .map(::key).filter(String::isNotBlank).distinct()
     }
 
-    fun combine(aniWorld: List<Anime>, myAnimeList: List<Anime>, query: String): List<Anime> {
-        val primary = aniWorld.distinctBy { ContentIds.seriesKey(it.url).ifBlank { it.url } }
+    fun combine(localItems: List<Anime>, myAnimeList: List<Anime>, query: String): List<Anime> {
+        val primary = localItems.distinctBy { ContentIds.seriesKey(it.url).ifBlank { it.url } }
         if (myAnimeList.isEmpty()) return if (query.isBlank()) primary else SiteParser.search(primary, query)
 
         val byTitle = HashMap<String, MutableList<Anime>>()

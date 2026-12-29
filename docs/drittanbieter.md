@@ -2,12 +2,11 @@
 
 - AndroidX Media3: Apache License 2.0, Android Open Source Project. Native Videowiedergabe, HLS, DASH und Player-Oberfläche.
 - Gson: Apache License 2.0, Google. JSON-Daten der Website und Playerkonfiguration.
-- Technische Referenz für Hoster-Datenformate: MIT, phoenixthrush und weitere Mitwirkende. Projektname, Namensnennung und vollständige MIT-Bedingungen stehen in den [Lizenzhinweisen](../android/app/src/main/assets/NOTICE.txt).
+- MIT, phoenixthrush und weitere Mitwirkende. Namensnennung und vollständige MIT-Bedingungen stehen in den [Lizenzhinweisen](../android/app/src/main/assets/NOTICE.txt).
 - jsoup: MIT-Lizenz, Jonathan Hedley. Auslesen der HTML-Inhalte als Daten.
 - Android Core Library Desugaring: Lizenzen des Android Open Source Project und OpenJDK gemäß den beigefügten Hinweisen der Abhängigkeit.
 - Robolectric und JUnit werden ausschließlich zum Testen verwendet und nicht in die APK eingebunden.
 - Abgerufene Cover, Beschreibungen und Medien gehören ihren jeweiligen Rechteinhabern. Die Lizenz des App-Codes überträgt keine Rechte an diesen Inhalten.
-- Re-Otaku: ausschließlich visuelle Layoutreferenz, keine übernommenen Code-/Asset-Bestandteile.
 
 - Lottie Android 6.7.1: Apache License 2.0, Airbnb. Native Wiedergabe der bereitgestellten Startanimation.
 - AndroidX AppCompat und weitere AndroidX-Komponenten: Apache License 2.0, Android Open Source Project.

@@ -124,9 +124,9 @@ internal object AnimeFranchise {
 
     suspend fun editions(anime: Anime, site: SiteClient, listedSeasons: List<String>): List<Edition> = coroutineScope {
         val root = ContentIds.rootUrl(anime.url)
-        val isAniWorld = !AnimeSeasons.isSeasonItem(anime)
+        val isLocalTitle = !AnimeSeasons.isSeasonItem(anime)
         val own = async(Dispatchers.IO) {
-            if (!isAniWorld || listedSeasons.none { it.endsWith("/staffel-0") }) emptyList()
+            if (!isLocalTitle || listedSeasons.none { it.endsWith("/staffel-0") }) emptyList()
             else runCatching { site.detail("$root/staffel-0").episodes }.getOrDefault(emptyList())
         }
         val links = async(Dispatchers.IO) {
@@ -156,9 +156,9 @@ internal object AnimeFranchise {
                 val related = relation.anime
                 val known = AnimePlaybackCatalogue.localSeasonForMal(related.url)
                 val tv = relation.format == "tv" && relation.type in setOf("sequel", "prequel")
-                if (known != null && isAniWorld && root.endsWith("/${known.first}") &&
+                if (known != null && isLocalTitle && root.endsWith("/${known.first}") &&
                     listedSeasons.any { it.endsWith("/staffel-${known.second}") }) return@async null
-                if (tv && isAniWorld && known == null &&
+                if (tv && isLocalTitle && known == null &&
                     listedSeasons.count { !it.endsWith("/staffel-0") } > 1) return@async null
                 val owned = ownEpisodes.filter { it.available }
                 if (alreadyListed(related, owned)) {

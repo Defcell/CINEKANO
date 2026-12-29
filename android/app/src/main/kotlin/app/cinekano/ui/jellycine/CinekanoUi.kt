@@ -277,9 +277,6 @@ internal fun CinekanoPhone(
                                                                     m,
                                                                 )
                                                             }
-                                                            "login",
-                                                            "aniworld" -> item { AniWorldAccount(m) }
-                                                            "seriesAccount" -> item { SeriesAccountScreen(m) }
                                                             "account" ->
                                                                 item { PagePadding { Settings(m, updates) } }
                                                         }

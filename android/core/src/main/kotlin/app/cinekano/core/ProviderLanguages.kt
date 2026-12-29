@@ -1,9 +1,8 @@
 package app.cinekano.core
 
-import app.cinekano.core.Models.Provider
 import java.util.Locale
 
-/** Merge offers for one title only, preserving existing mirrors and separating dub and sub. */
+/** Normalize local audio and caption labels. */
 object ProviderLanguages {
     private val known = setOf("de", "en", "ja", "ja+de", "ja+en")
 
@@ -36,18 +35,4 @@ object ProviderLanguages {
         }
     }
 
-    private fun additional(p: Provider) = p.name.trim().let {
-        it.equals("Byse", true) || it.equals("Dodostream", true)
-    }
-
-    fun merge(offers: List<Provider>): List<Provider> {
-        val (extra, existing) = offers.partition(::additional)
-        val result = existing.toMutableList()
-        val used = existing.mapTo(mutableSetOf()) { key(it.trackKey) ?: key(it.language) ?: it.trackKey }
-        for (offer in extra) {
-            val track = key(offer.trackKey) ?: key(offer.language) ?: continue
-            if (used.add(track)) result.add(offer.copy(trackKey = track))
-        }
-        return result
-    }
 }

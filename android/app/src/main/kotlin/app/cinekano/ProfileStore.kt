@@ -214,20 +214,12 @@ internal object ProfileStore {
 
     /** Assign pre-profile data once, to the first profile on this installation. */
     @Synchronized
-    fun importLegacyData(context: Context, profileId: String, sessions: SessionStore) {
+    fun importLegacyData(context: Context, profileId: String) {
         if (profileId.isBlank() || store(context).getBoolean("legacy_imported", false)) return
-        val session = sessions.loadLegacy()
-        val legacyAccount = app.cinekano.core.SiteClient().run {
-            restoreSession(session)
-            accountScope()
-        }
         val prefixes = listOf("library", "following", "playback", "viewing")
         for (prefix in prefixes) {
             val guestKey = if (prefix in listOf("library", "following")) prefix else "${prefix}_guest"
             val guestDestination = "${prefix}_${scope(profileId, "guest")}"
-            if (legacyAccount != "guest" && prefix in listOf("playback", "viewing")) {
-                copyPreferences(context, "${prefix}_$legacyAccount", guestDestination, mergePlayback = true)
-            }
             copyPreferences(context, guestKey, guestDestination, mergePlayback = true)
             for (catalog in listOf("series", "movies")) {
                 copyPreferences(context, "${prefix}_local_$catalog", "${prefix}_${scope(profileId, "local_$catalog")}")
@@ -241,8 +233,6 @@ internal object ProfileStore {
         }
         val inbox = "episodes_inbox_${scope(profileId, "inbox")}"
         copyPreferences(context, "episodes_inbox_guest", inbox)
-        if (legacyAccount != "guest") copyPreferences(context, "episodes_inbox_$legacyAccount", inbox)
-        if (session.isNotBlank()) sessions.save(profileId, session)
         check(store(context).edit().putBoolean("legacy_imported", true).commit())
     }
 
@@ -280,7 +270,6 @@ internal object ProfileStore {
     private fun purgeProfileStorage(context: Context, profileId: String) {
         if (profileId.isBlank()) return
         val appContext = context.applicationContext
-        SessionStore.clearProfile(appContext, profileId)
         val sharedPrefsDir = File(appContext.filesDir.parentFile, "shared_prefs")
         val markers = listOf("p_${profileId}_", "_p_$profileId.xml")
         sharedPrefsDir.listFiles()?.forEach { file ->

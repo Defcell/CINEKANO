@@ -285,8 +285,8 @@ internal fun ProfileSetupScreen(
                                 )
                             } else {
                                 m.tr(
-                                    "Neues Profil mit eigenen Listen, Einstellungen und Logins.",
-                                    "New profile with its own lists, settings, and logins.",
+                                    "Neues Profil mit eigenen Listen und Einstellungen.",
+                                    "New profile with its own lists and settings.",
                                 )
                             },
                         color = Muted,

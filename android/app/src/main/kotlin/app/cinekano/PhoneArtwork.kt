@@ -75,7 +75,7 @@ internal object PhoneArtwork {
     }
 
     private fun preferredUrl(raw: String, size: Int): String {
-        val compatible = if (raw.startsWith("${SiteParser.BASE}/media/")) SiteParser.compatibleArtworkUrl(raw) else raw
+        val compatible = raw
         return if (compatible.startsWith("https://image.tmdb.org/t/p/")) {
             compatible.replace(tmdbSize, when {
                 size >= 1000 -> "/t/p/original/"

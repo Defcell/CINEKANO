@@ -1,6 +1,6 @@
 # Android-Projekt
 
-Öffne diesen Ordner als Gradle-Projekt. Das Modul `:app` enthält die Oberflächen für Smartphone und TV. Beide Varianten verwenden die gemeinsame Katalog- und Wiedergabelogik in `:core`.
+Öffne diesen Ordner als Gradle-Projekt. Das Modul `:app` enthält die Oberflächen für Smartphone und TV. Beide Varianten verwenden die gemeinsamen Datenmodelle und Metadatenfunktionen in `:core`.
 
 | Variante | Mindestversion | Paketkennung |
 | --- | --- | --- |

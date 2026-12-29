@@ -510,75 +510,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var seriesSignedIn by mutableStateOf((app as CinekanoApp).hasSeriesSession)
         private set
 
-    fun openSeriesAccount() {
-        seriesSignedIn = (app as CinekanoApp).hasSeriesSession
-        navigate("seriesAccount")
-        if (!seriesSignedIn) return
-        val cinekano = app as CinekanoApp
-        val account = cinekano.seriesAccount
-        mutate(block = {
-            account.verify().also { cinekano.refreshSeriesSession(account, it) }
-        }) { connected ->
-            if (cinekano.seriesAccount !== account) return@mutate
-            if (seriesSignedIn != connected) {
-                seriesSignedIn = connected
-                loadHomeLists()
-            }
-        }
-    }
-
-    fun loginSeries(email: String, password: CharArray) {
-        if (actionBusy) {
-            password.fill('\u0000')
-            return
-        }
-        val cinekano = app as CinekanoApp
-        loginFailure = null
-        mutate(
-            allowRealmChange = true,
-            onFailure = {
-                loginFailure = if (it is SeriesAccount.InvalidCredentials) {
-                    tr("E-Mail-Adresse oder Passwort ist falsch.", "Email address or password is incorrect.")
-                } else {
-                    tr("Die Anmeldung konnte nicht bestätigt werden.", "Sign-in could not be confirmed.")
-                }
-            },
-            block = {
-                cinekano.seriesAccount.login(email.trim(), password)
-                cinekano.saveSeriesSession(true)
-            },
-        ) {
-            seriesSignedIn = true
-            loadHomeLists()
-            navigate("account")
-            checkFeed(true)
-        }
-    }
-
-    fun logoutSeries() {
-        val cinekano = app as CinekanoApp
-        dialog = PhoneDialog.Confirm(
-            tr("Abmelden?", "Sign out?"),
-            tr("Die Serien-Sitzung wird von diesem Gerät entfernt.", "This removes the series session from this device."),
-        ) {
-            mutate(allowRealmChange = true, block = {
-                try {
-                    cinekano.seriesAccount.logout()
-                } catch (_: IOException) {
-                    // The client clears the local session even if the server is unavailable.
-                } finally {
-                    cinekano.saveSeriesSession(false)
-                }
-            }) {
-                seriesSignedIn = false
-                navigate("account")
-                checkFeed(true)
-            }
-        }
-    }
-
-    var loginFailure by mutableStateOf<String?>(null)
-        private set
     var actionBusy by mutableStateOf(false)
         private set
 
@@ -734,8 +665,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         dialog = PhoneDialog.Confirm(
             tr("Profil löschen?", "Delete profile?"),
             tr(
-                "„${target.name}“ und alle zugehörigen Einstellungen, Logins, Sammlungen und Verläufe werden entfernt.",
-                "\"${target.name}\" and all of its settings, logins, collections, and watch history will be removed.",
+                "„${target.name}“ und alle zugehörigen Einstellungen, Sammlungen und Verläufe werden entfernt.",
+                "\"${target.name}\" and all of its settings, collections, and watch history will be removed.",
             ),
         ) delete@{
             if (!ProfileStore.delete(app, id)) return@delete
@@ -765,7 +696,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         feedRefreshQueued = false
         busy = false
         failure = null
-        loginFailure = null
         dialog = null
 
         (app as CinekanoApp).switchProfile(profileId)
@@ -914,7 +844,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             "Der Dienst ist gerade nicht erreichbar. Prüfe deine Internet- oder VPN-Verbindung.",
             "The service is currently unreachable. Check your internet or VPN connection.",
         )
-        en -> tr("Anfrage fehlgeschlagen.", "The request could not be completed. Check your connection or sign in again.")
+        en -> tr("Anfrage fehlgeschlagen.", "The request could not be completed. Check your connection.")
         else -> e.uiMessageOr("Der Dienst ist gerade nicht erreichbar. Bitte versuche es erneut.")
     }
 
@@ -1074,7 +1004,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         pendingSeason = ""
         busy = false
         failure = null
-        loginFailure = null
         dialog = null
         savedQueries[media] = query
         val previousMedia = media
@@ -1247,10 +1176,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
                 return true
             }
             navigate(if (origin == "detail") "home" else origin)
-            return true
-        }
-        if (route == "login" || route == "aniworld" || route == "seriesAccount") {
-            navigate("account")
             return true
         }
         if (route == "localListAll") {
@@ -1883,45 +1808,10 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         navigate("listAll")
     }
 
-    fun openSeriesLibrary(value: String) {
-        if (media != "series") navigate("series")
-        openLibrary(value, seriesCollections = value == "collections")
-    }
-
     fun openWatchedHistory(catalog: String) {
         if (media != catalog) navigate(if (catalog == "series") "series" else "home")
         feed = "watched"
         navigate("discover")
-    }
-
-    fun openAniWorldLibrary(value: String) {
-        if (media != "anime") {
-            media = "anime"
-            kind = "watchlist"
-            collection = null
-            collections = emptyList()
-            feed = "calendar"
-            val cachedCal = calendarCache["anime"]
-            calendar = cachedCal?.second ?: emptyMap()
-            calendarAt = cachedCal?.first ?: 0L
-            calendarSelectedDay = ""
-            movieIndexJob?.cancel()
-            movieIndexEpoch++
-            searchLoading = false
-            searchError = false
-            shown = 48
-            home = null
-            catalog = emptyList()
-            query = savedQueries[media].orEmpty()
-            searchTerm = query
-            selectedGenre = savedGenres[media].orEmpty()
-            genres = emptyList()
-            catalogNext = ""
-            detail = null
-            seasons = emptyList()
-            heroIndex = 0
-        }
-        openLibrary(value)
     }
 
     fun openLocalLibrary(value: String? = null) {
@@ -2336,57 +2226,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun login(email: String, password: CharArray) {
-        if (actionBusy) {
-            password.fill('\u0000')
-            return
-        }
-        loginFailure = null
-        mutate(
-            allowRealmChange = true,
-            onFailure = { error ->
-                loginFailure = if (error is SiteClient.InvalidCredentials) {
-                    tr("E-Mail-Adresse oder Passwort ist falsch.", "Email address or password is incorrect.")
-                } else {
-                    tr(
-                        "AniWorld konnte die Anmeldung nicht bestätigen. Bitte versuche es erneut.",
-                        "AniWorld could not confirm the sign-in. Please try again.",
-                    )
-                }
-            },
-            block = { site.login(email.trim(), password) },
-        ) {
-            loadHomeLists()
-            navigate("account")
-            checkFeed(true)
-        }
-    }
-
-    fun logout() {
-        dialog = PhoneDialog.Confirm(
-            tr("Abmelden?", "Sign out?"),
-            tr(
-                "Deine Listen bleiben in deinem AniWorld-Konto erhalten.",
-                "Your lists remain in your AniWorld account.",
-            ),
-        ) {
-            mutate(
-                allowRealmChange = true,
-                block = {
-                    try {
-                        site.logout()
-                    } catch (_: IOException) {
-                    }
-                    true
-                },
-            ) {
-                clearPrivate()
-                navigate("account")
-                checkFeed(true)
-            }
-        }
-    }
-
     fun changeLanguage(index: Int) {
         AppLanguage.select(AppLanguage.codes.getOrNull(index) ?: return)
         prefs().edit().putString("language", AppLanguage.code).apply()
@@ -2690,12 +2529,6 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun accountSnapshot() = (app as CinekanoApp).accountScopeSnapshot()
-
-    suspend fun comments(seriesId: Long, episodeId: Long, page: Int) =
-        withContext(Dispatchers.IO) { site.comments(seriesId, episodeId, page) }
-
-    suspend fun comment(episodeId: Long, text: String, hide: Boolean, realm: String) =
-        withContext(Dispatchers.IO) { site.postComment(episodeId, text, hide, realm) }
 
     fun cachedTranslatedComments(
         comments: List<app.cinekano.core.Models.Comment>,

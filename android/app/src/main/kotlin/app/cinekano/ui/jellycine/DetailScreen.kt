@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cinekano.core.Models.Episode
-import app.cinekano.core.MovieCatalog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runInterruptible
@@ -120,14 +119,6 @@ internal fun LazyListScope.detail(
         val effectiveDescription = localizedSynopsis(external?.overview.orEmpty().ifBlank { anime.description })
         val categoryLabel = m.mediaBadgeLabel()
         val fallbackYear = Regex("\\b(?:19|20)\\d{2}\\b").find(anime.label)?.value.orEmpty()
-        val extraAudio = if (m.media == "movies") key(anime.url) {
-            produceState(emptyList<String>(), anime.title, anime.label) {
-                val movies = m.artworkSource() as? MovieCatalog ?: return@produceState
-                value = runInterruptible(Dispatchers.IO) {
-                    movies.additionalAudio(anime.title, anime.label).map { it.trackKey }
-                }
-            }.value
-        } else emptyList()
         val quickStats = buildList {
             add(categoryLabel)
             val yearText = external?.year?.takeIf { it > 0 }?.toString() ?: fallbackYear
@@ -139,7 +130,7 @@ internal fun LazyListScope.detail(
                 ?: Regex("""(?i)\b(\d{1,3})\s*min\b""").find(anime.label)?.groupValues?.get(1)
             add("${runtime ?: "–"} min")
             if (m.media == "movies") {
-                (data.episodes.firstOrNull()?.languages.orEmpty().split(",") + extraAudio)
+                (data.episodes.firstOrNull()?.languages.orEmpty().split(","))
                     .filter { it.isNotBlank() && it != "und" && "+" !in it }
                     .distinct().forEach { add(Languages.label(it, it, m.en)) }
             }
@@ -382,10 +373,6 @@ internal fun LazyListScope.detail(
             PagePadding { SeasonsSection(m, anime, external?.poster.orEmpty()) }
         }
     }
-    if (m.media == "anime" && !AnimeSeasons.isSeasonItem(anime))
-        item {
-            PagePadding { CommentSection(m, anime.seriesId, 0, m.en) { m.navigate("login") } }
-        }
 }
 
 @Composable

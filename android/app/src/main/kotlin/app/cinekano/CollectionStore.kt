@@ -8,7 +8,7 @@ import app.cinekano.core.Models.CollectionDetails
 import app.cinekano.core.PublicCollections.Entry
 import org.json.JSONObject
 
-/** Device-owned lists and bookmarks scoped per profile. Never shares the AniWorld account's storage or identifiers. */
+/** Device-owned lists and bookmarks scoped per profile. Never shares the local account's storage or identifiers. */
 internal class CollectionStore(
     context: Context,
     private val profileId: String,
@@ -59,7 +59,7 @@ internal class CollectionStore(
         val belongs = when (catalog) {
             "series" -> key.startsWith("series:")
             "movies" -> key.startsWith("movies:")
-            "anime" -> key.startsWith("https://aniworld.to/anime/")
+            "anime" -> key.startsWith("cinekano-local://catalog/anime/")
             else -> false
         }
         require(belongs)

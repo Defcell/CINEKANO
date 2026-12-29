@@ -6,7 +6,7 @@ Browse catalogs, manage lists and play videos.</p>
 <p align="center">
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Defcell/CINEKANO/total?style=flat-square&label=Downloads&color=2673B8"></a>
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Defcell/CINEKANO?style=flat-square&label=Release"></a>
-  <img alt="CINEKANO source version 2.3.0" src="https://img.shields.io/badge/Source-2.4.0-384959?style=flat-square">
+  <img alt="CINEKANO source version 2.4.0" src="https://img.shields.io/badge/Source-2.4.0-384959?style=flat-square">
   <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/License-GPLv3-2673B8?style=flat-square"></a>
   <a href="https://github.com/Defcell/CINEKANO/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/CINEKANO?style=flat-square"></a>
   <a href="https://github.com/Defcell/CINEKANO/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/CINEKANO?style=flat-square"></a>
@@ -46,16 +46,16 @@ Browse catalogs, manage lists and play videos.</p>
 | [Android phones](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-Android.apk) | Android 13 (API 33) | `app.cinekano` |
 | [Android TV and Fire TV](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-TV.apk) | Android 7.1 or Fire OS 6 (API 25) | `app.cinekano.tv` |
 
-## Features
+## Release features
 
 - **Search** – Search each catalog by title or filter by genre.
 - **Calendar** – Filter episodes by day and check release times and availability.
-- **Lists** – Save titles, subscriptions and playback progress on your device. Sign in to access your account lists as well.
+- **Lists** – Save titles, subscriptions and playback progress on your device.
 - **Collections** – Choose which of your favorite collections appear on the home screen in Settings.
 - **Playback** – Resume where you left off and move to the next episode across seasons. Picture-in-picture is available on supported phones.
 - **Controls** – Use the touchscreen on your phone or the remote on your TV.
 
-CINEKANO requires an internet connection. External providers supply the catalogs and media. Their terms of use and applicable content rights apply.
+CINEKANO requires an internet connection. Use media only with permission from the rights holders.
 
 ## Installation and updates
 
@@ -82,10 +82,12 @@ If you use a VPN, select **WireGuard** as the protocol in your VPN app’s setti
 
 ## Source code
 
+The public source includes local profiles, lists, the player interface, metadata, seasonal listings, skip times and update checks. It excludes external media catalogues, account connections and stream discovery. Building this tree alone does not reproduce the playback features of the downloadable APKs.
+
 | Directory | Purpose |
 | --- | --- |
-| [android/app/](android/app/) | Phone and TV interfaces built with Kotlin and Jetpack Compose, Media3 playback, accounts and local storage |
-| [android/core/](android/core/) | Catalog access, data processing, metadata and episode navigation |
+| [android/app/](android/app/) | Phone and TV interfaces built with Kotlin and Jetpack Compose, Media3 controls, profiles and local storage |
+| [android/core/](android/core/) | Local data models, data processing, metadata and episode navigation |
 | [android/](android/) | Android project, build configuration and Gradle wrapper |
 | [services/metadata/](services/metadata/) | Optional service for matching artwork to titles |
 | [scripts/](scripts/) | Tools for generating the update manifest and APK checksums |

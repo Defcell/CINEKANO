@@ -5,9 +5,9 @@ import app.cinekano.core.ContentIds
 
 internal object CustomTitles {
     private const val STORE = "custom_titles"
-    private const val ANIME = "https://aniworld.to/anime/"
+    private const val ANIME = "cinekano-local://catalog/anime/"
 
-    // Catalogue, account and playback links can use either AniWorld route.
+    // Catalogue, account and playback links can use either local route.
     private fun keys(url: String): List<String> {
         val key = ContentIds.seriesKey(url)
         if (key.isEmpty()) return emptyList()

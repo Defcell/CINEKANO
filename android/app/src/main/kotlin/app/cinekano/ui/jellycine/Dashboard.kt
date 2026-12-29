@@ -73,7 +73,7 @@ private val trendingShelfTitle =
     Regex("(?:angesagt|trending|beliebt|popular|top\\s*10|top\\s*16)", RegexOption.IGNORE_CASE)
 private val freshShelfTitle =
     Regex(
-        "^(?:neu\\s+hinzugef[üu]gt|neu\\s+(?:auf|bei)\\s+(?:aniworld|cinekano)|new\\s+on\\s+(?:aniworld|cinekano)|recently\\s+added)$",
+        "^(?:neu\\s+hinzugef[üu]gt|neu\\s+(?:auf|bei)\\s+cinekano|new\\s+on\\s+cinekano|recently\\s+added)$",
         RegexOption.IGNORE_CASE,
     )
 private val plainShelfTitle =
@@ -345,7 +345,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                                         m.tr("Angesagt", "Trending")
                                     freshShelfTitle.containsMatchIn(rawTitle) ->
                                         m.tr("Neu bei CINEKANO", "New on CINEKANO")
-                                    else -> rawTitle.replace("AniWorld", "CINEKANO", ignoreCase = true)
+                                    else -> rawTitle
                                 }
                             val shelfModifier = nextShelfModifier(shelf.items.isNotEmpty() || !plainShelfTitle.containsMatchIn(name))
                             if (isTrending) {

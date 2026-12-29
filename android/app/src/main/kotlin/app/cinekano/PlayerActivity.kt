@@ -22,7 +22,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
-import app.cinekano.core.MovieCatalog
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import android.view.View
@@ -173,8 +172,6 @@ class PlayerActivity : ComponentActivity() {
     private var episode: EpisodePage? = null
     private var active: Provider? = null
 
-    private var movieLookup: Job? = null
-    private var movieAudio = emptyList<Provider>()
     private var introLookup: Job? = null
     private var skipMarkers = emptyList<AnimeIntroTimes.Marker>()
     private var skipLength = 0L
@@ -184,7 +181,6 @@ class PlayerActivity : ComponentActivity() {
     private val dismissed = mutableSetOf<String>()
 
     private var playbackOverlay: View? = null
-    private var commentsPanel: View? = null
 
     internal val trackPicker = TrackPicker()
 
@@ -805,33 +801,6 @@ class PlayerActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        val movies = source as? MovieCatalog
-                        if (movies != null) {
-                            movieLookup?.cancel()
-                            movieAudio = emptyList()
-                            movieLookup = lifecycleScope.launch {
-                                val offers = runInterruptible(Dispatchers.IO) {
-                                    movies.additionalAudio(page.title, page.movieInfo)
-                                }
-                                if (episode === page) {
-                                    val existing = page.providers.mapTo(mutableSetOf()) { it.trackKey }
-                                    movieAudio = offers.filter { existing.add(it.trackKey) }
-                                }
-                            }
-                        }
-                        commentsPanel?.let { compact.removeView(it) }
-                        commentsPanel = null
-                        if (sourceId == "anime" && supplementalAnime == null) {
-                            commentsPanel = JellyPlayerOverlay.comments(
-                                this,
-                                page.seriesId,
-                                page.episodeId,
-                                en,
-                            ) {
-                                startActivity(Intent(this, MainActivity::class.java).putExtra("showAccount", true))
-                            }
-                            compact.addView(commentsPanel)
-                        }
                         if (sub != null) {
                             requestedCaption = sub.takeIf { selected.trackKey == "ja" }
                             requestedAudio = selected.trackKey
@@ -984,7 +953,7 @@ class PlayerActivity : ComponentActivity() {
                 }
                 if (player !== exo) return
                 clearSkip()
-                if ((code == 410 || code == 403) && !renewed && active !in movieAudio) {
+                if ((code == 410 || code == 403) && !renewed) {
                     renewed = true
                     save()
                     loadOffers(true)
@@ -1106,7 +1075,7 @@ class PlayerActivity : ComponentActivity() {
             return
         }
         val languages = linkedMapOf<String, String>()
-        val providers = currentEp.providers + movieAudio
+        val providers = currentEp.providers
         for (p in providers) {
             if (p.trackKey == "ja") continue
             languages.putIfAbsent(p.trackKey, Languages.label(p.trackKey, p.language, en))
@@ -1391,14 +1360,13 @@ class PlayerActivity : ComponentActivity() {
         val dialog = Dialogs.builder(this)
             .setTitle(tr("Kurzer Zwischenstopp", "A quick pause"))
             .setMessage(message ?: tr("Das Video konnte nicht geladen werden.", "The video could not load."))
-        val tracks = (episode?.providers.orEmpty() + movieAudio).map { it.trackKey }.distinct()
+        val tracks = (episode?.providers.orEmpty()).map { it.trackKey }.distinct()
         if (sourceId != "movies" || tracks.size > 1) {
             dialog.setPositiveButton(tr("Sprache wählen", "Choose language")) { _, _ -> chooseSource() }
         }
         dialog.setNeutralButton(tr("Erneut versuchen", "Try again")) { _, _ ->
                 failedOffers.clear()
-                val supplementary = movieAudio.firstOrNull { it.trackKey == preferredTrack }
-                if (supplementary != null) resolve(supplementary, userChoice = true) else loadOffers(true)
+                loadOffers(true)
             }
             .setNegativeButton(tr("Zurück", "Back")) { _, _ -> finish() }
             .show()
@@ -1571,7 +1539,6 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onStop() {
         stopped = true
-        movieLookup?.cancel()
 
         generation++
         navigationGeneration++

@@ -66,11 +66,6 @@ object Models {
         val description: String = "",
     )
 
-    data class LoginForm(
-        val action: String,
-        val token: String
-    )
-
     data class Media(
         val url: String,
         val referer: String,
@@ -105,11 +100,6 @@ object Models {
         val author: String,
         val body: String,
         val spoiler: Boolean
-    )
-
-    data class CommentsPage(
-        val items: List<Comment>,
-        val nextPage: Int
     )
 
     data class CalendarEpisode(

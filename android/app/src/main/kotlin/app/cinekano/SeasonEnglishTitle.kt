@@ -72,7 +72,7 @@ internal object SeasonEnglishTitle {
     fun uniqueSeries(items: List<Anime>): List<Anime> =
         items.distinctBy { item ->
             val root = id(item)?.let { seasonRoots[it] } ?: item
-            AnimePlaybackCatalogue.canonicalSlug(root.url)?.let { "aniworld:$it" }
+            AnimePlaybackCatalogue.canonicalSlug(root.url)?.let { "local:$it" }
                 ?: ContentIds.seriesKey(root.url).ifBlank { root.url }
         }
 

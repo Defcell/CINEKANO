@@ -5,12 +5,6 @@ Die App verwendet AndroidX Compose, Material 3, ViewModel, Activity, AppCompat u
 Kotlin und Kotlin Coroutines von JetBrains (Apache License 2.0),
 Gson (Apache License 2.0), Lottie Android von Airbnb (Apache License 2.0) und Jsoup (MIT-Lizenz).
 Die jeweiligen Lizenztexte und Quellen finden sich in der Projektübergabe.
-Anime-Bilder und Metadaten werden von AniWorld geladen. Die Rechte an
-Grafiken, Marken und Medien liegen bei ihren jeweiligen Rechteinhabern.
-Keine Verbindung zum AniWorld-Team.
-
-Technische Referenz für bekannte Hoster-Datenformate:
-AniWorld-Downloader, https://github.com/phoenixthrush/AniWorld-Downloader
 MIT-Lizenz:
 Copyright (c) 2024-2026 phoenixthrush, Tmaster055, SiroxCW, Yezun-hikari
 

@@ -57,19 +57,6 @@ import kotlinx.coroutines.delay
 // ControlsOverlay.kt from JellyCine phone. The activity owns the Media3 session.
 object JellyPlayerOverlay {
     @JvmStatic
-    fun comments(host: PlayerActivity, series: Long, episode: Long, en: Boolean, login: Runnable) =
-        ComposeView(host).apply {
-            val model = ViewModelProvider(host)[PhoneModel::class.java]
-            setContent {
-                CinekanoTheme(PhoneBrand.read(host)) {
-                    Surface(color = MaterialTheme.colorScheme.background) {
-                        PagePadding { CommentSection(model, series, episode, en) { login.run() } }
-                    }
-                }
-            }
-        }
-
-    @JvmStatic
     fun create(host: PlayerActivity, en: Boolean) =
         ComposeView(host).apply {
             setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)

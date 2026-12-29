@@ -39,5 +39,4 @@ interface CatalogSource {
     @Throws(IOException::class)
     fun resolve(offer: Provider): Media
 
-    fun acceptBrowserSession(origin: String, cookies: String) {}
 }

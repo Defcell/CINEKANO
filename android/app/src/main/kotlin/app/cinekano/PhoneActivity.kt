@@ -63,7 +63,6 @@ class MainActivity : ComponentActivity() {
             model.started = true
             model.restore(savedInstanceState)
         }
-        if (intent.getBooleanExtra("showAccount", false)) model.navigate("account")
         updates = UpdateManager(this)
         val playIntro = savedInstanceState == null && model.route == "home"
         setContent {

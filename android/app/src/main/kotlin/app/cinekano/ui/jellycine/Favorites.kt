@@ -258,17 +258,7 @@ internal fun LazyListScope.listAll(m: PhoneModel, tvUiForCollections: Boolean = 
         } else {
             item {
                 PagePadding {
-                    Text(
-                        if (m.media == "anime")
-                            m.tr(
-                                "Sammlungen kannst du mit deinem Konto verbinden.",
-                                "Connect your account to access collections.",
-                            )
-                        else m.tr("Demnächst verfügbar", "Coming soon"),
-                        color = Muted,
-                    )
-                    if (m.media == "anime")
-                        Action(m.tr("Konto verbinden", "Connect account")) { m.navigate("aniworld") }
+                    Text(m.tr("Keine Sammlungen", "No collections"), color = Muted)
                 }
             }
         }
