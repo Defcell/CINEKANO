@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
             model.restore(savedInstanceState)
         }
         updates = UpdateManager(this)
-        val playIntro = savedInstanceState == null && model.route == "home"
+        val playIntro = savedInstanceState == null && model.route == model.rootRoute
         setContent {
             var showNews by remember { mutableStateOf(ReleaseNews.check(this)) }
             CinekanoPhone(

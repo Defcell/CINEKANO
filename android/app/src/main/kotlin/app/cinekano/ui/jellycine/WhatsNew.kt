@@ -18,8 +18,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 internal object ReleaseNews {
-    private const val release = 49
-    private const val edition = 2
+    private const val release = 50
+    private const val edition = 4
     internal fun pending(build: Int, previous: Int, installed: Long, updated: Long) =
         build == release && previous < build && (previous > 0 || updated > installed)
 
@@ -105,45 +105,37 @@ private fun ReleaseDialog(m: PhoneModel, fromSettings: Boolean, important: Boole
                 return@Column
             }
             NewsSection(
-                m.tr("Neue Sprachen für Untertitel verfügbar", "New subtitle languages available"),
-                m.tr("Zusätzliche Untertitel können etwas Ladezeit brauchen. Welche Sprachen verfügbar sind, hängt vom Titel und von der Folge ab.",
-                    "Additional subtitles may take a little time to load. Available languages vary by title and episode."),
-                m.tr("Wähle Synchronfassungen und Untertitel im Sprachdialog. Gespeicherte Sprachflaggen stehen beim erneuten Öffnen der Titelseite bereit.",
-                    "Choose dubbed audio and subtitles in the language dialog. Saved language flags are shown when you reopen a title page."),
-            )
-            NewsSection(
-                m.tr("Katalog und Titelseiten", "Catalogue and title pages"),
-                m.tr("Staffeln, Filme, Specials und Bonusfolgen stehen auf einer gemeinsamen Anime-Titelseite. Die Suche blendet doppelte Titel aus.",
-                    "Seasons, movies, specials and bonus episodes share one anime title page. Search hides duplicate titles."),
-                m.tr("Aktuelle und kommende Anime-Saisons haben anklickbare Titelseiten. Watchlist und Abo sind auch vor der ersten Folge verfügbar.",
-                    "Current and upcoming anime seasons have browsable title pages. Watchlists and follows are available before the first episode."),
-                m.tr("Titelkarten zeigen Bewertungen in der App-Farbe und Folgenzahlen. Fehlende Folgenzahlen werden aus den verfügbaren Staffeln ermittelt.",
-                    "Title cards show ratings in the app theme and episode totals. Missing totals are counted from available seasons."),
-            )
-            NewsSection(
-                m.tr("Darstellung und Einstellungen", "Appearance and settings"),
-                m.tr("Neue Farbschemata und vier zusätzliche App-Sprachen. Beschreibungen folgen der gewählten App-Sprache, soweit eine Übersetzung verfügbar ist.",
-                    "New colour themes and four additional app languages. Descriptions follow your app language when a translation is available."),
-                m.tr("Geladene Poster werden wiederverwendet. Weiterschauen zeigt keine Bewertungsabzeichen.",
-                    "Loaded posters are reused. Continue watching hides rating badges."),
-                m.tr("Die Serien-Anmeldung bleibt beim erneuten Öffnen der App erhalten, solange die Sitzung gültig ist.",
-                    "Your series sign-in is restored when you reopen the app while the session is valid."),
+                m.tr("Wiedergabe und Menüs", "Playback and menus"),
+                m.tr("Jedes Profil startet im zuletzt geöffneten Bereich (Anime, Serien oder Filme).",
+                    "Each profile opens in its last used section (Anime, Series or Movies)."),
+                m.tr("Die App liest den Verlauf für „Weiterschauen“ seltener ein und speichert den Wiedergabestand mit weniger Aufwand.",
+                    "Continue watching reads your history less often, and saving progress takes less work."),
+                m.tr("Sprache, Untertitel und Videoqualität haben jetzt ein einheitliches Auswahlfenster.",
+                    "Audio, subtitles and video quality now share the same menu layout."),
             )
             if (tv) {
                 NewsSection(
-                    m.tr("Bedienung am TV", "Using the TV app"),
-                    m.tr("Öffne Staffelfolgen direkt im Player. Die Liste startet bei der ersten ungesehenen Folge und zeigt die Beschreibung zur aktuellen Auswahl.",
-                        "Open the season's episodes directly in the player. The list starts at the first unwatched episode and shows the focused episode's summary."),
-                    m.tr("Die Sprachauswahl markiert die aktive Spur und überspringt Überschriften. Der Saisonpfeil führt mit der Pfeiltaste nach oben zum ersten Poster der Top 10.",
-                        "The language picker marks the active track and skips headings. Pressing Up on the season arrow focuses the first Top 10 poster."),
-                    m.tr("Lange Titel scrollen bei Fokus in Weiterschauen. Update-Dialoge fokussieren die Hauptaktion und der manuelle Prüfdialog lässt sich mit dem Steuerkreuz bedienen.",
-                        "Long Continue watching titles scroll on focus. Update dialogs focus the primary action, and the directional pad controls manual verification."),
+                    m.tr("Fernbedienung", "Remote control"),
+                    m.tr("Beim Öffnen einer Staffel ist die erste verfügbare, ungesehene Folge ausgewählt. Sind alle gesehen, startet die Auswahl bei der ersten verfügbaren Folge.",
+                        "The season menu selects the first available episode you haven’t watched. If you’ve seen them all, it selects the first available episode."),
+                    m.tr("Neben der Folgenliste siehst du die Beschreibung der ausgewählten Folge, wenn sie verfügbar ist.",
+                        "When available, a summary of the highlighted episode appears beside the episode list."),
+                    m.tr("Update-Dialoge wählen die Hauptaktion vor, zum Beispiel „OK“, wenn die App aktuell ist.",
+                        "Update dialogs focus the main action, such as “OK” when the app is up to date."),
+                    m.tr("Vom Pfeil der kommenden Saison führt ↑ zum ersten Poster in „Neu bei CINEKANO“.",
+                        "Press Up on the upcoming season’s arrow to focus the first poster in “New on CINEKANO”."),
+                    m.tr("Kompaktere Fenster und Menüs. Lange Hinweise lassen sich mit den Pfeiltasten lesen.",
+                        "More compact menus and dialogs. Use Up and Down to scroll through longer messages."),
                 )
             } else {
                 NewsSection(
-                    m.tr("Bedienung auf Android", "Using Android"),
-                    m.tr("Die Videoseite hat eine kompakte Sprachauswahl und zeigt die aktive Folge mit einem leuchtenden Punkt.",
-                        "The video page has a compact language menu and a glowing dot that marks the active episode."),
+                    m.tr("Android und Tablets", "Android phones and tablets"),
+                    m.tr("Große Titelraster bereiten nur die benötigten Reihen vor.",
+                        "Large grids prepare rows as they come into view."),
+                    m.tr("Die Smartphone-App unterstützt jetzt Android 9 und neuer.",
+                        "The phone app now supports Android 9 and later."),
+                    m.tr("Das animierte Intro füllt auch im Querformat den Bildschirm.",
+                        "The animated intro now fills the screen in landscape too."),
                 )
             }
         }

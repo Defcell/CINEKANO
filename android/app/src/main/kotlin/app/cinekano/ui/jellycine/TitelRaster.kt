@@ -3,7 +3,6 @@ package app.cinekano
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -85,7 +84,8 @@ private fun PhoneCover(
     val motion = LocalGridMotion.current ?: remember { GridMotion() }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
-    val cardMeta = cardMetadata(anime, m.media, m.en, m.customTitle(anime.url))
+    val customTitle = remember(anime.url, m.activeProfileId, m.revision) { m.customTitle(anime.url) }
+    val cardMeta = cardMetadata(anime, m.media, m.en, customTitle)
     Column(
         modifier.combinedClickable(
             onClick = {
@@ -137,13 +137,16 @@ private fun LazyListScope.phoneGrid(
     onItemLongClick: ((Anime) -> Unit)? = null,
 ) {
     val columns = 3
-    itemsIndexed(list.chunked(columns)) { row, chunk ->
+    items((list.size + columns - 1) / columns) { row ->
         PagePadding {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 13.dp),
                 horizontalArrangement = Arrangement.spacedBy(9.dp),
             ) {
-                chunk.forEachIndexed { column, title ->
+                val start = row * columns
+                val count = minOf(columns, list.size - start)
+                repeat(count) { column ->
+                    val title = list[start + column]
                     PhoneCover(
                         anime = title,
                         index = row * columns + column,
@@ -153,7 +156,7 @@ private fun LazyListScope.phoneGrid(
                         onLongClick = onItemLongClick?.let { callback -> { callback(title) } },
                     )
                 }
-                repeat(columns - chunk.size) { Spacer(Modifier.weight(1f)) }
+                repeat(columns - count) { Spacer(Modifier.weight(1f)) }
             }
         }
     }

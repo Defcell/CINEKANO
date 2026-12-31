@@ -5,7 +5,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,10 +28,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -127,108 +123,56 @@ private fun <T> TrackSelectionDialog(
     val tv = tvUi
     val targets = remember(tracks) { tracks.map { FocusRequester() } }
     val initialIndex = tracks.indexOf(currentTrack).coerceAtLeast(0)
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties =
-            DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    val count = "${tracks.size} $itemCountLabel"
+    CinekanoDialogShell(
+        title = title,
+        subtitle = if (helperText.isBlank()) count else "$count · $helperText",
+        icon = icon,
+        iconTint = accentColor,
+        immersive = true,
+        onDismiss = onDismiss,
+        buttons = { ModernDialogSecondaryButton(closeLabel, onClick = onDismiss) },
     ) {
-        HideSystemBarsForDialogWindow()
-
-        Box(
-            modifier =
-                Modifier.fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.64f))
-                    .then(if (tv) Modifier else Modifier.clickable(onClick = onDismiss)),
-            contentAlignment = Alignment.Center,
-        ) {
-            BoxWithConstraints {
-                val isLandscape = maxWidth > maxHeight
-                val dialogWidthFraction = if (isLandscape) 0.68f else 0.84f
-                val dialogMaxWidth: Dp = if (isLandscape) 380.dp else 460.dp
-                val listMaxHeight: Dp = if (isLandscape) 220.dp else 300.dp
-
-                Surface(
-                    modifier =
-                        Modifier.fillMaxWidth(dialogWidthFraction)
-                            .widthIn(max = dialogMaxWidth)
-                            .then(if (tv) Modifier else Modifier.clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            )),
-                    shape = RoundedCornerShape(24.dp),
-                    tonalElevation = 12.dp,
-                    shadowElevation = 22.dp,
-                    color = MaterialTheme.colorScheme.surface,
-                    border =
-                        BorderStroke(
-                            width = 1.dp,
-                            color = accentColor.copy(alpha = 0.25f),
-                        ),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        DialogHeader(
-                            title = title,
-                            helperText = helperText,
-                            itemCountLabel = itemCountLabel,
-                            icon = icon,
-                            accentColor = accentColor,
-                            trackCount = tracks.size,
-                        )
-
-                        HorizontalDivider(
-                            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)
-                        )
-
-                        if (tracks.isNotEmpty()) {
-                            val scroll = rememberScrollState()
-                            Column(
-                                modifier = Modifier.weight(1f, fill = false).heightIn(max = listMaxHeight)
-                                    .verticalScroll(scroll),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                tracks.forEachIndexed { index, track ->
-                                    val info = trackDisplayInfo(track)
-                                    info.section?.let { label ->
-                                        Text(label, color = accentColor, fontWeight = FontWeight.SemiBold,
-                                            modifier = Modifier.padding(start = 8.dp, top = 4.dp))
-                                    }
-                                    TrackRow(
-                                        indexLabel = (index + 1).toString(),
-                                        title = info.title,
-                                        subtitle = info.subtitle,
-                                        description = info.description,
-                                        isSelected = isTrackSelected(track, currentTrack),
-                                        accentColor = accentColor,
-                                        modifier = if (!tv) Modifier else Modifier.focusRequester(targets[index])
-                                            .focusProperties {
-                                                if (index > 0) up = targets[index - 1]
-                                                if (index < targets.lastIndex) down = targets[index + 1]
-                                            },
-                                        onSelected = { onTrackSelected(trackKey(track)) },
-                                    )
-                                }
-                            }
-                            if (tv) LaunchedEffect(targets, initialIndex) {
-                                withFrameNanos { }
-                                targets[initialIndex].requestFocus()
-                            }
-                        }
-                        Row(Modifier.fillMaxWidth()) {
-                            ModernDialogSecondaryButton(closeLabel, onClick = onDismiss)
-                        }
+        val listMaxHeight = if (tv) 260.dp else 300.dp
+        if (tracks.isNotEmpty()) {
+            val scroll = rememberScrollState()
+            Column(
+                modifier = Modifier.weight(1f, fill = false).heightIn(max = listMaxHeight)
+                    .verticalScroll(scroll),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                tracks.forEachIndexed { index, track ->
+                    val info = trackDisplayInfo(track)
+                    info.section?.let { label ->
+                        Text(label, color = accentColor, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 8.dp, top = 4.dp))
                     }
+                    TrackRow(
+                        indexLabel = (index + 1).toString(),
+                        title = info.title,
+                        subtitle = info.subtitle,
+                        description = info.description,
+                        isSelected = isTrackSelected(track, currentTrack),
+                        accentColor = accentColor,
+                        modifier = if (!tv) Modifier else Modifier.focusRequester(targets[index])
+                            .focusProperties {
+                                if (index > 0) up = targets[index - 1]
+                                if (index < targets.lastIndex) down = targets[index + 1]
+                            },
+                        onSelected = { onTrackSelected(trackKey(track)) },
+                    )
                 }
+            }
+            if (tv) LaunchedEffect(targets, initialIndex) {
+                withFrameNanos { }
+                targets[initialIndex].requestFocus()
             }
         }
     }
 }
 
 @Composable
-private fun HideSystemBarsForDialogWindow() {
+internal fun HideSystemBarsForDialogWindow() {
     val view = LocalView.current
     DisposableEffect(view) {
         val window = (view.parent as? DialogWindowProvider)?.window
@@ -239,45 +183,6 @@ private fun HideSystemBarsForDialogWindow() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
         onDispose {}
-    }
-}
-
-@Composable
-private fun DialogHeader(
-    title: String,
-    helperText: String,
-    itemCountLabel: String,
-    icon: ImageVector,
-    accentColor: Color,
-    trackCount: Int,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier.size(36.dp)
-                .background(accentColor.copy(alpha = 0.12f), RoundedCornerShape(12.dp))
-                .border(1.dp, accentColor.copy(alpha = 0.34f), RoundedCornerShape(12.dp)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            val count = "$trackCount $itemCountLabel"
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = if (helperText.isBlank()) count else "$count · $helperText",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
@@ -317,7 +222,7 @@ private fun TrackRow(
         border = BorderStroke(1.dp, borderColor),
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (tvUi) 7.dp else 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -348,7 +253,7 @@ private fun TrackRow(
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = if (tvUi) 1 else Int.MAX_VALUE,
+                        maxLines = if (tvUi) 2 else Int.MAX_VALUE,
                         overflow = if (tvUi) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )
                 }
@@ -359,7 +264,7 @@ private fun TrackRow(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (tvUi) 1 else Int.MAX_VALUE,
+                        maxLines = if (tvUi) 2 else Int.MAX_VALUE,
                         overflow = if (tvUi) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )
                 }
@@ -369,7 +274,7 @@ private fun TrackRow(
                         text = description,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.88f),
-                        maxLines = if (tvUi) 1 else Int.MAX_VALUE,
+                        maxLines = if (tvUi) 2 else Int.MAX_VALUE,
                         overflow = if (tvUi) TextOverflow.Ellipsis else TextOverflow.Clip,
                     )
                 }

@@ -277,6 +277,26 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     var media by mutableStateOf("anime")
         private set
 
+    private fun selectSection(section: String) {
+        if (media == section) return
+        media = section
+        if (activeProfileId.isNotBlank()) {
+            prefs().edit().putString("lastSection", section).apply()
+        }
+    }
+
+    private fun restoreSection() {
+        media = when (prefs().getString("lastSection", null)) {
+            "movies" -> "movies"
+            "series" -> "series"
+            else -> "anime"
+        }
+        // Seed the TV back stack with the correct root before navigating.
+        route = rootRoute
+        origin = rootRoute
+        feed = if (media == "movies") "recommendations" else "calendar"
+    }
+
     var preferredTrack by mutableStateOf(prefs().getString("videoLanguage", "en") ?: "en")
         private set
     var videoQuality by mutableIntStateOf(prefs().getInt("videoHeight", 0))
@@ -627,14 +647,14 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             checkFeed(true)
         } else {
             val selected = ProfileStore.select(app, id) ?: return
-            resetStateForProfile(selected.id, targetRoute = "home")
+            resetStateForProfile(selected.id)
         }
     }
 
     fun createProfile(name: String, avatarId: String) {
         if (actionBusy) return
         val created = ProfileStore.create(app, name, avatarId)
-        resetStateForProfile(created.id, targetRoute = "home")
+        resetStateForProfile(created.id)
     }
 
     fun updateProfile(id: String, name: String, avatarId: String) {
@@ -680,7 +700,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun resetStateForProfile(profileId: String, targetRoute: String = "home") {
+    private fun resetStateForProfile(profileId: String) {
         tvBackPages.clear()
         profileMenuReturnRoute = null
         showReturnedProfileMenu = false
@@ -717,10 +737,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         communityModels.clear()
         selections.clear()
         renderedRealm = (app as CinekanoApp).accountScopeSnapshot()
-        media = "anime"
+        restoreSection()
         remoteSeriesCollections = false
-        origin = "home"
-        feed = "calendar"
         kind = "watchlist"
         query = ""
         searchTerm = ""
@@ -765,8 +783,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         revision++
 
         if (profileId.isNotBlank()) {
-            navigate(targetRoute)
-            if (!onboardingProfileChooser && targetRoute == "home") {
+            navigate(rootRoute)
+            if (!onboardingProfileChooser) {
                 checkFeed(true)
             }
         } else {
@@ -790,16 +808,17 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
             route = "home"
             return
         }
-        if (state == null) {
-            navigate("home")
+        restoreSection()
+        if (state == null || state.getString("profileId") != activeProfileId ||
+            state.getString("media") != media) {
+            navigate(rootRoute)
             return
         }
-        media = state.getString("media", "anime")
-        origin = state.getString("origin", "home")
+        origin = state.getString("origin", rootRoute)
         query = state.getString("query", "")
         searchTerm = query
         kind = state.getString("kind", "watchlist")
-        when (val target = state.getString("route", "home")) {
+        when (val target = state.getString("route", rootRoute)) {
             "community" -> browseCommunity(state.getBoolean("savedOnly"))
             "shelf" -> navigate(rootRoute)
             "detail" -> {
@@ -822,6 +841,7 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun save(out: Bundle) {
+        out.putString("profileId", activeProfileId)
         out.putString("route", route)
         out.putString("media", media)
         out.putString("origin", origin)
@@ -1007,8 +1027,8 @@ internal class PhoneModel(app: Application) : AndroidViewModel(app) {
         dialog = null
         savedQueries[media] = query
         val previousMedia = media
-        if (dest == "home") media = "anime"
-        else if (dest == "movies" || dest == "series") media = dest
+        if (dest == "home") selectSection("anime")
+        else if (dest == "movies" || dest == "series") selectSection(dest)
         if (previousMedia != media) {
             forceLocalCollections = false
             remoteSeriesCollections = false

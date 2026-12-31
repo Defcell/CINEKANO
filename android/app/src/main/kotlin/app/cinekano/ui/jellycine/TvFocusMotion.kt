@@ -139,6 +139,12 @@ internal fun Modifier.tvTitleFocus(shape: Shape, index: Int): Modifier = compose
             val growth = 8.dp.toPx() / size.maxDimension.coerceAtLeast(1f)
             val distance = size.maxDimension.coerceAtLeast(1f) * 2f
             onDrawWithContent {
+                // Settled cards need no extra layer recording while their row scrolls.
+                if (scale == 1f && highlight == 0f && arrival == 1f &&
+                    rotationX.value == 0f && rotationY.value == 0f) {
+                    drawContent()
+                    return@onDrawWithContent
+                }
                 // Apply the tilt to drawing only so D-pad bounds and scroll positions stay stable.
                 layer.record {
                     this@onDrawWithContent.drawContent()

@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -513,9 +514,9 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
         Column(
             modifier =
                 Modifier.fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .padding(bottom = 24.dp),
+                    .background(dialogSurface)
+                    .padding(horizontal = if (television) 14.dp else 20.dp, vertical = if (television) 14.dp else 8.dp)
+                    .padding(bottom = if (television) 0.dp else 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
@@ -569,16 +570,21 @@ internal fun AccountOverview(m: PhoneModel, onDismiss: () -> Unit) {
         }
     }
     if (tvUi) {
-        Dialog(onDismissRequest = onDismiss) {
-            Surface(color = TvBackground, shape = RoundedCornerShape(20.dp)) {
-                Box(Modifier.widthIn(max = 360.dp).heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { menu() }
+        Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+            Surface(
+                modifier = Modifier.padding(16.dp).widthIn(max = 370.dp).fillMaxWidth()
+                    .onPreviewKeyEvent { TvHeldConfirmKey.consume(it) },
+                color = dialogSurface, shape = dialogShape,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(.25f)),
+            ) {
+                Box(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) { menu() }
             }
         }
     } else {
         ModalBottomSheet(
             onDismissRequest = onDismiss,
-            containerColor = MaterialTheme.colorScheme.background,
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = dialogSurface,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             scrimColor = Color.Black.copy(alpha = 0.76f),
             dragHandle = { BottomSheetDefaults.DragHandle(color = Color.White.copy(alpha = 0.18f)) },
         ) {
@@ -601,9 +607,8 @@ internal fun AccountActionRow(
         modifier =
             modifier
                 .fillMaxWidth()
-                .clip(shape)
                 .then(if (tvUi && enabled) Modifier.tvFocus(shape).tvFocusAction(onClick)
-                    else Modifier.clickable(enabled = enabled, onClick = onClick))
+                    else Modifier.clip(shape).clickable(enabled = enabled, onClick = onClick))
                 .padding(horizontal = if (tvUi) 10.dp else 4.dp, vertical = if (tvUi) 9.dp else 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

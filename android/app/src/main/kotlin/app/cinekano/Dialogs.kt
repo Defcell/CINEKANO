@@ -18,13 +18,19 @@ internal object Dialogs {
             override fun create(): AlertDialog {
                 val dialog = super.create()
                 dialog.setOnShowListener {
+                    val tv = isTvDevice(context)
+                    val metrics = context.resources.displayMetrics
                     dialog.window?.let { window ->
                         val surface = GradientDrawable().apply {
-                            setColor(0xff111318.toInt())
+                            setColor(if (tv) Color.BLACK else 0xff111318.toInt())
                             cornerRadius = 24f * context.resources.displayMetrics.density
-                            setStroke(1, 0xff282c36.toInt())
+                            setStroke(metrics.density.toInt().coerceAtLeast(1), if (tv) 0x40ffffff else 0x1fffffff)
                         }
                         window.setBackgroundDrawable(surface)
+                        if (tv) window.setLayout(
+                            minOf((metrics.widthPixels * .92f).toInt(), (420 * metrics.density).toInt()),
+                            android.view.WindowManager.LayoutParams.WRAP_CONTENT,
+                        )
                     }
                     val density = context.resources.displayMetrics.density
                     val accent = PhoneBrand.read(context).accent

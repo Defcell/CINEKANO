@@ -6,7 +6,7 @@ Browse catalogs, manage lists and play videos.</p>
 <p align="center">
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/Defcell/CINEKANO/total?style=flat-square&label=Downloads&color=2673B8"></a>
   <a href="https://github.com/Defcell/CINEKANO/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Defcell/CINEKANO?style=flat-square&label=Release"></a>
-  <img alt="CINEKANO source version 2.4.0" src="https://img.shields.io/badge/Source-2.4.0-384959?style=flat-square">
+  <img alt="CINEKANO source version 2.5.0" src="https://img.shields.io/badge/Source-2.5.0-384959?style=flat-square">
   <a href="LICENSE"><img alt="GPLv3" src="https://img.shields.io/badge/License-GPLv3-2673B8?style=flat-square"></a>
   <a href="https://github.com/Defcell/CINEKANO/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Defcell/CINEKANO?style=flat-square"></a>
   <a href="https://github.com/Defcell/CINEKANO/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/Defcell/CINEKANO?style=flat-square"></a>
@@ -19,7 +19,7 @@ Browse catalogs, manage lists and play videos.</p>
   <a href="https://github.com/Defcell/CINEKANO/issues">Report an issue</a>
 </p>
 
-<p align="center">Available in German and English</p>
+<p align="center">Available in German, English, Spanish, French, Italian and Brazilian Portuguese</p>
 
 ## Screenshots
 
@@ -43,11 +43,14 @@ Browse catalogs, manage lists and play videos.</p>
 
 | Download | Minimum requirements | Package ID |
 | --- | --- | --- |
-| [Android phones](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-Android.apk) | Android 13 (API 33) | `app.cinekano` |
+| [Android phones](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-Android.apk) | Android 9 (API 28) | `app.cinekano` |
 | [Android TV and Fire TV](https://github.com/Defcell/CINEKANO/releases/latest/download/CINEKANO-TV.apk) | Android 7.1 or Fire OS 6 (API 25) | `app.cinekano.tv` |
+
+Android 9 support starts with the 2.5.0 smartphone APK. The 2.4.0 smartphone APK requires Android 13.
 
 ## Release features
 
+- **Profiles** – Each profile reopens its last section on phones and TVs.
 - **Search** – Search each catalog by title or filter by genre.
 - **Calendar** – Filter episodes by day and check release times and availability.
 - **Lists** – Save titles, subscriptions and playback progress on your device.

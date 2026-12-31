@@ -4,7 +4,7 @@
 
 | Variante | Mindestversion | Paketkennung |
 | --- | --- | --- |
-| Smartphone | Android 13 (API 33) | `app.cinekano` |
+| Smartphone | Android 9 (API 28) | `app.cinekano` |
 | TV | Android 7.1 (API 25) | `app.cinekano.tv` |
 
 [Dokumentation](../docs/) · [Update-Datei und Prüfsummen](../scripts/)

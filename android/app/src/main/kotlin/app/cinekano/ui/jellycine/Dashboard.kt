@@ -69,6 +69,7 @@ private val hiddenHomeShelves =
         "zuletzt (?:an)?gesehen|recently watched|continue watching|weiter\\s*(?:an)?schauen|new (?:episodes )?(?:in|to|from) (?:your )?subscriptions?|neu(?:e folgen)? (?:in|bei|zu|aus) (?:deinen )?abos?|^(?:(?:your|deine)\\s+)?(?:watchlist|subscriptions?|abos)$",
         RegexOption.IGNORE_CASE,
     )
+private const val freshFirst = "fresh-first"
 private val trendingShelfTitle =
     Regex("(?:angesagt|trending|beliebt|popular|top\\s*10|top\\s*16)", RegexOption.IGNORE_CASE)
 private val freshShelfTitle =
@@ -130,8 +131,9 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
     val featured = data?.featured.orEmpty()
     val collections = if (!discover && data != null) homeCollectionShelves(m) else emptyList()
     val revision = m.revision
-    val hasContinueEntries = remember(m, m.media, m.activeProfileId, discover, revision) {
-        !discover && m.continueEntries().isNotEmpty()
+    val showHistory = !discover || m.feed == "watched"
+    val entries = remember(m, m.playbackScope(), m.media, showHistory, revision) {
+        if (showHistory) m.continueEntries() else emptyList()
     }
     val tvCalendar = tv && discover && (m.media == "anime" || m.media == "series") && m.feed != "watched"
     if (tvCalendar) {
@@ -210,9 +212,8 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                         }
                     }
                 discover && m.feed == "watched" -> {
-                    val localEntries = m.continueEntries()
-                    if (localEntries.isNotEmpty()) {
-                        item { PagePadding { ContinueCards(m, play) } }
+                    if (entries.isNotEmpty()) {
+                        item { PagePadding { ContinueCards(m, play, entries) } }
                     }
                     if (m.historyLoading) item { CircularProgressIndicator(Modifier.padding(16.dp)) }
                     else if (m.historyError)
@@ -222,7 +223,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                             }
                         }
                     else if (m.accountActive && m.history.isNotEmpty()) TitelRaster(m.history, m)
-                    else if (localEntries.isEmpty())
+                    else if (entries.isEmpty())
                         item {
                             PagePadding { Text(m.tr("Noch keine Wiedergaben", "No playback history")) }
                         }
@@ -254,9 +255,9 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                         return Modifier.tvTitleRow(up)
                     }
                     if (!discover) {
-                        if (hasContinueEntries) {
+                        if (entries.isNotEmpty()) {
                             val shelfModifier = nextShelfModifier()
-                            item { Box(shelfModifier) { PagePadding { ContinueCards(m, play) } } }
+                            item { Box(shelfModifier) { PagePadding { ContinueCards(m, play, entries) } } }
                         }
                         if (m.media == "series" && m.seriesSignedIn && m.history.isNotEmpty()) {
                             val shelfModifier = nextShelfModifier()
@@ -320,16 +321,20 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                         val unique = SeasonEnglishTitle.uniqueSeries(items)
                         val title = season.title(m.en, upcoming)
                         val modifier = nextShelfModifier()
+                        val above = data.shelves.getOrNull(if (upcoming) freshIndex else trendingIndex)
+                        val arrowNavigation = if (tv && above != null && above.items.isNotEmpty() &&
+                            !hiddenHomeShelves.containsMatchIn(above.title.trim())) {
+                            Modifier.onPreviewKeyEvent {
+                                if (it.key != Key.DirectionUp || it.type != KeyEventType.KeyDown) false
+                                else {
+                                    m.requestTvEntry(if (upcoming) freshFirst else "trending-first")
+                                    true
+                                }
+                            }
+                        } else Modifier
                         item {
                             FavoriteSection(m, title, unique.take(20), showArrow = true, modifier = modifier,
-                                arrowNavigation = if (tv && !upcoming && trendingIndex >= 0 &&
-                                    data.shelves[trendingIndex].items.isNotEmpty()) Modifier.onPreviewKeyEvent {
-                                    if (it.key != Key.DirectionUp || it.type != KeyEventType.KeyDown) false
-                                    else {
-                                        m.requestTvEntry("trending-first")
-                                        true
-                                    }
-                                } else Modifier) {
+                                arrowNavigation = arrowNavigation) {
                                 m.showAnimeSeason(title, items)
                             }
                         }
@@ -366,7 +371,11 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
                                         shelf.items,
                                         showArrow = !plainShelfTitle.containsMatchIn(name),
                                         modifier = shelfModifier,
-                                        tvEntry = "discover".takeIf { discover && m.media == "movies" && index == firstMovieShelf },
+                                        tvEntry = when {
+                                            tv && loadSeasons && index == freshIndex -> freshFirst
+                                            discover && m.media == "movies" && index == firstMovieShelf -> "discover"
+                                            else -> null
+                                        },
                                     ) {
                                         m.showShelf(index, name)
                                     }
@@ -385,10 +394,7 @@ internal fun Dashboard(m: PhoneModel, play: PlayEpisode, discover: Boolean = fal
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContinueCards(m: PhoneModel, play: PlayEpisode) {
-    @Suppress("UNUSED_VARIABLE")
-    val revision = m.revision
-    val entries = m.continueEntries()
+private fun ContinueCards(m: PhoneModel, play: PlayEpisode, entries: List<PlaybackStore.Entry>) {
     if (entries.isEmpty()) return
     val haptics = LocalHapticFeedback.current
     Row(
@@ -738,7 +744,10 @@ internal fun FavoriteSection(
         }
 
         if (tvUi) {
-            TitelReihe(m, items, title, ranked = false, onItemLongClick = onItemLongClick, tvEntry = tvEntry)
+            TitelReihe(
+                m, items, title, ranked = false, onItemLongClick = onItemLongClick, tvEntry = tvEntry,
+                startAtFirst = tvEntry == freshFirst && m.tvEntryTarget == freshFirst,
+            )
         } else LazyRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),

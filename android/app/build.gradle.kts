@@ -49,10 +49,10 @@ android {
 
     defaultConfig {
         applicationId = "app.cinekano"
-        minSdk = 33
+        minSdk = 28
         targetSdk = 37
-        versionCode = 49
-        versionName = "2.4.0"
+        versionCode = 50
+        versionName = "2.5.0"
         ndk.abiFilters += setOf("armeabi-v7a", "arm64-v8a")
         manifestPlaceholders["appLabel"] = "CINEKANO"
         buildConfigField("boolean", "STUDIO", "false")

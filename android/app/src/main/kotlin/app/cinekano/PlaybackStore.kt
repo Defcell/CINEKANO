@@ -56,14 +56,19 @@ internal class PlaybackStore(context: Context, scope: String) {
                 .put("position", e.position)
                 .put("duration", e.duration)
                 .put("updated", System.currentTimeMillis())
-            prefs.edit().putString("${ContentIds.episodeKey(e.episode)}#${e.track}", o.toString()).apply()
+            val entryId = "${ContentIds.episodeKey(e.episode)}#${e.track}"
+            val newEntry = !prefs.contains(entryId)
+            val payload = o.toString()
+            prefs.edit().putString(entryId, payload).apply()
             val key = ContentIds.seriesKey(e.episode)
             val metadata = seriesPrefs.edit()
-                .putString("last/$key", o.toString())
+                .putString("last/$key", payload)
                 .putBoolean("started/${ContentIds.episodeKey(e.episode)}", true)
                 .remove("hidden-from-continue/$key")
             metadata.apply()
             selectSeason(key, seasonUrl(e.episode))
+            // Only a new track or episode can grow the bounded resume history.
+            if (!newEntry || prefs.all.size <= 40) return
             val entries = all()
             if (entries.size > 40) {
                 val edit = prefs.edit()
@@ -158,44 +163,43 @@ internal class PlaybackStore(context: Context, scope: String) {
         }
     }
 
+    private fun decode(value: String?): Entry? {
+        if (value.isNullOrBlank()) return null
+        return try {
+            val o = JSONObject(value)
+            Entry(
+                episode = o.getString("episode"), title = o.getString("title"),
+                poster = o.optString("poster"), series = o.optString("series"),
+                track = o.optString("track"), provider = o.optString("provider"),
+                position = o.getLong("position"), duration = o.optLong("duration"),
+                updated = o.optLong("updated"), seriesTitle = o.optString("seriesTitle"),
+            )
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
     fun last(series: String): Entry? {
         val key = ContentIds.seriesKey(series)
-        try {
-            val value = seriesPrefs.getString("last/$key", "").orEmpty()
-            if (value.isNotBlank()) {
-                val o = JSONObject(value)
-                return Entry(
-                    episode = o.getString("episode"),
-                    title = o.getString("title"),
-                    poster = o.optString("poster"),
-                    series = o.optString("series"),
-                    track = o.optString("track"),
-                    provider = o.optString("provider"),
-                    position = o.getLong("position"),
-                    duration = o.optLong("duration"),
-                    updated = o.optLong("updated"),
-                    seriesTitle = o.optString("seriesTitle"),
-                )
-            }
-        } catch (_: JSONException) {
-        }
-        return all().firstOrNull { ContentIds.seriesKey(it.episode) == key }
+        return decode(seriesPrefs.getString("last/$key", null))
+            ?: all().firstOrNull { ContentIds.seriesKey(it.episode) == key }
     }
 
     fun latestBySeries(): List<Entry> {
         val latest = LinkedHashMap<String, Entry>()
-        for (key in seriesPrefs.all.keys) {
-            if (key.startsWith("last/")) {
-                val entry = last(key.substring(5))
-                if (entry != null) latest[key.substring(5)] = entry
-            }
+        val snapshot = seriesPrefs.all
+        for ((key, raw) in snapshot) {
+            if (!key.startsWith("last/")) continue
+            val id = key.substring(5)
+            if (snapshot["hidden-from-continue/$id"] == true) continue
+            decode(raw as? String)?.let { latest[id] = it }
         }
+        // Older profiles may have entries without a per-series record.
         for (entry in all()) {
-            val k = ContentIds.seriesKey(entry.series.ifBlank { entry.episode })
-            latest.putIfAbsent(k, entry)
+            val id = ContentIds.seriesKey(entry.series.ifBlank { entry.episode })
+            if (snapshot["hidden-from-continue/$id"] != true) latest.putIfAbsent(id, entry)
         }
-        return latest.filterKeys { !seriesPrefs.getBoolean("hidden-from-continue/$it", false) }
-            .values.sortedByDescending { it.updated }
+        return latest.values.sortedByDescending { it.updated }
     }
 
     fun hideFromContinue(episodeUrl: String) {
@@ -205,30 +209,8 @@ internal class PlaybackStore(context: Context, scope: String) {
         }
     }
 
-    fun all(): List<Entry> {
-        val result = ArrayList<Entry>()
-        for (value in prefs.all.values) {
-            try {
-                val o = JSONObject(value.toString())
-                result.add(
-                    Entry(
-                        episode = o.getString("episode"),
-                        title = o.getString("title"),
-                        poster = o.optString("poster"),
-                        series = o.optString("series"),
-                        track = o.optString("track"),
-                        provider = o.optString("provider"),
-                        position = o.getLong("position"),
-                        duration = o.optLong("duration"),
-                        updated = o.optLong("updated"),
-                        seriesTitle = o.optString("seriesTitle"),
-                    )
-                )
-            } catch (_: JSONException) {
-            }
-        }
-        return result.sortedByDescending { it.updated }
-    }
+    fun all(): List<Entry> = prefs.all.values.mapNotNull { decode(it as? String) }
+        .sortedByDescending { it.updated }
 
     companion object {
         private val viewingLock = Any()

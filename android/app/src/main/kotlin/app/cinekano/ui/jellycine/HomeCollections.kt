@@ -141,7 +141,7 @@ private fun HomeCollectionCatalogButton(
             Modifier.clickable(onClick = onClick)
         }
     Surface(
-        modifier = modifier.heightIn(min = 52.dp).clip(shape).then(interactive).testTag(tag),
+        modifier = modifier.heightIn(min = if (tvUi) 42.dp else 52.dp).clip(shape).then(interactive).testTag(tag),
         color = if (tv) Color.Black else Color(0xFF111318),
         shape = shape,
         border =
@@ -292,7 +292,7 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
                 Column(
                     modifier =
                         Modifier.fillMaxWidth()
-                            .heightIn(max = 380.dp)
+                            .heightIn(max = if (tv) 260.dp else 380.dp)
                             .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -301,7 +301,7 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
                         val toggle = { m.toggleHomeCollection(catalog, entry.key) }
                         val rowModifier =
                             Modifier.fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = if (tv) 42.dp else 56.dp)
                                 .clip(rowShape)
                                 .then(
                                     if (tv) Modifier.tvFocus(rowShape).tvFocusAction(toggle)
@@ -323,7 +323,7 @@ internal fun HomeCollectionPickerContent(m: PhoneModel, catalog: String) {
                             modifier = rowModifier,
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = if (tv) 7.dp else 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {

@@ -53,7 +53,7 @@ internal fun ModernCollectionPickerDialog(
         Column(
             modifier =
                 Modifier.fillMaxWidth()
-                    .heightIn(max = 380.dp)
+                    .heightIn(max = if (tv) 260.dp else 380.dp)
                     .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -85,7 +85,7 @@ internal fun ModernCollectionPickerDialog(
                         ),
                     modifier =
                         Modifier.fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = if (tvUi) 42.dp else 52.dp)
                             .clip(rowShape)
                             .then(
                                 if (tv) Modifier.tvFocus(rowShape).tvFocusAction(toggle)
@@ -93,7 +93,7 @@ internal fun ModernCollectionPickerDialog(
                             ),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (tvUi) 8.dp else 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
@@ -135,8 +135,8 @@ internal fun ModernEditCollectionDialog(
         mutableStateOf(dialog.details?.isPublic ?: false)
     }
 
-    val cancelFocus = remember { FocusRequester() }
-    val focusCancel = tvUi && dialog.collection == null
+    val nameFocus = remember { FocusRequester() }
+    val focusName = tvUi
 
     CinekanoDialogShell(
         title =
@@ -149,7 +149,6 @@ internal fun ModernEditCollectionDialog(
             ModernDialogSecondaryButton(
                 label = m.tr("Abbrechen", "Cancel"),
                 enabled = !m.actionBusy,
-                modifier = if (focusCancel) Modifier.focusRequester(cancelFocus) else Modifier,
                 onClick = onDismiss,
             )
             ModernDialogPrimaryButton(
@@ -165,10 +164,10 @@ internal fun ModernEditCollectionDialog(
             }
         },
     ) {
-        if (focusCancel) {
+        if (focusName) {
             LaunchedEffect(Unit) {
                 withFrameNanos { }
-                cancelFocus.requestFocus()
+                nameFocus.requestFocus()
             }
         }
         Column(
@@ -176,7 +175,7 @@ internal fun ModernEditCollectionDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             dialog.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            ConfirmedTextInput("collection-name", m.tr("Name der Sammlung", "Collection name"), name) { field, finishEditing ->
+            ConfirmedTextInput("collection-name", m.tr("Name der Sammlung", "Collection name"), name, modifier = Modifier.fillMaxWidth().then(if (focusName) Modifier.focusRequester(nameFocus) else Modifier)) { field, finishEditing ->
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(160) },
@@ -210,7 +209,7 @@ internal fun ModernEditCollectionDialog(
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     modifier =
                         Modifier.fillMaxWidth()
-                            .heightIn(min = 52.dp)
+                            .heightIn(min = if (tvUi) 42.dp else 52.dp)
                             .clip(toggleShape)
                             .then(
                                 if (tvUi) Modifier.tvFocus(toggleShape).tvFocusAction(togglePublic)

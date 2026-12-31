@@ -84,6 +84,8 @@ internal class StartupSplash(activity: Activity) {
             }
         })
         logo.addLottieOnCompositionLoadedListener {
+            // Fill the phone display only after the composition replaces the static wordmark.
+            logo.scaleType = ImageView.ScaleType.CENTER_CROP
             if (!paused && !ended && !closed) logo.playAnimation()
         }
         logo.repeatCount = 0
