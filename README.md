@@ -85,8 +85,6 @@ If you use a VPN, select **WireGuard** as the protocol in your VPN app’s setti
 
 ## Source code
 
-The public source includes local profiles, lists, the player interface, metadata, seasonal listings, skip times and update checks. It excludes external media catalogues, account connections and stream discovery. Building this tree alone does not reproduce the playback features of the downloadable APKs.
-
 | Directory | Purpose |
 | --- | --- |
 | [android/app/](android/app/) | Phone and TV interfaces built with Kotlin and Jetpack Compose, Media3 controls, profiles and local storage |
